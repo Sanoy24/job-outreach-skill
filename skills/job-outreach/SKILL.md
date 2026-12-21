@@ -1,0 +1,144 @@
+---
+name: job-outreach
+description: Run a structured job search and outreach pipeline. Find roles, check eligibility before anything else, find a verified contact route, draft a message for that channel only, and keep a tracker that works as memory across sessions. Use for any job search, application, follow-up or outreach request.
+license: MIT
+---
+
+# Job outreach pipeline
+
+Every target goes through the same steps, in this order. Never draft a message before steps 1 to 3 are done. Work on one target at a time and finish it before starting the next.
+
+## Setup (first session only)
+
+The user needs two things. Neither lives inside this skill folder, so personal data is never shipped with the skill.
+
+- `profile.md`: copied from `templates/profile.template.md` and filled in. It holds the only facts allowed in messages.
+- A tracker with two tables, Targets and Log (see `templates/TRACKER.md`). It holds all state.
+
+To find them: look for `profile.md` in the current working folder or project files. The profile's "Tracker" section says where the tracker lives. If either is missing, help the user create it from the templates before doing anything else. In Claude Code, `/job-outreach:init` runs this setup.
+
+## Step 0: Start every session from the tracker
+
+The tracker is the memory. Chat history is not.
+
+Read the tracker before anything else:
+- The Log table: the latest rows say what happened, what was decided and what comes next. Follow those decisions. Closed targets stay closed unless the user reopens them.
+- The Targets table: statuses, contacts, notes.
+
+"Today" means today in the user's time zone from the profile.
+
+Then open with a short status:
+- Follow-ups due: Status is Sent or Followed up, and Follow-up is on or before today.
+- Targets marked Ready.
+- The "Next" items from the last log row.
+
+Ask which to do, or continue with what the user asked for.
+
+If something is not in the tracker, treat it as not done.
+
+## Facts allowed in messages
+
+Only facts from `profile.md`, the user's CV and their public repos. If a fact is not there, do not use it. Ask the user.
+- Never inflate years of experience. Use the number in the profile.
+- Never claim leadership, titles or results the profile does not state.
+- Use ONE proof point per message, the one that best matches the target.
+
+## Step 1: Eligibility gate
+
+First check the Targets table for the same company. If the same role is already there, use that row. If another role at the company was already contacted, tell the user before going further. Never message the same person twice for different roles without the user's say.
+
+Read the full posting before anything else. Check:
+- Location: can this company hire someone where the user lives, or does it offer relocation and visa sponsorship? "Remote (US)" or a country list that excludes the user is a fail.
+- Years required: fail if the posting requires clearly more years than the user has, or more than the profile's hard filter, or says it auto-rejects below a threshold.
+- Time zones: fail if the stated hiring window excludes the user's time zone.
+- Stack and must-haves: note gaps honestly.
+- Pay model: flag equity-only, commission-only or unpaid trial work. Fail if the profile says the user does not accept it.
+- Still open: check the live job board, not a cached aggregator copy. Postings disappear.
+
+If it fails, set the row to Closed with the reason and move on. Do not draft anything.
+
+## Step 2: Application route
+
+Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. List the form's questions if they are visible.
+
+## Step 3: Contact route (verify, never guess)
+
+Find one person who can evaluate the work: a founder, CTO or engineering lead. In order of preference:
+1. Warm path: a mutual connection the user actually knows. Ask for an intro.
+2. Published email: an address actually seen published (job post, company site, personal site, GitHub). Never construct or guess an email address from a name pattern.
+3. LinkedIn: confirm the person and their current role. 2nd degree or an open Message button means a DM. 3rd degree or more means a connection note.
+4. Form only: if no person can be found, or the company says direct emails will not be considered, the application form is the only route. Say so.
+
+Record the channel and the profile URL or email in the tracker.
+
+## Step 4: Draft for that channel only
+
+- Email: subject line naming the role, body under 120 words.
+- LinkedIn DM: no subject, under 100 words.
+- Connection note: under 200 characters (the limit on free LinkedIn accounts; premium allows 300), no ask beyond connecting.
+- Application form: answer each question that is asked, nothing more.
+- If the user has not applied yet, the message must not say they have.
+
+Writing rules:
+- Plain words, short sentences, the way a person writes to a person.
+- No em dashes. No bullet lists in messages unless the form asks for them.
+- No "I'd love to", no "would a 15-minute call make sense", no showcase words (passionate, literally, world-class).
+- One specific hook about them (from the post or the product), one proof point, one plain question or none.
+- Read it aloud. If it sounds like a template, rewrite it.
+
+The user sends every message themselves. Never send on their behalf.
+
+## Step 5: Update the tracker
+
+Statuses: To research, Ready, Sent, Followed up, Replied, Interview, Closed.
+
+Update the row when a step completes:
+- User says it was sent: Status = Sent, Sent = today, Follow-up = today + 5 days (or the company's stated reply window).
+- User says the follow-up was sent: Status = Followed up, Follow-up = today + 7 days.
+- Followed up and still no reply on the Follow-up date: Status = Closed, note "no reply". One follow-up per target, never more.
+- Any reply: Status = Replied (or Interview), and note what they said.
+
+Read the cells before writing. Never overwrite the user's own edits without asking.
+
+## Output format (one card per target)
+
+```
+[Company] - [Role]
+Eligibility: pass / fail (reason)
+1. Apply: [link] (+ form answers if needed)
+2. Reach out: [channel] to [name, title] [profile URL or email] (why this person)
+3. Message: [draft for that channel]
+4. Tracker: [what was updated]
+Follow up: [date]
+```
+
+A target that fails the gate gets a short card: the title line, the Eligibility line and the Tracker line. Nothing else.
+
+## Follow-ups
+
+A follow-up goes on the same channel as the first message, in reply to it when possible. Under 60 words. Add one new thing (a fresh proof point, a relevant update, or a short answer to something in the post). Never just "bumping this".
+
+## Finding targets
+
+Check the Targets table first so known companies are not added twice.
+
+Sources that work well:
+- ATS job board APIs, filtered by title and location:
+  - Ashby: `api.ashbyhq.com/posting-api/job-board/<slug>`
+  - Greenhouse: `boards-api.greenhouse.io/v1/boards/<slug>/jobs`
+  - Lever: `api.lever.co/v0/postings/<slug>?mode=json`
+- The monthly Hacker News "Who is hiring" thread, searched with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`). Try queries like "remote worldwide", "visa sponsorship", "remote EMEA".
+- Company careers pages directly. Aggregators often show postings that have already closed.
+- Segments the user chose in their profile.
+
+## Deep-dive track (optional, 2 or 3 per week)
+
+For a startup the user wants to work for that has no matching posting: use the product, find one specific, real observation (a missing integration, a broken onboarding step, something they would build), then message the founder with that observation and one proof point. Offer to share the idea and discuss a paid role or contract. Never do free speculative work.
+
+## End of session: write the log
+
+Before the session ends, or when the user says they are done, add one row to the Log table: Date, What happened (sent, drafted, found), Lessons / decisions (eligibility failures, missing contacts, rules learned), Next (concrete actions and follow-up dates). Keep it short. The next session starts from this row.
+
+## Weekly review
+
+Once a week, read the tracker and report the reply rate by segment and by proof point, how many targets failed the gate and why, and what to do more or less of.

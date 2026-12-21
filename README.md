@@ -1,0 +1,205 @@
+<div align="center">
+
+# job-outreach
+
+**A Claude skill that runs your job search as a pipeline, not a chat.**
+
+Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
+
+[![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
+![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Quick start](#quick-start) · [Commands](#commands) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+
+</div>
+
+---
+
+## Why
+
+Job hunting from a chat window fails in predictable ways:
+
+| Problem | What this skill does instead |
+|---|---|
+| Drafting a cover letter for a role that requires 7 years when you have 3 | Runs an **eligibility gate** before any writing happens |
+| Emailing a role that only accepts applications through its ATS | Finds the **official application route** first |
+| A "contact email" that turns out to be a guess from a name pattern | Uses **only verified routes**: warm intros, published emails, confirmed profiles |
+| A long generic message pasted into a 200 character LinkedIn note | Drafts for **one channel at a time**, within that channel's limits |
+| Every new session starting from zero | Treats a **tracker as memory**: read at the start, logged at the end |
+
+## Quick start
+
+**1. Install**
+
+```text
+/plugin marketplace add Sanoy24/job-outreach-skill
+/plugin install job-outreach@job-outreach
+```
+
+Other install options are listed under [Installation](#installation).
+
+**2. Set up your workspace**
+
+From the folder you'll work in, run:
+
+```text
+/job-outreach:init
+```
+
+It creates `profile.md` and a CSV tracker (or connects one you already have in Sheets, Notion or Airtable), then walks you through the profile one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters.
+
+<details>
+<summary>Setting up by hand instead</summary>
+
+Copy [`profile.template.md`](skills/job-outreach/templates/profile.template.md) to `profile.md` and fill it in. Copy [`targets.csv`](skills/job-outreach/templates/targets.csv) and [`log.csv`](skills/job-outreach/templates/log.csv), or create the same tables in your own tool. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
+
+</details>
+
+**3. Start a session**
+
+```text
+/job-outreach:today
+/job-outreach:find backend roles open to remote EMEA
+```
+
+Plain requests work too, for example "what's due today?".
+
+## Commands
+
+Available in Claude Code once the plugin is installed. In the Claude app, ask in plain words instead and the skill does the same steps.
+
+| Command | What it does |
+|---|---|
+| `/job-outreach:init [folder]` | Creates `profile.md` and the tracker from the templates without overwriting anything, fills in the profile with you, and protects the files from git. |
+| `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
+| `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
+| `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    T[(Tracker)] -->|session start| S0[Read log and due follow-ups]
+    S0 --> S1{Eligibility gate}
+    S1 -->|fail| X[Close with reason]
+    S1 -->|pass| S2[Official application route]
+    S2 --> S3[Verified contact route]
+    S3 --> S4[Draft for that channel]
+    S4 --> S5[Update tracker]
+    S5 -->|session end| T
+    X --> T
+```
+
+| Step | What happens |
+|---|---|
+| **0. Resume** | Reads the tracker's latest log row, follow-ups due and targets marked Ready |
+| **1. Eligibility** | Checks for duplicates, then location, years, time zone, pay model and whether the posting is still live |
+| **2. Apply** | Finds the official route (Ashby, Greenhouse, Lever, Workable, forms) and lists its questions |
+| **3. Contact** | Warm intro, then published email, then confirmed LinkedIn, then "form only". Never guessed. |
+| **4. Draft** | Email under 120 words, DM under 100, connection note under 200 characters, or exact form answers |
+| **5. Track** | Status, dates and notes. One follow-up after 5 days, closed after 7 more with no reply. |
+
+Each target produces one card:
+
+```text
+Larkfield Labs - Backend Engineer (Python)
+Eligibility: pass. Remote, hiring UTC+0 to UTC+4. Still open on the live board.
+1. Apply: https://jobs.example.com/larkfield/backend-engineer
+2. Reach out: Form only. Careers page routes all applications through the form.
+3. Message: (answer to "Why Larkfield?")
+4. Tracker: added row, Status = Ready
+Follow up: 5 days after sending
+```
+
+More examples in [`example-card.md`](skills/job-outreach/examples/example-card.md).
+
+## Guardrails
+
+- **No invented facts.** Years, titles and numbers come only from `profile.md`. Anything missing is asked, never assumed.
+- **No guessed emails.** Only addresses seen published on a real page.
+- **No scraping.** Public job board APIs and pages a person could open.
+- **Human in the loop.** The skill drafts. You review and send every message yourself.
+- **No spam.** One target at a time, one message per person, at most one follow-up.
+
+## Installation
+
+<details>
+<summary><b>Claude Code (plugin, recommended)</b></summary>
+
+```text
+/plugin marketplace add Sanoy24/job-outreach-skill
+/plugin install job-outreach@job-outreach
+```
+
+While the repository is private, your GitHub account needs access to it (`gh auth login`).
+
+</details>
+
+<details>
+<summary><b>Claude app (claude.ai or desktop)</b></summary>
+
+1. Download `job-outreach-<version>.zip` from the [latest release](https://github.com/Sanoy24/job-outreach-skill/releases/latest).
+2. Open **Settings > Capabilities > Skills**, choose **Upload skill** and select the zip.
+
+</details>
+
+<details>
+<summary><b>Manual</b></summary>
+
+Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outreach/`.
+
+</details>
+
+## Configuration
+
+| File | Purpose | Lives in |
+|---|---|---|
+| `profile.md` | The only facts allowed in messages, plus your hard filters | Your working folder |
+| Targets table | One row per company and role | Your tracker |
+| Log table | One row per session, used to pick up where you left off | Your tracker |
+
+> [!IMPORTANT]
+> Keep `profile.md` and your tracker **outside** the skill folder. They contain personal data and are ignored by git in this repo.
+
+
+## Project structure
+
+```text
+.
+├── .claude-plugin/
+│   ├── plugin.json           # plugin manifest
+│   └── marketplace.json      # enables /plugin marketplace add
+├── commands/                 # /job-outreach:init, :today, :find, :review
+├── skills/job-outreach/
+│   ├── SKILL.md              # the skill
+│   ├── templates/            # profile, tracker docs, CSV tables
+│   └── examples/             # example output cards
+├── scripts/
+│   ├── validate.py           # package checks (run in CI)
+│   └── build.py              # builds the uploadable zip
+└── .github/workflows/        # CI on push, release on tag
+```
+
+## Development
+
+Requires Python 3.10+. Standard library only.
+
+```bash
+python scripts/validate.py   # frontmatter, commands, file references, template headers, versions
+python scripts/build.py      # writes dist/job-outreach-<version>.zip
+```
+
+**Releasing**
+
+1. Bump `version` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and the README badge.
+2. Add the release to [`CHANGELOG.md`](CHANGELOG.md).
+3. Tag and push: `git tag v<version> && git push origin v<version>`.
+
+The release workflow validates the package, checks the tag matches the version, builds the zip and publishes a GitHub release.
+
+## License
+
+[MIT](LICENSE) © 2026 Sanoy24

@@ -1,0 +1,22 @@
+# Build output
+dist/
+
+# Personal data: never commit a filled-in profile or tracker
+profile.md
+/targets.csv
+/log.csv
+*.local.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local notes
+ROADMAP.md

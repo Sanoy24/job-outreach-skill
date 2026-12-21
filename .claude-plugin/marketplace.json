@@ -1,0 +1,17 @@
+{
+  "name": "job-outreach",
+  "owner": {
+    "name": "Sanoy24"
+  },
+  "metadata": {
+    "description": "Job outreach pipeline skill and commands for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "job-outreach",
+      "source": "./",
+      "description": "Run a job search like a pipeline: eligibility gate, verified contact route, channel-correct drafts, and a tracker that works as memory across sessions.",
+      "version": "1.2.0"
+    }
+  ]
+}

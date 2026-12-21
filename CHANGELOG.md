@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-21
+
+### Fixed
+- Shortened the skill description to 200 characters, the Claude app's limit for uploaded skills. The validator now enforces it.
+
 ## [1.6.0] - 2026-12-21
 
 ### Added

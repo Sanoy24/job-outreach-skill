@@ -1,7 +1,7 @@
 """Validate the skill package. Exit code 1 on any error.
 
 Checks:
-- SKILL.md frontmatter (name, description) follows the Agent Skills rules
+- SKILL.md frontmatter (name, description) follows the Agent Skills rules and Claude app limits
 - every file path SKILL.md mentions exists in the skill folder
 - every workflow is listed in SKILL.md and wrapped by a Claude Code command
 - the portable skill has no Claude Code specific references
@@ -50,8 +50,10 @@ def check_skill() -> None:
     desc = fm.get("description", "")
     if not desc:
         error("SKILL.md: missing description")
-    elif len(desc) > 1024:
-        error(f"SKILL.md: description is {len(desc)} chars (max 1024)")
+    elif len(desc) > 200:  # the spec allows 1024, but the Claude app rejects uploads over 200
+        error(f"SKILL.md: description is {len(desc)} chars (max 200 for Claude app uploads)")
+    if ": " in desc and not desc.startswith(('"', "'")):
+        error("SKILL.md: unquoted description contains ': ', which is invalid YAML")
 
     for ref in re.findall(r"`((?:templates|examples|scripts|workflows)/[^`\s]+)`", text):
         if not (SKILL_DIR / ref).exists():

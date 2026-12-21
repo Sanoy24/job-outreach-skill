@@ -1,6 +1,6 @@
 ---
 name: job-outreach
-description: Run a structured job search and outreach pipeline. Find roles, check eligibility before anything else, find a verified contact route, draft a message for that channel only, and keep a tracker that works as memory across sessions. Use for any job search, application, follow-up or outreach request, including setting up a job search, checking what is due today, finding new roles and the weekly review.
+description: Job search pipeline with an eligibility check first, verified contacts only, channel-correct drafts and a tracker as memory. Use for job searches, applications, outreach, follow-ups and reviews.
 license: MIT
 ---
 

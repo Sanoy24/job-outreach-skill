@@ -223,8 +223,6 @@ It copies `skills/job-outreach/` and marks the copy as its own. It only replaces
 /plugin install job-outreach@job-outreach
 ```
 
-While the repository is private, your GitHub account needs access to it (`gh auth login`).
-
 </details>
 
 <details>

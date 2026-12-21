@@ -4,6 +4,19 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+### Added
+- HN "Who is hiring" helper (`scripts/hn_hiring.py` in the skill): finds the latest or a given month's thread, runs the queries saved in the profile, keeps top-level job posts only, ranks multi-query matches first, skips tracked posts and flags tracked companies. Outputs a table, CSV or JSON.
+- `HN "Who is hiring" queries` list in the profile template.
+
+### Changed
+- `/job-outreach:find` runs the HN helper when the profile lists queries.
+- Tracked links keep identifying query parameters (`id`, `gh_jid`), so HN items and embedded Greenhouse jobs are matched correctly.
+
+### Fixed
+- Both scripts print UTF-8, so posts with symbols no longer crash on Windows consoles.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

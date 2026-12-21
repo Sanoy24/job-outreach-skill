@@ -57,6 +57,11 @@ Hard filters (anything that fails these gets closed without drafting):
 - Locations that can hire me:
 - Pay models I accept: (salary / contract / equity-only yes or no)
 
+HN "Who is hiring" queries (one per line, used by the HN helper script):
+
+- remote worldwide
+- visa sponsorship
+
 ## Tracker
 
 Where your tracker lives (link to the sheet, Notion database or CSV folder path). Keep this file and the tracker outside the skill folder:

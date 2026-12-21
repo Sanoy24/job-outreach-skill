@@ -30,7 +30,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Iterable
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 USER_AGENT = "job-outreach-board-fetch"
 TIMEOUT = 60  # Ashby sends full descriptions; large boards can take 30s+
@@ -195,9 +195,15 @@ def _norm(text: str) -> str:
     return " ".join((text or "").lower().split())
 
 
+ID_PARAMS = ("id", "gh_jid")  # query params that identify a posting (HN items, embedded Greenhouse jobs)
+
+
 def _norm_url(url: str) -> str:
+    """Compare URLs by host and path, keeping only query params that identify a posting."""
     parts = urlsplit((url or "").strip().lower())
-    return f"{parts.netloc}{parts.path}".rstrip("/")
+    keep = [f"{k}={v}" for k, v in parse_qsl(parts.query) if k in ID_PARAMS]
+    base = f"{parts.netloc.removeprefix('www.')}{parts.path}".rstrip("/")
+    return f"{base}?{'&'.join(keep)}" if keep else base
 
 
 def read_tracked(path: str) -> tuple[set[str], set[tuple[str, str]]]:
@@ -267,6 +273,13 @@ def render(postings: list[Posting], fmt: str) -> str:
 
 # ---------- CLI ----------
 
+def utf8_output() -> None:
+    """Postings contain any Unicode; don't crash on consoles with a narrow default encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Fetch open roles from Ashby, Greenhouse and Lever boards.")
     ap.add_argument("--companies", help="CSV with columns company,board")
@@ -284,6 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    utf8_output()
     if get_json is None:
         get_json = lambda url: http_get_json(url, args.timeout)  # noqa: E731
     try:

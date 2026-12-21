@@ -136,7 +136,13 @@ Sources that work well:
   - Ashby: `api.ashbyhq.com/posting-api/job-board/<slug>`
   - Greenhouse: `boards-api.greenhouse.io/v1/boards/<slug>/jobs`
   - Lever: `api.lever.co/v0/postings/<slug>?mode=json`
-- The monthly Hacker News "Who is hiring" thread, searched with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`). Try queries like "remote worldwide", "visa sponsorship", "remote EMEA".
+- The monthly Hacker News "Who is hiring" thread. The HN helper script in this skill's folder finds the current thread and runs the queries listed in the profile:
+
+  ```
+  python scripts/hn_hiring.py --profile profile.md --targets targets.csv --exclude "no visa sponsorship"
+  ```
+
+  It keeps only top-level job posts, ranks posts that match several queries first and flags companies already in the tracker. Use `--month YYYY-MM` for an earlier thread and `--full` for the whole post text. Matching is by keyword, so read each post: "visa sponsorship" also matches "no visa sponsorship". Without the script, search with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`).
 - Company careers pages directly. Aggregators often show postings that have already closed.
 - Segments the user chose in their profile.
 

@@ -7,12 +7,12 @@
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.3.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Commands](#commands) · [Board fetch](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Commands](#commands) · [Scripts](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -80,7 +80,7 @@ Available in Claude Code once the plugin is installed. In the Claude app, ask in
 
 ## Board fetch script
 
-A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. `/job-outreach:find` runs it for you when a `companies.csv` exists.
+A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. `/job-outreach:find` runs it for you when a `companies.csv` exists. Both scripts print UTF-8 and exit non-zero only when nothing could be fetched.
 
 ```bash
 python skills/job-outreach/scripts/fetch_boards.py \
@@ -109,6 +109,34 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
 
 A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
+
+## HN "Who is hiring" helper
+
+Finds the current month's [Ask HN: Who is hiring?](https://news.ycombinator.com/submitted?id=whoishiring) thread through the public HN Algolia API, runs your saved queries and prints new top-level job posts. Posts matching several queries rank first, and companies already in your tracker are flagged.
+
+```bash
+python skills/job-outreach/scripts/hn_hiring.py \
+    --profile profile.md --targets targets.csv \
+    --exclude "no visa sponsorship" --exclude "us only"
+```
+
+Queries live in `profile.md`, under Targets:
+
+```markdown
+HN "Who is hiring" queries (one per line, used by the HN helper script):
+
+- remote worldwide
+- visa sponsorship
+```
+
+| Option | Effect |
+|---|---|
+| `--profile FILE`, `--query TEXT` | Queries to run. `--query` can be repeated and adds to the profile's list. |
+| `--targets FILE` | Skip posts already tracked by link; flag companies already in the tracker. |
+| `--require`, `--exclude` | Post text must contain every `--require` keyword; drop posts containing any `--exclude` keyword. |
+| `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
+| `--full` | Include the full post text. |
+| `--format table\|csv\|json` | Output format (default `table`). |
 
 ## How it works
 
@@ -210,6 +238,7 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 │   ├── SKILL.md              # the skill
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
+│   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── validate.py           # package checks (run in CI)

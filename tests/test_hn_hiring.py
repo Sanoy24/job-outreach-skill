@@ -1,0 +1,139 @@
+import csv
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
+import hn_hiring as hn  # noqa: E402
+
+THREADS = {"hits": [
+    {"objectID": "300", "title": "Ask HN: Who wants to be hired? (December 2026)", "created_at": "2026-12-01T16:00:00Z"},
+    {"objectID": "301", "title": "Ask HN: Who is hiring? (December 2026)", "created_at": "2026-12-01T16:00:00Z"},
+    {"objectID": "201", "title": "Ask HN: Who is hiring? (November 2026)", "created_at": "2026-11-02T16:00:00Z"},
+]}
+
+
+def comment(cid, text, parent="301", created="2026-12-05T10:00:00Z"):
+    return {"objectID": cid, "parent_id": int(parent), "story_id": 301, "author": f"user{cid}",
+            "created_at": created, "comment_text": text}
+
+
+ACME = comment("1", "Acme Corp | Backend Engineer | REMOTE (worldwide) | $120k<p>We build &quot;things&quot;.")
+BETA = comment("2", "Beta Labs - Python Developer - Berlin or Remote EU<p>Visa sponsorship available.",
+               created="2026-12-09T10:00:00Z")
+GAMMA = comment("3", "Gamma | Staff Engineer | Remote (US only)<p>US citizens only.", created="2026-12-03T10:00:00Z")
+REPLY = comment("4", "Is this still open?", parent="1")
+
+RESULTS = {"remote worldwide": [ACME, GAMMA, REPLY], "visa sponsorship": [BETA, ACME]}
+
+
+def fake_api(url):
+    parts = urlsplit(url)
+    q = {k: v[0] for k, v in parse_qs(parts.query).items()}
+    if parts.path.endswith("/search_by_date"):
+        return THREADS
+    assert q["tags"] == "comment,story_301", q
+    hits = RESULTS.get(q["query"], [])
+    return {"hits": hits, "nbPages": 1 if hits else 0}
+
+
+class HelpersTest(unittest.TestCase):
+    def test_html_to_text(self):
+        self.assertEqual(hn.html_to_text("A &amp; B<p>Line <i>two</i>&#x2F;x"), "A & B\nLine two/x")
+
+    def test_headline_and_company(self):
+        self.assertEqual(hn.headline_and_company("Acme Corp | Backend | Remote")[1], "Acme Corp")
+        self.assertEqual(hn.headline_and_company("Beta Labs - Python - Berlin")[1], "Beta Labs")
+        self.assertEqual(hn.headline_and_company("Co-op Inc (YC W24) | Eng")[1], "Co-op Inc")
+        self.assertTrue(hn.headline_and_company("x" * 300)[0].endswith("..."))
+
+    def test_parse_month(self):
+        self.assertEqual(hn.parse_month("2026-11"), "November 2026")
+
+    def test_profile_queries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "profile.md")
+            p.write_text('## Targets\n\nHN "Who is hiring" queries (one per line):\n\n'
+                         "- remote worldwide\n- # skipped\n* visa sponsorship\n\nHard filters:\n\n- Max years: 3\n",
+                         encoding="utf-8")
+            self.assertEqual(hn.read_profile_queries(str(p)), ["remote worldwide", "visa sponsorship"])
+            p.write_text("# Profile\n", encoding="utf-8")
+            self.assertEqual(hn.read_profile_queries(str(p)), [])
+
+
+class ThreadTest(unittest.TestCase):
+    def test_latest_hiring_thread(self):
+        self.assertEqual(hn.find_thread(fake_api).id, "301")
+
+    def test_by_month(self):
+        self.assertEqual(hn.find_thread(fake_api, "November 2026").id, "201")
+        with self.assertRaisesRegex(RuntimeError, "March 2020"):
+            hn.find_thread(fake_api, "March 2020")
+
+
+class CollectTest(unittest.TestCase):
+    thread = hn.Thread("301", "Ask HN: Who is hiring? (December 2026)", "2026-12-01")
+
+    def ids(self, **kw):
+        return [p.id for p in hn.collect(fake_api, self.thread, ["remote worldwide", "visa sponsorship"], **kw)]
+
+    def test_top_level_only_deduped_and_ranked(self):
+        posts = hn.collect(fake_api, self.thread, ["remote worldwide", "visa sponsorship"])
+        self.assertEqual([p.id for p in posts], ["1", "2", "3"])  # Acme matched both queries
+        self.assertEqual(posts[0].queries, ["remote worldwide", "visa sponsorship"])
+        self.assertEqual(posts[0].company, "Acme Corp")
+        self.assertIn('build "things"', posts[0].text)
+
+    def test_require_and_exclude(self):
+        self.assertEqual(self.ids(exclude=["us only"]), ["1", "2"])
+        self.assertEqual(self.ids(require=["remote", "visa"]), ["2"])
+
+    def test_tracked_link_skipped_and_company_flagged(self):
+        tracked = ({hn._norm_url("https://news.ycombinator.com/item?id=2")}, {("gamma", "some other role")})
+        posts = hn.collect(fake_api, self.thread, ["remote worldwide", "visa sponsorship"], tracked=tracked)
+        self.assertEqual([p.id for p in posts], ["1", "3"])
+        self.assertTrue(posts[1].tracked_company)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = hn.main(argv, fake_api)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_json_with_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            targets = Path(tmp, "targets.csv")
+            with open(targets, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["Company", "Role", "Link"])
+                w.writerow(["Acme Corp", "Backend Engineer", "https://news.ycombinator.com/item?id=1"])
+            code, out, err = self.run_main(["--query", "remote worldwide", "--query", "visa sponsorship",
+                                            "--targets", str(targets), "--format", "json"])
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual(data["thread"]["id"], "301")
+        self.assertEqual([p["id"] for p in data["posts"]], ["2", "3"])
+        self.assertNotIn("text", data["posts"][0])
+        self.assertIn("Ran 2 queries", err)
+
+    def test_table(self):
+        code, out, _ = self.run_main(["--query", "visa sponsorship", "--full"])
+        self.assertEqual(code, 0)
+        self.assertIn("Who is hiring? (December 2026)", out)
+        self.assertIn("| Visa sponsorship available.", out)
+
+    def test_no_queries(self):
+        code, _, err = self.run_main([])
+        self.assertEqual(code, 2)
+        self.assertIn("no queries", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,7 +13,7 @@ The templates are in the job-outreach skill's `templates/` folder (inside the pl
 
 ## 1. Check what exists
 
-Look for `profile.md`, `targets.csv` and `log.csv` in the folder. Never overwrite an existing file. If some exist, say which, and only create the missing ones. If `profile.md` exists, read it and offer to fill in its empty fields instead of starting over.
+Look for `profile.md`, `targets.csv`, `log.csv` and `companies.csv` in the folder. Never overwrite an existing file. If some exist, say which, and only create the missing ones. If `profile.md` exists, read it and offer to fill in its empty fields instead of starting over.
 
 ## 2. Choose the tracker
 
@@ -38,9 +38,13 @@ Rules while filling it in:
 
 Fill in the Tracker section with the CSV folder path or the link.
 
+## 3b. Company watchlist
+
+Copy `templates/companies.csv` into the folder. Ask if there are companies I already want to watch. For each one, find its careers page and add a row with the company name and the board URL (Ashby, Greenhouse or Lever only; note others in the profile's Targets section instead). Skip this if I have none yet.
+
 ## 4. Protect the data
 
-If the folder is inside a git repository, check `.gitignore`. If `profile.md`, `targets.csv` or `log.csv` are not ignored, warn me and offer to add them.
+If the folder is inside a git repository, check `.gitignore`. If `profile.md`, `targets.csv`, `log.csv` or `companies.csv` are not ignored, warn me and offer to add them.
 
 ## 5. First log row
 

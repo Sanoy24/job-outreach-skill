@@ -4,6 +4,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- Board fetch script (`scripts/fetch_boards.py` in the skill): pulls open roles from Ashby, Greenhouse and Lever (US and EU) public job board APIs, filters them by title, excluded words, location and age, and skips postings already in the Targets table. Outputs a table, CSV or JSON.
+- `templates/companies.csv` for the company watchlist.
+- Unit tests for the script, run in CI and before each release.
+
+### Changed
+- `/job-outreach:find` runs the board fetch script first when `companies.csv` exists.
+- `/job-outreach:init` also sets up `companies.csv`.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

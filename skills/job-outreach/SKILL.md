@@ -122,8 +122,17 @@ A follow-up goes on the same channel as the first message, in reply to it when p
 
 Check the Targets table first so known companies are not added twice.
 
+If the user keeps a `companies.csv` (columns `company,board`, copied from `templates/companies.csv`; a board is a careers URL or `ats:slug`), start with the board fetch script in this skill's folder. It needs Python 3.10+ and nothing else:
+
+```
+python scripts/fetch_boards.py --companies companies.csv --targets targets.csv \
+    --title backend --exclude senior --location remote --since 30
+```
+
+It prints only postings not already in the Targets table, newest first. Add `--format csv` or `--format json` for machine-readable output. It reads public APIs only. Its results are leads: every one still goes through the eligibility gate. If a board fails, it prints a warning and carries on.
+
 Sources that work well:
-- ATS job board APIs, filtered by title and location:
+- ATS job board APIs, filtered by title and location (the script covers these):
   - Ashby: `api.ashbyhq.com/posting-api/job-board/<slug>`
   - Greenhouse: `boards-api.greenhouse.io/v1/boards/<slug>/jobs`
   - Lever: `api.lever.co/v0/postings/<slug>?mode=json`

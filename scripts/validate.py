@@ -52,7 +52,7 @@ def check_skill() -> None:
     elif len(desc) > 1024:
         error(f"SKILL.md: description is {len(desc)} chars (max 1024)")
 
-    for ref in re.findall(r"`((?:templates|examples)/[^`]+)`", text):
+    for ref in re.findall(r"`((?:templates|examples|scripts)/[^`\s]+)`", text):
         if not (SKILL_DIR / ref).exists():
             error(f"SKILL.md: references missing file {ref}")
 

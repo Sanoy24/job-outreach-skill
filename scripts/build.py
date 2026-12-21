@@ -21,7 +21,7 @@ def main() -> int:
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in sorted(SKILL_DIR.rglob("*")):
-            if path.is_file():
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
                 zf.write(path, Path(SKILL_DIR.name) / path.relative_to(SKILL_DIR))
 
     print(out.relative_to(ROOT).as_posix())

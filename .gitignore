@@ -5,6 +5,7 @@ dist/
 profile.md
 /targets.csv
 /log.csv
+/companies.csv
 *.local.*
 
 # Python

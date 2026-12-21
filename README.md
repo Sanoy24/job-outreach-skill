@@ -7,12 +7,12 @@
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Version](https://img.shields.io/badge/version-1.3.0-blue)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Commands](#commands) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Commands](#commands) · [Board fetch](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -77,6 +77,38 @@ Available in Claude Code once the plugin is installed. In the Claude app, ask in
 | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
 | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
+
+## Board fetch script
+
+A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. `/job-outreach:find` runs it for you when a `companies.csv` exists.
+
+```bash
+python skills/job-outreach/scripts/fetch_boards.py \
+    --companies companies.csv --targets targets.csv \
+    --title backend --title python --exclude senior \
+    --location remote --since 30
+```
+
+`companies.csv` lists one board per row, as a careers URL or `ats:slug`:
+
+```csv
+company,board
+Acme,https://jobs.ashbyhq.com/acme
+Beta,greenhouse:beta
+Gamma,https://jobs.eu.lever.co/gamma
+```
+
+| Option | Effect |
+|---|---|
+| `--companies FILE`, `--board SPEC` | Boards to check. `--board` can be repeated. |
+| `--targets FILE` | Skip postings already in the Targets table (by link, or by company and role). |
+| `--title`, `--exclude` | Keep titles containing any `--title` keyword; drop titles containing any `--exclude` keyword. |
+| `--location` | Keep locations containing any keyword. `remote` also matches postings flagged remote. |
+| `--since DAYS` | Only postings published in the last DAYS days. |
+| `--format table\|csv\|json` | Output format (default `table`). |
+| `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
+
+A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
 
 ## How it works
 
@@ -158,6 +190,7 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 | File | Purpose | Lives in |
 |---|---|---|
 | `profile.md` | The only facts allowed in messages, plus your hard filters | Your working folder |
+| `companies.csv` | Job boards to watch, for the board fetch script | Your working folder |
 | Targets table | One row per company and role | Your tracker |
 | Log table | One row per session, used to pick up where you left off | Your tracker |
 
@@ -176,10 +209,12 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 ├── skills/job-outreach/
 │   ├── SKILL.md              # the skill
 │   ├── templates/            # profile, tracker docs, CSV tables
+│   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── validate.py           # package checks (run in CI)
 │   └── build.py              # builds the uploadable zip
+├── tests/                    # unit tests (no network)
 └── .github/workflows/        # CI on push, release on tag
 ```
 
@@ -188,8 +223,9 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 Requires Python 3.10+. Standard library only.
 
 ```bash
-python scripts/validate.py   # frontmatter, commands, file references, template headers, versions
-python scripts/build.py      # writes dist/job-outreach-<version>.zip
+python scripts/validate.py              # frontmatter, commands, file references, template headers, versions
+python -m unittest discover -s tests    # unit tests, fixtures only
+python scripts/build.py                 # writes dist/job-outreach-<version>.zip
 ```
 
 **Releasing**

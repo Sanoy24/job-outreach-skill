@@ -1,0 +1,178 @@
+import csv
+import io
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
+import fetch_boards as fb  # noqa: E402
+
+ASHBY = {
+    "jobs": [
+        {"title": "Backend Engineer", "location": "Remote - EMEA", "secondaryLocations": [{"location": "Berlin"}],
+         "isRemote": True, "publishedAt": "2026-12-10T09:00:00.000+00:00",
+         "jobUrl": "https://jobs.ashbyhq.com/acme/1"},
+        {"title": "Senior Backend Engineer", "location": "New York", "isRemote": False,
+         "publishedAt": "2026-12-01T09:00:00Z", "jobUrl": "https://jobs.ashbyhq.com/acme/2"},
+        {"title": "Hidden Role", "location": "Remote", "isListed": False, "jobUrl": "https://jobs.ashbyhq.com/acme/3"},
+    ]
+}
+GREENHOUSE = {
+    "jobs": [
+        {"title": "Python Developer", "location": {"name": "Remote (Worldwide)"},
+         "first_published": "2026-11-01T10:00:00-05:00", "absolute_url": "https://boards.greenhouse.io/beta/jobs/10"},
+        {"title": "Designer", "location": {"name": "London"}, "updated_at": "2026-12-15T10:00:00-05:00",
+         "absolute_url": "https://boards.greenhouse.io/beta/jobs/11"},
+    ]
+}
+LEVER = [
+    {"text": "Platform Engineer", "categories": {"location": "Lisbon", "allLocations": ["Lisbon", "Remote"]},
+     "workplaceType": "hybrid", "createdAt": 1765843200000, "hostedUrl": "https://jobs.lever.co/gamma/abc"},
+]
+
+
+def fake_get_json(responses):
+    def get(url):
+        for key, value in responses.items():
+            if key in url:
+                if isinstance(value, Exception):
+                    raise value
+                return value
+        raise AssertionError(f"unexpected URL {url}")
+    return get
+
+
+class ParseBoardTest(unittest.TestCase):
+    def test_urls(self):
+        cases = {
+            "https://jobs.ashbyhq.com/acme": ("ashby", "acme"),
+            "https://jobs.ashbyhq.com/acme/1234-uuid": ("ashby", "acme"),
+            "https://boards.greenhouse.io/beta": ("greenhouse", "beta"),
+            "https://job-boards.greenhouse.io/beta/jobs/42": ("greenhouse", "beta"),
+            "https://boards.greenhouse.io/embed/job_board?for=beta&b=x": ("greenhouse", "beta"),
+            "https://jobs.lever.co/gamma": ("lever", "gamma"),
+            "https://jobs.eu.lever.co/delta/": ("lever-eu", "delta"),
+        }
+        for url, (ats, slug) in cases.items():
+            board = fb.parse_board(url)
+            self.assertEqual((board.ats, board.slug), (ats, slug), url)
+
+    def test_short_form_and_company_name(self):
+        board = fb.parse_board("Lever:gamma", "Gamma Inc")
+        self.assertEqual(board, fb.Board("Gamma Inc", "lever", "gamma"))
+        self.assertEqual(fb.parse_board("ashby:acme").company, "acme")
+
+    def test_rejects_unsupported(self):
+        for spec in ["https://example.com/careers", "workday:acme", "acme", "ashby:"]:
+            with self.assertRaises(ValueError, msg=spec):
+                fb.parse_board(spec)
+
+
+class ParserTest(unittest.TestCase):
+    def test_ashby(self):
+        posts = fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
+        self.assertEqual([p.title for p in posts], ["Backend Engineer", "Senior Backend Engineer"])
+        self.assertEqual(posts[0].location, "Remote - EMEA; Berlin")
+        self.assertTrue(posts[0].remote)
+        self.assertEqual(posts[0].posted, "2026-12-10")
+
+    def test_greenhouse(self):
+        posts = fb.parse_greenhouse(GREENHOUSE, fb.Board("Beta", "greenhouse", "beta"))
+        self.assertTrue(posts[0].remote)
+        self.assertEqual(posts[0].posted, "2026-11-01")
+        self.assertEqual(posts[1].posted, "2026-12-15")  # falls back to updated_at
+
+    def test_lever(self):
+        (post,) = fb.parse_lever(LEVER, fb.Board("Gamma", "lever", "gamma"))
+        self.assertEqual(post.title, "Platform Engineer")
+        self.assertEqual(post.location, "Lisbon; Remote")
+        self.assertTrue(post.remote)
+        self.assertEqual(post.posted, "2025-12-16")
+
+
+class SelectTest(unittest.TestCase):
+    def setUp(self):
+        self.posts = (fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
+                      + fb.parse_greenhouse(GREENHOUSE, fb.Board("Beta", "greenhouse", "beta")))
+
+    def titles(self, **kw):
+        return [p.title for p in fb.select(self.posts, **kw)]
+
+    def test_title_and_exclude(self):
+        self.assertEqual(self.titles(title=["backend", "python"], exclude=["senior"]),
+                         ["Backend Engineer", "Python Developer"])
+
+    def test_location_remote_flag(self):
+        self.assertEqual(self.titles(location=["remote"]), ["Backend Engineer", "Python Developer"])
+        self.assertEqual(self.titles(location=["berlin", "london"]), ["Designer", "Backend Engineer"])
+
+    def test_since(self):
+        self.assertEqual(self.titles(since=date(2026, 12, 5)), ["Designer", "Backend Engineer"])
+
+    def test_skips_tracked_by_link_or_company_role(self):
+        tracked = ({fb._norm_url("https://jobs.ashbyhq.com/acme/1/?utm=x")}, {("beta", "designer")})
+        self.assertEqual(self.titles(tracked=tracked), ["Senior Backend Engineer", "Python Developer"])
+
+    def test_sorted_newest_first(self):
+        posted = [p.posted for p in fb.select(self.posts)]
+        self.assertEqual(posted, sorted(posted, reverse=True))
+
+
+class FetchTest(unittest.TestCase):
+    def test_404_message(self):
+        err = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        with self.assertRaisesRegex(RuntimeError, "check the slug"):
+            fb.fetch_board(fb.Board("X", "ashby", "nope"), fake_get_json({"nope": err}))
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, argv, responses):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = fb.main(argv, fake_get_json(responses))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_end_to_end_with_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            companies = Path(tmp, "companies.csv")
+            companies.write_text("company,board\nAcme,https://jobs.ashbyhq.com/acme\n"
+                                 "Beta,greenhouse:beta\n,# commented out\n", encoding="utf-8")
+            targets = Path(tmp, "targets.csv")
+            with open(targets, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["Company", "Role", "Link"])
+                w.writerow(["Beta", "Python Developer", ""])
+            code, out, err = self.run_main(
+                ["--companies", str(companies), "--targets", str(targets), "--title", "engineer",
+                 "--exclude", "senior", "--format", "json"],
+                {"acme": ASHBY, "beta": GREENHOUSE})
+        self.assertEqual(code, 0)
+        self.assertEqual([p["title"] for p in json.loads(out)], ["Backend Engineer"])
+        self.assertIn("Checked 2 of 2 boards", err)
+
+    def test_one_board_failing_still_succeeds(self):
+        err404 = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        code, out, err = self.run_main(["--board", "ashby:acme", "--board", "lever:missing"],
+                                       {"acme": ASHBY, "missing": err404})
+        self.assertEqual(code, 0)
+        self.assertIn("warning: missing", err)
+        self.assertIn("Backend Engineer", out)
+
+    def test_all_boards_failing_exits_1(self):
+        err404 = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        code, _, _ = self.run_main(["--board", "lever:missing"], {"missing": err404})
+        self.assertEqual(code, 1)
+
+    def test_no_boards_exits_2(self):
+        code, _, err = self.run_main([], {})
+        self.assertEqual(code, 2)
+        self.assertIn("no boards", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -11,9 +11,10 @@ Input: an optional focus (a role, location or segment). If none is given, use th
    - Then the other sources in "Finding targets".
 
    Confirm every posting on the live job board, not an aggregator copy.
-3. Run each new posting through Step 1, the eligibility gate. Stop at 10 postings checked.
+3. Run each new posting through Step 1, the eligibility gate. Stop after 10 postings checked, counting the ones that turn out closed or failing. Say how many more leads are left.
+   - If a source needs the user's login (for example YC's Work at a Startup), say so, give the link, and continue with public sources.
 4. Show the results as one table: Company, Role, Link, Eligibility (pass or fail with the reason), Segment. Passes first.
-5. Add the rows to the Targets table: passes as To research, fails as Closed with the reason in notes. Say what was written.
+5. Add the rows to the Targets table: passes as To research, gate fails as Closed with the reason in notes, so later searches skip them. Do not add postings that were already gone (404 or closed). List those in one line. Say what was written.
 6. Ask which passing target to take through steps 2 to 4.
 
 Do not look up contacts or draft messages in this workflow.

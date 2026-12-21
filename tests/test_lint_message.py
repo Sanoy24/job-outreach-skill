@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -32,10 +33,13 @@ class CleanDraftTest(unittest.TestCase):
     def test_good_email_passes(self):
         self.assertEqual(rules(GOOD_EMAIL, "email"), [])
 
-    def test_example_card_message_passes_as_form_answer(self):
+    def test_example_card_messages_pass(self):
         card = (ROOT / "skills/job-outreach/examples/example-card.md").read_text(encoding="utf-8")
-        answer = card.split('3. Message ("Why Larkfield?"):', 1)[1].split("4. Tracker", 1)[0]
-        self.assertEqual(rules(answer, "form"), [])
+        blocks = re.findall(r"\*\*Message\*\* \((.*?),.*?\n\n```\n(.*?)\n```", card, re.DOTALL)
+        self.assertEqual(len(blocks), 2)
+        for label, text in blocks:
+            channel = "email" if label == "email" else "form"
+            self.assertEqual(rules(text, channel, max_years=3), [], label)
 
 
 class HardRuleTest(unittest.TestCase):
@@ -73,6 +77,11 @@ class HardRuleTest(unittest.TestCase):
         text = "I applied through your form yesterday."
         self.assertIn(("error", "applied-claim"), rules(text, "dm", not_applied=True))
         self.assertNotIn(("error", "applied-claim"), rules(text, "dm"))
+
+    def test_hedged_years(self):
+        for text in ["I have about 3 years of backend work.", "Almost five years in Python.", "over 2 yrs"]:
+            self.assertIn(("error", "years"), rules(text, "dm"), text)
+        self.assertNotIn(("error", "years"), rules("I have 3 years of backend work.", "dm"))
 
     def test_inflated_years(self):
         self.assertIn(("error", "years"), rules("I have 5+ years of Python.", "dm", max_years=3))

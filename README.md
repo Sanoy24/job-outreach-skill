@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.6.1-blue)
+![Version](https://img.shields.io/badge/version-1.7.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -188,17 +188,24 @@ flowchart LR
 | **4. Draft** | Email under 120 words, DM under 100, connection note under 200 characters, or exact form answers |
 | **5. Track** | Status, dates and notes. One follow-up after 5 days, closed after 7 more with no reply. |
 
-Each target produces one card:
+Each target produces one card, with clickable links and a single order of actions:
 
-```text
-Larkfield Labs - Backend Engineer (Python)
-Eligibility: pass. Remote, hiring UTC+0 to UTC+4. Still open on the live board.
-1. Apply: https://jobs.example.com/larkfield/backend-engineer
-2. Reach out: Form only. Careers page routes all applications through the form.
-3. Message: (answer to "Why Larkfield?")
-4. Tracker: added row, Status = Ready
-Follow up: 5 days after sending
-```
+> **Ferncroft - Platform Engineer**
+> Eligibility: pass. Remote EMEA, 2+ years, salary posted. Still open on the live board.
+>
+> **Do this now**
+> 1. Apply: [Platform Engineer at Ferncroft](https://jobs.example.com/ferncroft/platform) (careers page form, no login).
+> 2. Then send: email to Ada Okafor, CTO, cto@ferncroft.example (published on the team page).
+>
+> **Message** (email, 68 words, linter passed)
+> ```
+> Subject: Platform Engineer (remote EMEA)
+>
+> Hi Ada,
+> ...
+> ```
+>
+> Tracker: row set to Ready. Follow up: 5 days after you send it.
 
 More examples in [`example-card.md`](skills/job-outreach/examples/example-card.md).
 

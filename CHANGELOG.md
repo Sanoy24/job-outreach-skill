@@ -4,6 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
+### Changed
+- Cards are plain Markdown with clickable links. Only the message goes in a code block.
+- Cards give one order of actions ("Do this now": apply first, then send) and end with one question about the next step.
+- Years of experience must be the exact number from the profile, with no "about" or "almost".
+- Publicly checkable numbers (downloads, stars, users) are verified before use. If the live figure is lower, the number is left out.
+- A message's question must not ask what the posting or the eligibility check already answered.
+- Find workflow: the 10-posting limit counts closed and failing postings, gate failures are logged as Closed, dead postings are not added, and login-only sources are flagged.
+
+### Added
+- Linter error for hedged years ("about 3 years", "almost five years").
+- Email example card. Tests check that every example message passes the linter.
+
 ## [1.6.1] - 2026-12-21
 
 ### Fixed

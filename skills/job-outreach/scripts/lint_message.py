@@ -63,6 +63,10 @@ APPLIED = r"\bI(?:'|’)?ve applied\b|\bI have applied\b|\bI applied\b|\bI(?:'|�
 NOTE_ASKS = r"\?|\b(?:call|chat|meeting|refer(?:ral)?|opening|position|role|job|hiring|resume|CV)\b"
 BULLET = re.compile(r"^\s*(?:[-*•‣▪]|\d+[.)])\s+\S")
 YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+HEDGED_YEARS = re.compile(
+    r"\b(?:about|around|almost|nearly|roughly|approximately|close to|over|more than)\s+"
+    r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:years?|yrs?)\b",
+    re.IGNORECASE)
 LONG_SENTENCE = 30
 
 
@@ -150,6 +154,8 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
     if not_applied:
         for m in re.finditer(APPLIED, body, re.IGNORECASE):
             add("error", "applied-claim", f"says an application was sent, but it was not: \"{m.group(0)}\"")
+    for m in HEDGED_YEARS.finditer(body):
+        add("error", "years", f"hedged years \"{m.group(0)}\"; use the exact number from the profile")
     if max_years is not None:
         for m in YEARS.finditer(body):
             if float(m.group(1)) > max_years:

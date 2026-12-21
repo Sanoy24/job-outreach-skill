@@ -54,7 +54,8 @@ If something is not in the tracker, treat it as not done.
 ## Facts allowed in messages
 
 Only facts from `profile.md`, the user's CV and their public repos. If a fact is not there, do not use it. Ask the user.
-- Never inflate years of experience. Use the number in the profile.
+- Never inflate years of experience. Use the exact number in the profile, with no "about", "around", "almost" or "nearly" in front of it.
+- Check any number the public can verify (downloads, stars, users, traffic) before using it. If the live figure is lower than the profile, leave the number out and tell the user to update the profile.
 - Never claim leadership, titles or results the profile does not state.
 - Use ONE proof point per message, the one that best matches the target.
 
@@ -99,6 +100,7 @@ Writing rules:
 - No em dashes. No bullet lists in messages unless the form asks for them.
 - No "I'd love to", no "would a 15-minute call make sense", no showcase words (passionate, literally, world-class).
 - One specific hook about them (from the post or the product), one proof point, one plain question or none.
+- The question must not ask something the posting or the eligibility check already answered.
 - Read it aloud. If it sounds like a template, rewrite it.
 
 Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
@@ -125,15 +127,26 @@ Read the cells before writing. Never overwrite the user's own edits without aski
 
 ## Output format (one card per target)
 
-```
-[Company] - [Role]
+Write the card as normal Markdown, never inside a code block, so every link is clickable. Only the message itself goes in a code block, so it can be copied.
+
+```markdown
+**[Company] - [Role]**
 Eligibility: pass / fail (reason)
-1. Apply: [link] (+ form answers if needed)
-2. Reach out: [channel] to [name, title] [profile URL or email] (why this person)
-3. Message: [draft for that channel]
-4. Tracker: [what was updated]
-Follow up: [date]
+
+**Do this now**
+1. Apply: [Role at Company](https://link-to-the-official-application) (say if it needs a login or a video, and where)
+2. Then send: [channel] to [name, title], [email or profile URL] (why this person)
+
+**Message** ([channel], [N] words, linter passed)
+  (the draft, in a code block)
+
+Tracker: [what was updated]. Follow up: [date, or "5 days after you send it"].
 ```
+
+Rules for the card:
+- One order of actions, never alternatives. When there is an official application route, it is always: apply first, then send the message. Do not say "before or after".
+- If there is nothing to apply to (deep-dive track, warm intro), step 1 is the message.
+- End with one plain question about the next action, for example "Tell me when you have applied and sent it."
 
 A target that fails the gate gets a short card: the title line, the Eligibility line and the Tracker line. Nothing else.
 

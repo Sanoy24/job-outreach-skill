@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.0.1-blue)
+![Version](https://img.shields.io/badge/version-2.0.2-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -211,7 +211,7 @@ More examples in [`example-card.md`](skills/job-outreach/examples/example-card.m
 
 | Where | Install | Update |
 |---|---|---|
-| Coding agents (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, …) | `npx skills add Sanoy24/job-outreach-skill` | `npx skills update` |
+| Coding agents (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, …) | `npx skills add Sanoy24/job-outreach-skill` | `npx skills update` (add `-g` for a user-wide install) |
 | Claude Code, with `/job-outreach:*` slash commands | `/plugin marketplace add Sanoy24/job-outreach-skill` then `/plugin install job-outreach@job-outreach` | `/plugin marketplace update job-outreach` |
 | Claude app (claude.ai, desktop) | Download `job-outreach-<version>.zip` from [Releases](https://github.com/Sanoy24/job-outreach-skill/releases/latest), then **Settings > Capabilities > Skills > Upload skill** | Upload the new zip |
 

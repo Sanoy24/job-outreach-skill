@@ -4,6 +4,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-21
+
+### Fixed
+- The skill reports a tracker change only after the write succeeds. If writing fails or is not allowed, it says so and shows the exact change to make.
+- Closing a form-only target with no contact found now waits for the user to confirm.
+- README: updating a user-wide install needs `npx skills update -g`.
+
 ## [2.0.1] - 2026-12-21
 
 ### Fixed

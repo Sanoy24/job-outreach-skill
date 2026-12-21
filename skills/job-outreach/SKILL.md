@@ -134,6 +134,8 @@ Update the row when a step completes:
 
 Read the cells before writing. Never overwrite the user's own edits without asking.
 
+Say a row was updated only after the write succeeded. If a write fails or is not allowed, say so plainly and show the exact change (row, column, new value) for the user to make. Never report a change that did not happen.
+
 ## Output format (one card per target)
 
 Write the card as normal Markdown, never inside a code block, so every link is clickable. Only the message itself goes in a code block, so it can be copied.
@@ -166,7 +168,7 @@ A follow-up goes on the same channel as the first message, in reply to it when p
 **Form-only targets** have no channel to follow up on. On the Follow-up date:
 1. Run Step 3 once more to look for a person with a verified route. Teams publish contacts, and new people join.
 2. If one is found, the follow-up is a first message on that channel. It follows that channel's limits, not the 60-word follow-up limit. It may say the user applied through the form, since they did. Record the new contact, set Status = Followed up and Follow-up = today + 7 days.
-3. If none is found, set Status = Closed with the note "form only, no reply". Do not reapply, and do not write to a generic jobs or careers address the company did not publish for questions.
+3. If none is found, say so and propose closing it. After the user confirms, set Status = Closed with the note "form only, no reply". Do not reapply, and do not write to a generic jobs or careers address the company did not publish for questions.
 
 ## Finding targets
 

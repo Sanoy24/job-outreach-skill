@@ -201,7 +201,9 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     ap.add_argument("--channel", required=True, choices=list(CHANNELS))
     ap.add_argument("--premium", action="store_true", help="LinkedIn Premium: 300 character connection notes")
     ap.add_argument("--not-applied", action="store_true", help="the user has not applied yet")
-    ap.add_argument("--profile", help="profile.md; flags years of experience above the profile's number")
+    years = ap.add_mutually_exclusive_group()
+    years.add_argument("--profile", help="profile.md; flags years of experience above the profile's number")
+    years.add_argument("--years", type=float, help="years of experience from the Profile; flags any higher claim")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -215,7 +217,7 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
             text = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
         else:
             text = Path(args.file).read_text(encoding="utf-8")
-        max_years = profile_years(args.profile) if args.profile else None
+        max_years = profile_years(args.profile) if args.profile else args.years
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

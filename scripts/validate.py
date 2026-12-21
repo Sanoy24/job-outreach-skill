@@ -99,7 +99,7 @@ def table_columns(markdown: str, heading: str) -> list[str]:
 
 def check_templates() -> None:
     tracker = (SKILL_DIR / "templates" / "TRACKER.md").read_text(encoding="utf-8")
-    for heading, csv_name in (("Targets", "targets.csv"), ("Log", "log.csv")):
+    for heading, csv_name in (("Targets", "targets.csv"), ("Log", "log.csv"), ("Companies (optional)", "companies.csv")):
         with open(SKILL_DIR / "templates" / csv_name, newline="", encoding="utf-8") as f:
             header = next(csv.reader(f))
         documented = table_columns(tracker, heading)

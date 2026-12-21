@@ -1,50 +1,55 @@
-# Workflow: init (set up a workspace)
+# Workflow: init (set up the Job outreach tracker)
 
-Run when the user wants to start, set up, or has no `profile.md` or tracker yet.
+Run when the user wants to start or set up, when no tracker is found, or when an older setup is found (see Migrate).
 
-Input: a folder. If none is given, use the current working folder. Never use this skill's own folder: personal data must stay out of it.
+The templates are in this skill's `templates/` folder. Never put anything personal in this skill's folder.
 
-The templates are in this skill's `templates/` folder.
+## 1. Look for what exists
 
-## 1. Check what exists
+Search as the Setup section in SKILL.md describes: a local `job-outreach-tracker` folder, or an online "Job outreach tracker". Also look for older setups: a `profile.md` on its own, or a tracker with Targets and Log but no Profile table, perhaps under another name.
 
-Look for `profile.md`, `targets.csv`, `log.csv` and `companies.csv` in the folder. Never overwrite an existing file. If some exist, say which, and only create the missing ones. If `profile.md` exists, read it and offer to fill in its empty fields instead of starting over.
+- A complete tracker exists: say so and stop. Offer to fill any empty Profile fields.
+- An older setup exists: go to **Migrate**.
+- Nothing exists: go to **Create**.
 
-## 2. Choose the tracker
+Never overwrite an existing file, tab or row.
 
-Ask one question: CSV files in this folder (the default), or a tracker that already exists in Google Sheets, Notion, Airtable or another tool.
+## Create
 
-- CSV: copy `templates/targets.csv` and `templates/log.csv` into the folder.
-- Other tool: ask for the link and check you can read and write it. Its tables need the columns in `templates/TRACKER.md`. Offer to add missing columns. Do not create the CSV files.
+Ask one question: local folder or online?
 
-## 3. Create the profile
+- **Local** (default in a coding agent): create `~/job-outreach-tracker/`, or `./job-outreach-tracker/` if the user wants it in the current folder. Copy `profile.template.md` to `profile.md` (drop its first paragraph), plus `targets.csv`, `log.csv` and `companies.csv`.
+- **Online** (default in the Claude app): create a spreadsheet or database named exactly "Job outreach tracker" with the connected tool, with tabs Profile (columns Field, Value), Targets, Log and Companies, using the columns in `templates/TRACKER.md`. If no connected tool can create one, say which connector is needed, or offer the local form.
 
-Copy `templates/profile.template.md` to `profile.md` and remove its first paragraph (the copy instructions).
+Then fill in the Profile (below).
+
+## Migrate
+
+Move the older setup into one tracker without losing anything:
+
+1. Show what was found and what will move where. Ask before changing anything.
+2. Online: rename the existing tracker to "Job outreach tracker" and add the missing tabs. Local: create the `job-outreach-tracker` folder and move the files into it.
+3. Copy every fact from the old profile into the Profile table, word for word. Drop its Tracker section, since the skill finds the tracker by name now. If the user attaches or pastes the old profile, use that.
+4. Show the result and list anything that did not fit.
+
+## Fill in the Profile
 
 If the user gives a CV or LinkedIn export, read it first and pre-fill what it states. Show the pre-filled fields and ask the user to confirm them before writing.
 
 Then go through the sections one at a time, in this order: Basics, Experience, Stack, Proof points, Links, Targets. For each section, ask only for the fields still empty, in one short message, and wait for the answer.
 
-Rules while filling it in:
+Rules:
 - Write the answers as given. Never invent, round up or polish a fact.
 - Years of experience must be exact. If the answer is vague ("about 3"), ask for the dates.
 - Each proof point needs a concrete number. If one has none, ask for it or leave a `TODO` note.
 - The user can skip any field. Mark skipped fields `TODO` so later sessions ask again.
 
-Fill in the Tracker section with the CSV folder path or the link.
+Then ask if there are companies to watch. For each one, find its careers page and add a Companies row with the board URL (Ashby, Greenhouse or Lever only; note others in the Profile's extra sources).
 
-## 4. Company watchlist
+## Protect the data
 
-Copy `templates/companies.csv` into the folder. Ask if there are companies the user already wants to watch. For each one, find its careers page and add a row with the company name and the board URL (Ashby, Greenhouse or Lever only; note others in the profile's Targets section instead). Skip this if there are none yet.
+For a local tracker inside a git repository, check `.gitignore` and offer to add `job-outreach-tracker/`.
 
-## 5. Protect the data
+## Finish
 
-If the folder is inside a git repository, check `.gitignore`. If `profile.md`, `targets.csv`, `log.csv` or `companies.csv` are not ignored, warn the user and offer to add them.
-
-## 6. First log row
-
-Add one row to the Log table: today's date, "Set up profile and tracker", any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow".
-
-## 7. Wrap up
-
-Show the files created, list the remaining `TODO` fields, and suggest the find workflow as the next step.
+Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow". Show where the tracker is, list the remaining `TODO` fields, and suggest the find workflow.

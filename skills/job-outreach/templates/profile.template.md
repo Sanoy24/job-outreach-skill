@@ -1,6 +1,6 @@
 # Profile
 
-Copy this file to `profile.md` and fill it in. The skill uses ONLY the facts written here (plus your CV and public repos) in any message. If something is not here, it will ask you instead of making it up.
+The Profile table of your Job outreach tracker. For a local tracker, copy this file to `job-outreach-tracker/profile.md`. For an online one, put the same fields in a Profile tab with columns Field and Value. The skill uses ONLY the facts written here (plus your CV and public repos) in any message. If something is not here, it will ask you instead of making it up.
 
 ## Basics
 
@@ -69,7 +69,3 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 
 - remote worldwide
 - visa sponsorship
-
-## Tracker
-
-Where your tracker lives (link to the sheet, Notion database or CSV folder path). Keep this file and the tracker outside the skill folder:

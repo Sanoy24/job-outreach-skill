@@ -156,6 +156,11 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("em-dash", out.getvalue())
 
+    def test_years_flag(self):
+        code, out, _ = self.run_main(["--channel", "dm", "--years", "3"], "I bring 6 years of Go.")
+        self.assertEqual(code, 1)
+        self.assertIn("profile says 3", out)
+
     def test_profile_and_empty_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp, "profile.md")

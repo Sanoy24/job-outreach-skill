@@ -23,14 +23,21 @@ For these requests, read the matching file and follow it exactly:
 
 Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
 
-## Setup (first session only)
+## Setup: find the Job outreach tracker
 
-The user needs two things. Neither lives inside this skill folder, so personal data is never shipped with the skill.
+All of the user's data lives in one place, the **Job outreach tracker**. Nothing personal lives in this skill's folder. The tracker has these tables (columns in `templates/TRACKER.md`):
 
-- `profile.md`: copied from `templates/profile.template.md` and filled in. It holds the only facts allowed in messages.
-- A tracker with two tables, Targets and Log (see `templates/TRACKER.md`). It holds all state.
+- **Profile**: the only facts allowed in messages, plus hard filters and preferences.
+- **Targets**: one row per company and role.
+- **Log**: one row per session. The last row says where to pick up.
+- **Companies** (optional): job boards to watch, for the board fetch script.
 
-To find them: look for `profile.md` in the current working folder or project files. The profile's "Tracker" section says where the tracker lives. If either is missing, run `workflows/init.md` before doing anything else.
+At the start of every session, find it in this order and use the first match:
+
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`.
+2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log and optionally Companies. The Profile tab has two columns, Field and Value.
+
+Never ask the user for a link when a search can find it. If two trackers turn up, ask which one to use. If none exists, or an older setup does (a `profile.md` with its own Tracker section, or a tracker without a Profile table), run `workflows/init.md` before doing anything else.
 
 ## Step 0: Start every session from the tracker
 
@@ -53,7 +60,7 @@ If something is not in the tracker, treat it as not done.
 
 ## Facts allowed in messages
 
-Only facts from `profile.md`, the user's CV and their public repos. If a fact is not there, do not use it. Ask the user.
+Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Ask the user.
 - Never inflate years of experience. Use the exact number in the profile, with no "about", "around", "almost" or "nearly" in front of it.
 - Check any number the public can verify (downloads, stars, users, traffic) before using it. If the live figure is lower than the profile, leave the number out and tell the user to update the profile.
 - Never claim leadership, titles or results the profile does not state.
@@ -107,10 +114,10 @@ Writing rules:
 Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
 
 ```
-python scripts/lint_message.py --channel email|dm|note|followup|form [--not-applied] [--premium] --profile profile.md draft.txt
+python scripts/lint_message.py --channel email|dm|note|followup|form [--not-applied] [--premium] [--profile <tracker>/profile.md | --years N] draft.txt
 ```
 
-Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
+Use `--profile` with a local tracker, or `--years` with the Profile's years of experience for an online one. Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
 
 The user sends every message themselves. Never send on their behalf.
 
@@ -159,10 +166,10 @@ A follow-up goes on the same channel as the first message, in reply to it when p
 
 Check the Targets table first so known companies are not added twice.
 
-If the user keeps a `companies.csv` (columns `company,board`, copied from `templates/companies.csv`; a board is a careers URL or `ats:slug`), start with the board fetch script in this skill's folder. It needs Python 3.10+ and nothing else:
+If the tracker has a Companies table (columns `company,board`; a board is a careers URL or `ats:slug`), start with the board fetch script in this skill's folder. For an online tracker, save the Companies and Targets tabs as temporary CSV files first. It needs Python 3.10+ and nothing else:
 
 ```
-python scripts/fetch_boards.py --companies companies.csv --targets targets.csv \
+python scripts/fetch_boards.py --companies <tracker>/companies.csv --targets <tracker>/targets.csv \
     --title backend --exclude senior --location remote --since 30
 ```
 
@@ -176,10 +183,10 @@ Sources that work well:
 - The monthly Hacker News "Who is hiring" thread. The HN helper script in this skill's folder finds the current thread and runs the queries listed in the profile:
 
   ```
-  python scripts/hn_hiring.py --profile profile.md --targets targets.csv --exclude "no visa sponsorship"
+  python scripts/hn_hiring.py --profile <tracker>/profile.md --targets <tracker>/targets.csv --exclude "no visa sponsorship"
   ```
 
-  It keeps only top-level job posts, ranks posts that match several queries first and flags companies already in the tracker. Use `--month YYYY-MM` for an earlier thread and `--full` for the whole post text. Matching is by keyword, so read each post: "visa sponsorship" also matches "no visa sponsorship". Without the script, search with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`).
+  With an online tracker, pass each query from the Profile with `--query` instead of `--profile`. It keeps only top-level job posts, ranks posts that match several queries first and flags companies already in the tracker. Use `--month YYYY-MM` for an earlier thread and `--full` for the whole post text. Matching is by keyword, so read each post: "visa sponsorship" also matches "no visa sponsorship". Without the script, search with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`).
 - Company careers pages directly. Aggregators often show postings that have already closed.
 - Segments the user chose in their profile, and any extra sources or search keywords listed there.
 

@@ -4,6 +4,22 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
+### Changed
+- All personal data lives in one place, the **Job outreach tracker**: Profile, Targets, Log and optional Companies tables. It is either a local `job-outreach-tracker/` folder (current folder or home) or an online spreadsheet with that name. The skill finds it by name every session, so there is no link or path to configure.
+- The profile is a tracker table. In online trackers it is a Profile tab with Field and Value columns. The profile template no longer has a Tracker section.
+- The init workflow creates the tracker, or moves an older setup (a separate `profile.md`, or a tracker without a Profile tab) into it.
+- Install with the standard skills CLI: `npx skills add Sanoy24/job-outreach-skill`.
+
+### Added
+- `--years` option for the linter, for online trackers without a local `profile.md`.
+- The validator checks the Companies table against `companies.csv`.
+
+### Removed
+- `scripts/install.py`, replaced by `npx skills add`.
+- The personal build (`build.py --profile`). The profile lives in the tracker, so the Claude app uses the normal zip.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added

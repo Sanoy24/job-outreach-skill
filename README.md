@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.8.0-blue)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -37,28 +37,18 @@ Job hunting from a chat window fails in predictable ways:
 **1. Install**
 
 ```bash
-git clone https://github.com/Sanoy24/job-outreach-skill.git
-python job-outreach-skill/scripts/install.py --agent auto
+npx skills add Sanoy24/job-outreach-skill
 ```
 
-`--agent auto` installs for every supported agent it finds on your machine. Name them instead with `--agent codex --agent cursor`. Claude Code users can also install it as a plugin, and Claude app users can upload a zip. See [Installation](#installation).
+It asks which agents you use and installs for each (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode and more). Using the Claude app instead? See [Installation](#installation).
 
-**2. Set up your workspace**
-
-From the folder you'll work in, ask your agent:
+**2. Set up your tracker**
 
 ```text
 > set up my job search
 ```
 
-In Claude Code you can run `/job-outreach:init` instead. It creates `profile.md` and a CSV tracker (or connects one you already have in Sheets, Notion or Airtable), then walks you through the profile one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters.
-
-<details>
-<summary>Setting up by hand instead</summary>
-
-Copy [`profile.template.md`](skills/job-outreach/templates/profile.template.md) to `profile.md` and fill it in. Copy [`targets.csv`](skills/job-outreach/templates/targets.csv) and [`log.csv`](skills/job-outreach/templates/log.csv), or create the same tables in your own tool. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
-
-</details>
+This creates your **Job outreach tracker**, the one place your data lives: your profile, your targets and a session log. It's either a local folder (`~/job-outreach-tracker/`) or a spreadsheet named "Job outreach tracker" in Google Sheets, Claude Sheets, Notion or Airtable. It then fills in your profile with you one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters. The skill finds the tracker by name every session, so there's nothing to configure.
 
 **3. Start a session**
 
@@ -73,14 +63,14 @@ The skill has four built-in workflows (in [`workflows/`](skills/job-outreach/wor
 
 | Ask | Claude Code | What it does |
 |---|---|---|
-| "set up my job search" | `/job-outreach:init [folder]` | Creates `profile.md` and the tracker from the templates without overwriting anything, fills in the profile with you, and protects the files from git. |
+| "set up my job search" | `/job-outreach:init` | Creates the Job outreach tracker (or moves an older setup into it) without overwriting anything, and fills in your profile with you. |
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
 ## Board fetch script
 
-A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. The find workflow runs it for you when a `companies.csv` exists. Both scripts print UTF-8 and exit non-zero only when nothing could be fetched.
+A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. The find workflow runs it for you when your tracker has a Companies table. Both scripts print UTF-8 and exit non-zero only when nothing could be fetched.
 
 ```bash
 python skills/job-outreach/scripts/fetch_boards.py \
@@ -120,7 +110,7 @@ python skills/job-outreach/scripts/hn_hiring.py \
     --exclude "no visa sponsorship" --exclude "us only"
 ```
 
-Queries live in `profile.md`, under Targets:
+Queries live in your Profile, under Targets (in `profile.md` for a local tracker):
 
 ```markdown
 HN "Who is hiring" queries (one per line, used by the HN helper script):
@@ -162,7 +152,7 @@ warning: questions: 2 questions; use one plain question or none
 | `followup` | under 60 words | warns on "just bumping this" |
 | `form` | none | bullet lists allowed |
 
-**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than `--profile` states. **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
+**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
 
 ## How it works
 
@@ -211,7 +201,7 @@ More examples in [`example-card.md`](skills/job-outreach/examples/example-card.m
 
 ## Guardrails
 
-- **No invented facts.** Years, titles and numbers come only from `profile.md`. Anything missing is asked, never assumed.
+- **No invented facts.** Years, titles and numbers come only from your Profile. Anything missing is asked, never assumed.
 - **No guessed emails.** Only addresses seen published on a real page.
 - **No scraping.** Public job board APIs and pages a person could open.
 - **Human in the loop.** The skill drafts. You review and send every message yourself.
@@ -219,87 +209,33 @@ More examples in [`example-card.md`](skills/job-outreach/examples/example-card.m
 
 ## Installation
 
-The skill is a standard [Agent Skills](https://agentskills.io) folder (`SKILL.md` plus templates, workflows and scripts). The agents below all read the same folder; they only differ in where they look for it.
+| Where | Install | Update |
+|---|---|---|
+| Coding agents (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, …) | `npx skills add Sanoy24/job-outreach-skill` | `npx skills update` |
+| Claude Code, with `/job-outreach:*` slash commands | `/plugin marketplace add Sanoy24/job-outreach-skill` then `/plugin install job-outreach@job-outreach` | `/plugin marketplace update job-outreach` |
+| Claude app (claude.ai, desktop) | Download `job-outreach-<version>.zip` from [Releases](https://github.com/Sanoy24/job-outreach-skill/releases/latest), then **Settings > Capabilities > Skills > Upload skill** | Upload the new zip |
 
-| Agent | `--agent` | User folder | Project folder |
-|---|---|---|---|
-| Claude Code | `claude` | `~/.claude/skills/` | `.claude/skills/` |
-| OpenAI Codex | `codex` | `~/.agents/skills/` | `.agents/skills/` |
-| Gemini CLI | `gemini` | `~/.gemini/skills/` | `.gemini/skills/` |
-| GitHub Copilot (VS Code, CLI) | `copilot` | `~/.copilot/skills/` | `.github/skills/` |
-| Cursor | `cursor` | `~/.cursor/skills/` | `.cursor/skills/` |
-| OpenCode | `opencode` | `~/.config/opencode/skills/` | `.opencode/skills/` |
+[`npx skills`](https://github.com/vercel-labs/skills) installs into the current project by default. Add `-g` to install for your user, or `-a claude-code` (repeatable) to pick agents without the prompt. Start a new session after installing, since most agents load skills at startup.
 
-`~/.agents/skills/` (`--agent agents`) is also read by Gemini CLI, Cursor and OpenCode, so one copy there covers several agents.
+In the Claude app, use an online tracker and connect the tool it lives in (for example Google Drive or Claude Sheets), so the skill can find it.
 
-<details>
-<summary><b>Installer script (any agent)</b></summary>
-
-```bash
-python scripts/install.py --list                         # supported and detected agents
-python scripts/install.py --agent auto                   # every agent found on this machine
-python scripts/install.py --agent codex --agent cursor   # specific agents, user-wide
-python scripts/install.py --agent all --project ~/code/my-repo   # into a repository
-python scripts/install.py --agent auto                   # run again after git pull to update
-python scripts/install.py --agent cursor --uninstall
-```
-
-It copies `skills/job-outreach/` and marks the copy as its own. It only replaces or removes copies it made. If you already have your own `job-outreach` skill in one of these folders, it stops. Use `--force` to back that copy up and replace it. Add `--dry-run` to see what would happen.
-
-</details>
-
-<details>
-<summary><b>Claude Code plugin (adds slash commands)</b></summary>
-
-```text
-/plugin marketplace add Sanoy24/job-outreach-skill
-/plugin install job-outreach@job-outreach
-```
-
-</details>
-
-<details>
-<summary><b>Claude app (claude.ai or desktop)</b></summary>
-
-1. Download `job-outreach-<version>.zip` from the [latest release](https://github.com/Sanoy24/job-outreach-skill/releases/latest).
-2. Open **Settings > Capabilities > Skills**, choose **Upload skill** and select the zip.
-
-The Claude app has no local working folder, so it cannot find a `profile.md` next to you. For day-to-day use, build a personal copy with your profile inside and upload that instead:
-
-```bash
-python scripts/build.py --profile ~/job-search/profile.md
-# optional: --tracker "Google Sheet https://... (tabs Targets and Log), via the Google Drive connector"
-```
-
-This writes `dist/job-outreach-personal-<version>.zip`, a plugin with your profile bundled and the skill pointed at your tracker (taken from the profile's Tracker section unless you pass `--tracker`). Upload it where you upload plugins in the Claude app. To update, rebuild after `git pull` or after changing your profile, and upload again. The zip contains your personal data: keep it to your own account.
-
-</details>
-
-<details>
-<summary><b>Manual</b></summary>
-
-Copy [`skills/job-outreach/`](skills/job-outreach) into the folder for your agent from the table above, for example `~/.agents/skills/job-outreach/`. The release zip contains the same folder.
-
-</details>
-
-Notes:
-
-- Start a new session after installing; most agents load skills at startup.
-- Gemini CLI asks before it activates a skill. On older versions, skills must be enabled in settings first.
-- The scripts need Python 3.10+ on the machine where the agent runs commands. The rest of the skill works without them.
+The scripts need Python 3.10+ where the agent runs commands. The rest of the skill works without them.
 
 ## Configuration
 
-| File | Purpose | Lives in |
-|---|---|---|
-| `profile.md` | The only facts allowed in messages, plus your hard filters | Your working folder |
-| `companies.csv` | Job boards to watch, for the board fetch script | Your working folder |
-| Targets table | One row per company and role | Your tracker |
-| Log table | One row per session, used to pick up where you left off | Your tracker |
+Everything personal lives in the **Job outreach tracker**. Nothing personal goes in the skill, so updating the skill never touches your data.
+
+| Table | Purpose | Local (`job-outreach-tracker/`) | Online ("Job outreach tracker") |
+|---|---|---|---|
+| Profile | The only facts allowed in messages, plus your filters and preferences | `profile.md` | Profile tab (Field, Value) |
+| Targets | One row per company and role | `targets.csv` | Targets tab |
+| Log | One row per session; the last row is where the next session picks up | `log.csv` | Log tab |
+| Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
+
+The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
 
 > [!IMPORTANT]
-> Keep `profile.md` and your tracker **outside** the skill folder. They contain personal data and are ignored by git in this repo.
-
+> Keep a local tracker out of git repositories. It holds personal data. `job-outreach-tracker/` is ignored in this repo.
 
 ## Project structure
 
@@ -318,7 +254,6 @@ Notes:
 │   ├── scripts/lint_message.py  # checks drafts against the writing rules
 │   └── examples/             # example output cards
 ├── scripts/
-│   ├── install.py            # installs the skill for any supported agent
 │   ├── validate.py           # package checks (run in CI)
 │   └── build.py              # builds the uploadable zip
 ├── tests/                    # unit tests (no network)
@@ -331,9 +266,8 @@ Requires Python 3.10+. Standard library only.
 
 ```bash
 python scripts/validate.py              # frontmatter, workflows, commands, file references, templates, versions
-python -m unittest discover -s tests    # unit tests: scripts and installer, no network
+python -m unittest discover -s tests    # unit tests, no network
 python scripts/build.py                 # writes dist/job-outreach-<version>.zip
-python scripts/build.py --profile profile.md   # personal plugin zip for the Claude app
 ```
 
 **Releasing**

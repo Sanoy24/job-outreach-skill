@@ -1,8 +1,20 @@
-# Tracker setup
+# The Job outreach tracker
 
-The tracker is the skill's memory. Each session starts by reading it and ends by writing a log row. Use whatever you already work in: Google Sheets, a Notion database, Airtable or the two CSV files in this folder. Whatever you pick, your agent needs a tool that can read and write it (a connector or MCP server, or plain file access for CSV).
+The tracker is the skill's memory and the only place your personal data lives. Each session starts by reading it and ends by writing a log row. The skill finds it by name, so you never paste a link.
 
-You need two tables.
+Pick one of two forms:
+
+- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, either in the folder you work in or in your home folder (`~/job-outreach-tracker/`). The home folder works from anywhere. It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, copied from this folder's templates.
+- **Online** (the Claude app, or if you prefer a spreadsheet): a spreadsheet or database named exactly **Job outreach tracker** in Google Sheets, Claude Sheets, Notion or Airtable, with one tab per table below. The agent needs a connector that can read and write it.
+
+Keep a local tracker out of git repositories. It holds personal data.
+
+## Profile
+
+Your facts, filters and preferences. Messages may only use facts written here.
+
+- Local: `profile.md`, copied from `profile.template.md`.
+- Online: a tab with two columns, **Field** and **Value**, one row per field of `profile.template.md`. Repeat a field for multiple values, for example one "Proof point" row per proof point and one "Experience" row per job.
 
 ## Targets
 
@@ -38,3 +50,12 @@ One row per session.
 | Next | Concrete next actions and follow-up dates |
 
 The "Next" column of the last row is where the next session picks up.
+
+## Companies (optional)
+
+Job boards to watch, for the board fetch script.
+
+| Column | What goes in it |
+|---|---|
+| company | Company name |
+| board | Careers URL (Ashby, Greenhouse or Lever) or `ats:slug` |

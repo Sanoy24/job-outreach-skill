@@ -4,10 +4,10 @@ Run when the user asks to find roles, targets or companies.
 
 Input: an optional focus (a role, location or segment). If none is given, use the segments and hard filters from the profile.
 
-1. Read `profile.md` and the Targets table first. Skip any company and role already in the tracker, including Closed ones.
+1. Read the Profile and Targets tables first. Skip any company and role already in the tracker, including Closed ones.
 2. Search, in this order:
-   - If `companies.csv` exists next to the profile, run this skill's board fetch script on it (see "Finding targets" in SKILL.md). Use the focus and the profile's filters as `--title`, `--exclude` and `--location` keywords, and pass `--targets` if the tracker is a CSV.
-   - If the profile lists HN "Who is hiring" queries, run this skill's HN helper script with `--profile` and `--targets`, adding the focus as an extra `--query`.
+   - If the tracker has a Companies table, run this skill's board fetch script on it (see "Finding targets" in SKILL.md). Use the focus and the Profile's filters as `--title`, `--exclude` and `--location` keywords, and pass `--targets`.
+   - If the Profile lists HN "Who is hiring" queries, run this skill's HN helper script with them and `--targets`, adding the focus as an extra `--query`.
    - Then the other sources in "Finding targets".
 
    Confirm every posting on the live job board, not an aggregator copy.

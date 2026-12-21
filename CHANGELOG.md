@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-21
+
+### Fixed
+- Follow-ups for form-only applications. On the follow-up date the skill looks once more for a verified contact. If it finds one, it sends a first message on that channel. If not, it closes the target as "form only, no reply" and never writes to unpublished jobs addresses. The today workflow flags these rows.
+
 ## [2.0.0] - 2026-12-21
 
 ### Changed

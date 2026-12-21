@@ -129,6 +129,7 @@ Update the row when a step completes:
 - User says it was sent: Status = Sent, Sent = today, Follow-up = today + 5 days (or the company's stated reply window).
 - User says the follow-up was sent: Status = Followed up, Follow-up = today + 7 days.
 - Followed up and still no reply on the Follow-up date: Status = Closed, note "no reply". One follow-up per target, never more.
+- Sent through a form only and the Follow-up date has come: see "Form-only targets" under Follow-ups.
 - Any reply: Status = Replied (or Interview), and note what they said.
 
 Read the cells before writing. Never overwrite the user's own edits without asking.
@@ -161,6 +162,11 @@ A target that fails the gate gets a short card: the title line, the Eligibility 
 ## Follow-ups
 
 A follow-up goes on the same channel as the first message, in reply to it when possible. Under 60 words. Add one new thing (a fresh proof point, a relevant update, or a short answer to something in the post). Never just "bumping this". Lint it with `--channel followup`.
+
+**Form-only targets** have no channel to follow up on. On the Follow-up date:
+1. Run Step 3 once more to look for a person with a verified route. Teams publish contacts, and new people join.
+2. If one is found, the follow-up is a first message on that channel. It follows that channel's limits, not the 60-word follow-up limit. It may say the user applied through the form, since they did. Record the new contact, set Status = Followed up and Follow-up = today + 7 days.
+3. If none is found, set Status = Closed with the note "form only, no reply". Do not reapply, and do not write to a generic jobs or careers address the company did not publish for questions.
 
 ## Finding targets
 

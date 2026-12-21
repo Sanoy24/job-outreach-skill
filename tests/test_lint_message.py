@@ -1,0 +1,161 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
+import lint_message as lm  # noqa: E402
+
+GOOD_EMAIL = """Subject: Backend Engineer (Python)
+
+Hi Dana,
+
+Your post says the team is rebuilding invoicing on Postgres. I spent last year on a checkout service
+handling about 40,000 orders a month, mostly Python and PostgreSQL. Is the role still open to
+someone in UTC+3?
+
+Sam
+"""
+
+
+def rules(text, channel, **kw):
+    findings, _ = lm.lint(text, channel, **kw)
+    return [(f.level, f.rule) for f in findings]
+
+
+class CleanDraftTest(unittest.TestCase):
+    def test_good_email_passes(self):
+        self.assertEqual(rules(GOOD_EMAIL, "email"), [])
+
+    def test_example_card_message_passes_as_form_answer(self):
+        card = (ROOT / "skills/job-outreach/examples/example-card.md").read_text(encoding="utf-8")
+        answer = card.split('3. Message ("Why Larkfield?"):', 1)[1].split("4. Tracker", 1)[0]
+        self.assertEqual(rules(answer, "form"), [])
+
+
+class HardRuleTest(unittest.TestCase):
+    def test_email_needs_subject_and_dm_has_none(self):
+        self.assertIn(("error", "subject"), rules("Hi, quick note about the role.", "email"))
+        self.assertIn(("error", "subject"), rules("Subject: Hi\n\nHello there.", "dm"))
+
+    def test_word_limits(self):
+        self.assertIn(("error", "length"), rules("Subject: Role\n\n" + "word " * 120, "email"))
+        self.assertNotIn(("error", "length"), rules("Subject: Role\n\n" + "word " * 119, "email"))
+        self.assertIn(("error", "length"), rules("word " * 100, "dm"))
+        self.assertIn(("error", "length"), rules("word " * 60, "followup"))
+
+    def test_note_character_limit_and_premium(self):
+        note = "a" * 250
+        self.assertIn(("error", "length"), rules(note, "note"))
+        self.assertNotIn(("error", "length"), rules(note, "note", premium=True))
+
+    def test_em_dash_is_error_spaced_dash_is_warning(self):
+        self.assertIn(("error", "em-dash"), rules("I built it—fast.", "dm"))
+        self.assertIn(("warning", "dash"), rules("I built it -- fast.", "dm"))
+        self.assertEqual(rules("A well-known co-op.", "dm"), [])
+
+    def test_bullets_except_forms(self):
+        text = "Here is what I did:\n- Built X\n- Shipped Y"
+        self.assertIn(("error", "bullets"), rules(text, "dm"))
+        self.assertNotIn(("error", "bullets"), rules(text, "form"))
+
+    def test_banned_phrases(self):
+        for phrase in ["I'd love to chat.", "I would love to help.", "Would a 15-minute call make sense?",
+                       "I'm passionate about APIs.", "It literally doubled.", "A world-class team."]:
+            self.assertIn(("error", "banned-phrase"), rules(phrase, "dm"), phrase)
+
+    def test_applied_claim_only_when_not_applied(self):
+        text = "I applied through your form yesterday."
+        self.assertIn(("error", "applied-claim"), rules(text, "dm", not_applied=True))
+        self.assertNotIn(("error", "applied-claim"), rules(text, "dm"))
+
+    def test_inflated_years(self):
+        self.assertIn(("error", "years"), rules("I have 5+ years of Python.", "dm", max_years=3))
+        self.assertNotIn(("error", "years"), rules("I have 3 years of Python.", "dm", max_years=3))
+
+
+class WarningTest(unittest.TestCase):
+    def test_template_phrases(self):
+        self.assertIn(("warning", "template-phrase"), rules("I hope this email finds you well.", "dm"))
+
+    def test_questions(self):
+        self.assertIn(("warning", "questions"), rules("Is it open? Is it remote?", "dm"))
+        self.assertNotIn(("warning", "questions"), rules("Is it open?", "dm"))
+
+    def test_note_asks(self):
+        self.assertIn(("warning", "note-ask"), rules("Saw your post. Can we hop on a chat about the role?", "note"))
+        self.assertEqual(rules("Enjoyed your post on Postgres partitioning. Would be glad to connect.", "note"), [])
+
+    def test_bump_followup(self):
+        self.assertIn(("warning", "bump"), rules("Just bumping this up in your inbox.", "followup"))
+
+    def test_long_sentence(self):
+        self.assertIn(("warning", "long-sentence"), rules(" ".join(["word"] * 31) + ".", "form"))
+
+
+class ProfileYearsTest(unittest.TestCase):
+    def years(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "profile.md")
+            p.write_text(text, encoding="utf-8")
+            return lm.profile_years(str(p))
+
+    def test_same_line_next_line_and_table(self):
+        head = "## Experience\n\nTotal professional experience in years (be exact, never round up):"
+        self.assertEqual(self.years(head + " 3\n"), 3)
+        self.assertEqual(self.years(head + "\n\n2.5\n"), 2.5)
+        self.assertIsNone(self.years(head + "\n\n| 03/2021 | Acme | Eng |\n"))
+        self.assertIsNone(self.years("# Profile\n"))
+
+    def test_template_has_no_years(self):
+        template = ROOT / "skills/job-outreach/templates/profile.template.md"
+        self.assertIsNone(lm.profile_years(str(template)))
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, argv, stdin=""):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = lm.main(argv, stdin=io.StringIO(stdin))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_exit_codes_and_text(self):
+        code, out, _ = self.run_main(["--channel", "email"], GOOD_EMAIL)
+        self.assertEqual(code, 0)
+        self.assertIn("OK: no problems found.", out)
+        code, out, _ = self.run_main(["--channel", "dm"], "I'd love to chat—soon.")
+        self.assertEqual(code, 1)
+        self.assertIn("error: banned-phrase", out)
+
+    def test_warnings_only_exit_0_and_json(self):
+        code, out, _ = self.run_main(["--channel", "dm", "--format", "json"], "Is it open? Is it remote?")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual(data["stats"]["questions"], 2)
+        self.assertEqual(data["findings"][0]["rule"], "questions")
+
+    def test_stdin_is_read_as_utf8(self):
+        fake_stdin = io.TextIOWrapper(io.BytesIO("Hi — there.".encode("utf-8")), encoding="cp1252")
+        out = io.StringIO()
+        with unittest.mock.patch.object(sys, "stdin", fake_stdin), redirect_stdout(out):
+            code = lm.main(["--channel", "dm"])
+        self.assertEqual(code, 1)
+        self.assertIn("em-dash", out.getvalue())
+
+    def test_profile_and_empty_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "profile.md")
+            p.write_text("Total professional experience in years: 3\n", encoding="utf-8")
+            code, out, _ = self.run_main(["--channel", "dm", "--profile", str(p)], "I bring 6 years of Go.")
+        self.assertEqual(code, 1)
+        self.assertIn("profile says 3", out)
+        self.assertEqual(self.run_main(["--channel", "dm"], "  \n")[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

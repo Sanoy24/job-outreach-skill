@@ -9,12 +9,12 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-1.6.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [Scripts](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [Scripts](#board-fetch-script) · [Linter](#message-linter) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -137,6 +137,32 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 | `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
 | `--full` | Include the full post text. |
 | `--format table\|csv\|json` | Output format (default `table`). |
+
+## Message linter
+
+Checks a draft against the writing rules before you send it. The agent runs it on every draft, and you can run it yourself.
+
+```bash
+python skills/job-outreach/scripts/lint_message.py --channel email --not-applied --profile profile.md draft.txt
+```
+
+```text
+LinkedIn DM: 46 words, 249 characters
+error: bullets: bullet list on line(s) 4, 5; write sentences
+error: banned-phrase: "I'd love to": "I'd love to"
+error: applied-claim: says an application was sent, but it was not: "I've applied"
+warning: questions: 2 questions; use one plain question or none
+```
+
+| Channel | Limit | Notes |
+|---|---|---|
+| `email` | under 120 words | first line must be `Subject: ...` |
+| `dm` | under 100 words | no subject |
+| `note` | 200 characters (300 with `--premium`) | warns on any ask beyond connecting |
+| `followup` | under 60 words | warns on "just bumping this" |
+| `form` | none | bullet lists allowed |
+
+**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than `--profile` states. **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
 
 ## How it works
 
@@ -273,6 +299,7 @@ Notes:
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
+│   ├── scripts/lint_message.py  # checks drafts against the writing rules
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── install.py            # installs the skill for any supported agent

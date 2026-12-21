@@ -4,6 +4,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+### Added
+- Message linter (`scripts/lint_message.py` in the skill). It checks drafts per channel (email, LinkedIn DM, connection note, follow-up, form answer) against the writing rules.
+  - Errors: length limits, em dashes, bullet lists, banned phrases, subject lines, claiming an application that was not sent, and claiming more years than the profile states.
+  - Warnings: template phrases, extra questions, long sentences, asks in connection notes and bump-only follow-ups.
+  - Exits with code 1 on errors. Outputs text or JSON.
+
+### Changed
+- Step 4 of the skill and the follow-up rules run the linter on every draft before it is shown.
+
 ## [1.5.0] - 2026-12-21
 
 ### Added

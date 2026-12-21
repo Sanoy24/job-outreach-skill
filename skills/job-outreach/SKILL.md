@@ -101,6 +101,14 @@ Writing rules:
 - One specific hook about them (from the post or the product), one proof point, one plain question or none.
 - Read it aloud. If it sounds like a template, rewrite it.
 
+Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
+
+```
+python scripts/lint_message.py --channel email|dm|note|followup|form [--not-applied] [--premium] --profile profile.md draft.txt
+```
+
+Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
+
 The user sends every message themselves. Never send on their behalf.
 
 ## Step 5: Update the tracker
@@ -131,7 +139,7 @@ A target that fails the gate gets a short card: the title line, the Eligibility 
 
 ## Follow-ups
 
-A follow-up goes on the same channel as the first message, in reply to it when possible. Under 60 words. Add one new thing (a fresh proof point, a relevant update, or a short answer to something in the post). Never just "bumping this".
+A follow-up goes on the same channel as the first message, in reply to it when possible. Under 60 words. Add one new thing (a fresh proof point, a relevant update, or a short answer to something in the post). Never just "bumping this". Lint it with `--channel followup`.
 
 ## Finding targets
 

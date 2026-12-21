@@ -57,6 +57,14 @@ Hard filters (anything that fails these gets closed without drafting):
 - Locations that can hire me:
 - Pay models I accept: (salary / contract / equity-only yes or no)
 
+Extra writing rules (optional, for example words you never want used):
+
+-
+
+Extra sources (optional, for example a job board you check, with any filters):
+
+-
+
 HN "Who is hiring" queries (one per line, used by the HN helper script):
 
 - remote worldwide

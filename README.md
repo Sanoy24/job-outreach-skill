@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.7.0-blue)
+![Version](https://img.shields.io/badge/version-1.8.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -264,6 +264,15 @@ It copies `skills/job-outreach/` and marks the copy as its own. It only replaces
 1. Download `job-outreach-<version>.zip` from the [latest release](https://github.com/Sanoy24/job-outreach-skill/releases/latest).
 2. Open **Settings > Capabilities > Skills**, choose **Upload skill** and select the zip.
 
+The Claude app has no local working folder, so it cannot find a `profile.md` next to you. For day-to-day use, build a personal copy with your profile inside and upload that instead:
+
+```bash
+python scripts/build.py --profile ~/job-search/profile.md
+# optional: --tracker "Google Sheet https://... (tabs Targets and Log), via the Google Drive connector"
+```
+
+This writes `dist/job-outreach-personal-<version>.zip`, a plugin with your profile bundled and the skill pointed at your tracker (taken from the profile's Tracker section unless you pass `--tracker`). Upload it where you upload plugins in the Claude app. To update, rebuild after `git pull` or after changing your profile, and upload again. The zip contains your personal data: keep it to your own account.
+
 </details>
 
 <details>
@@ -324,6 +333,7 @@ Requires Python 3.10+. Standard library only.
 python scripts/validate.py              # frontmatter, workflows, commands, file references, templates, versions
 python -m unittest discover -s tests    # unit tests: scripts and installer, no network
 python scripts/build.py                 # writes dist/job-outreach-<version>.zip
+python scripts/build.py --profile profile.md   # personal plugin zip for the Claude app
 ```
 
 **Releasing**

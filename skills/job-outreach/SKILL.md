@@ -101,6 +101,7 @@ Writing rules:
 - No "I'd love to", no "would a 15-minute call make sense", no showcase words (passionate, literally, world-class).
 - One specific hook about them (from the post or the product), one proof point, one plain question or none.
 - The question must not ask something the posting or the eligibility check already answered.
+- Also follow any extra writing rules in the profile.
 - Read it aloud. If it sounds like a template, rewrite it.
 
 Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
@@ -180,7 +181,7 @@ Sources that work well:
 
   It keeps only top-level job posts, ranks posts that match several queries first and flags companies already in the tracker. Use `--month YYYY-MM` for an earlier thread and `--full` for the whole post text. Matching is by keyword, so read each post: "visa sponsorship" also matches "no visa sponsorship". Without the script, search with the Algolia API (`hn.algolia.com/api/v1/search?tags=comment,story_<id>&query=...`).
 - Company careers pages directly. Aggregators often show postings that have already closed.
-- Segments the user chose in their profile.
+- Segments the user chose in their profile, and any extra sources or search keywords listed there.
 
 ## Deep-dive track (optional, 2 or 3 per week)
 

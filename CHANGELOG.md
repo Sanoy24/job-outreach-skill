@@ -4,6 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-21
+
+### Added
+- Personal build for the Claude app: `python scripts/build.py --profile profile.md [--tracker "..."]` makes a plugin zip with your profile inside the skill and the Setup section pointing at it and at your tracker. The app has no local working folder, so the profile travels with the upload. The zip holds personal data and is for your own account only.
+- Optional "Extra writing rules" and "Extra sources" sections in the profile template, which the skill now follows.
+
 ## [1.7.0] - 2026-12-21
 
 ### Changed

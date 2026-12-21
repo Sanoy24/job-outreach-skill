@@ -1,6 +1,6 @@
 # Tracker setup
 
-The tracker is the skill's memory. Each session starts by reading it and ends by writing a log row. Use whatever you already work in: Claude Sheets, Google Sheets, a Notion database, Airtable or the two CSV files in this folder. Whatever you pick, Claude needs a tool that can read and write it (a connector, or file access for CSV).
+The tracker is the skill's memory. Each session starts by reading it and ends by writing a log row. Use whatever you already work in: Google Sheets, a Notion database, Airtable or the two CSV files in this folder. Whatever you pick, your agent needs a tool that can read and write it (a connector or MCP server, or plain file access for CSV).
 
 You need two tables.
 

@@ -2,17 +2,19 @@
 
 # job-outreach
 
-**A Claude skill that runs your job search as a pipeline, not a chat.**
+**An Agent Skill that runs your job search as a pipeline, not a chat.**
+
+Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.4.0-blue)
-![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
+![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Commands](#commands) · [Scripts](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [Scripts](#board-fetch-script) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -34,22 +36,22 @@ Job hunting from a chat window fails in predictable ways:
 
 **1. Install**
 
-```text
-/plugin marketplace add Sanoy24/job-outreach-skill
-/plugin install job-outreach@job-outreach
+```bash
+git clone https://github.com/Sanoy24/job-outreach-skill.git
+python job-outreach-skill/scripts/install.py --agent auto
 ```
 
-Other install options are listed under [Installation](#installation).
+`--agent auto` installs for every supported agent it finds on your machine. Name them instead with `--agent codex --agent cursor`. Claude Code users can also install it as a plugin, and Claude app users can upload a zip. See [Installation](#installation).
 
 **2. Set up your workspace**
 
-From the folder you'll work in, run:
+From the folder you'll work in, ask your agent:
 
 ```text
-/job-outreach:init
+> set up my job search
 ```
 
-It creates `profile.md` and a CSV tracker (or connects one you already have in Sheets, Notion or Airtable), then walks you through the profile one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters.
+In Claude Code you can run `/job-outreach:init` instead. It creates `profile.md` and a CSV tracker (or connects one you already have in Sheets, Notion or Airtable), then walks you through the profile one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters.
 
 <details>
 <summary>Setting up by hand instead</summary>
@@ -61,26 +63,24 @@ Copy [`profile.template.md`](skills/job-outreach/templates/profile.template.md) 
 **3. Start a session**
 
 ```text
-/job-outreach:today
-/job-outreach:find backend roles open to remote EMEA
+> what's due today?
+> find backend roles open to remote EMEA
 ```
 
-Plain requests work too, for example "what's due today?".
+## Workflows
 
-## Commands
+The skill has four built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
 
-Available in Claude Code once the plugin is installed. In the Claude app, ask in plain words instead and the skill does the same steps.
-
-| Command | What it does |
-|---|---|
-| `/job-outreach:init [folder]` | Creates `profile.md` and the tracker from the templates without overwriting anything, fills in the profile with you, and protects the files from git. |
-| `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
-| `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
-| `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
+| Ask | Claude Code | What it does |
+|---|---|---|
+| "set up my job search" | `/job-outreach:init [folder]` | Creates `profile.md` and the tracker from the templates without overwriting anything, fills in the profile with you, and protects the files from git. |
+| "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
+| "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
+| "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
 ## Board fetch script
 
-A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. `/job-outreach:find` runs it for you when a `companies.csv` exists. Both scripts print UTF-8 and exit non-zero only when nothing could be fetched.
+A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. The find workflow runs it for you when a `companies.csv` exists. Both scripts print UTF-8 and exit non-zero only when nothing could be fetched.
 
 ```bash
 python skills/job-outreach/scripts/fetch_boards.py \
@@ -186,8 +186,37 @@ More examples in [`example-card.md`](skills/job-outreach/examples/example-card.m
 
 ## Installation
 
+The skill is a standard [Agent Skills](https://agentskills.io) folder (`SKILL.md` plus templates, workflows and scripts). The agents below all read the same folder; they only differ in where they look for it.
+
+| Agent | `--agent` | User folder | Project folder |
+|---|---|---|---|
+| Claude Code | `claude` | `~/.claude/skills/` | `.claude/skills/` |
+| OpenAI Codex | `codex` | `~/.agents/skills/` | `.agents/skills/` |
+| Gemini CLI | `gemini` | `~/.gemini/skills/` | `.gemini/skills/` |
+| GitHub Copilot (VS Code, CLI) | `copilot` | `~/.copilot/skills/` | `.github/skills/` |
+| Cursor | `cursor` | `~/.cursor/skills/` | `.cursor/skills/` |
+| OpenCode | `opencode` | `~/.config/opencode/skills/` | `.opencode/skills/` |
+
+`~/.agents/skills/` (`--agent agents`) is also read by Gemini CLI, Cursor and OpenCode, so one copy there covers several agents.
+
 <details>
-<summary><b>Claude Code (plugin, recommended)</b></summary>
+<summary><b>Installer script (any agent)</b></summary>
+
+```bash
+python scripts/install.py --list                         # supported and detected agents
+python scripts/install.py --agent auto                   # every agent found on this machine
+python scripts/install.py --agent codex --agent cursor   # specific agents, user-wide
+python scripts/install.py --agent all --project ~/code/my-repo   # into a repository
+python scripts/install.py --agent auto                   # run again after git pull to update
+python scripts/install.py --agent cursor --uninstall
+```
+
+It copies `skills/job-outreach/` and marks the copy as its own. It only replaces or removes copies it made. If you already have your own `job-outreach` skill in one of these folders, it stops. Use `--force` to back that copy up and replace it. Add `--dry-run` to see what would happen.
+
+</details>
+
+<details>
+<summary><b>Claude Code plugin (adds slash commands)</b></summary>
 
 ```text
 /plugin marketplace add Sanoy24/job-outreach-skill
@@ -209,9 +238,15 @@ While the repository is private, your GitHub account needs access to it (`gh aut
 <details>
 <summary><b>Manual</b></summary>
 
-Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outreach/`.
+Copy [`skills/job-outreach/`](skills/job-outreach) into the folder for your agent from the table above, for example `~/.agents/skills/job-outreach/`. The release zip contains the same folder.
 
 </details>
+
+Notes:
+
+- Start a new session after installing; most agents load skills at startup.
+- Gemini CLI asks before it activates a skill. On older versions, skills must be enabled in settings first.
+- The scripts need Python 3.10+ on the machine where the agent runs commands. The rest of the skill works without them.
 
 ## Configuration
 
@@ -233,14 +268,16 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # /job-outreach:init, :today, :find, :review
-├── skills/job-outreach/
-│   ├── SKILL.md              # the skill
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :review
+├── skills/job-outreach/      # the Agent Skill (what gets installed)
+│   ├── SKILL.md              # the pipeline
+│   ├── workflows/            # init, today, find, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   └── examples/             # example output cards
 ├── scripts/
+│   ├── install.py            # installs the skill for any supported agent
 │   ├── validate.py           # package checks (run in CI)
 │   └── build.py              # builds the uploadable zip
 ├── tests/                    # unit tests (no network)
@@ -252,8 +289,8 @@ Copy [`skills/job-outreach/`](skills/job-outreach) to `~/.claude/skills/job-outr
 Requires Python 3.10+. Standard library only.
 
 ```bash
-python scripts/validate.py              # frontmatter, commands, file references, template headers, versions
-python -m unittest discover -s tests    # unit tests, fixtures only
+python scripts/validate.py              # frontmatter, workflows, commands, file references, templates, versions
+python -m unittest discover -s tests    # unit tests: scripts and installer, no network
 python scripts/build.py                 # writes dist/job-outreach-<version>.zip
 ```
 

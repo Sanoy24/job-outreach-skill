@@ -1,12 +1,27 @@
 ---
 name: job-outreach
-description: Run a structured job search and outreach pipeline. Find roles, check eligibility before anything else, find a verified contact route, draft a message for that channel only, and keep a tracker that works as memory across sessions. Use for any job search, application, follow-up or outreach request.
+description: Run a structured job search and outreach pipeline. Find roles, check eligibility before anything else, find a verified contact route, draft a message for that channel only, and keep a tracker that works as memory across sessions. Use for any job search, application, follow-up or outreach request, including setting up a job search, checking what is due today, finding new roles and the weekly review.
 license: MIT
 ---
 
 # Job outreach pipeline
 
 Every target goes through the same steps, in this order. Never draft a message before steps 1 to 3 are done. Work on one target at a time and finish it before starting the next.
+
+Paths in this file (`templates/`, `workflows/`, `scripts/`) are relative to this skill's folder.
+
+## Workflows
+
+For these requests, read the matching file and follow it exactly:
+
+| The user asks to | Follow |
+|---|---|
+| set up, start a job search, create a profile or tracker | `workflows/init.md` |
+| see what's due, what's next, today's status | `workflows/today.md` |
+| find roles, targets or companies | `workflows/find.md` |
+| review the week, see stats or reply rates | `workflows/review.md` |
+
+Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
 
 ## Setup (first session only)
 
@@ -15,7 +30,7 @@ The user needs two things. Neither lives inside this skill folder, so personal d
 - `profile.md`: copied from `templates/profile.template.md` and filled in. It holds the only facts allowed in messages.
 - A tracker with two tables, Targets and Log (see `templates/TRACKER.md`). It holds all state.
 
-To find them: look for `profile.md` in the current working folder or project files. The profile's "Tracker" section says where the tracker lives. If either is missing, help the user create it from the templates before doing anything else. In Claude Code, `/job-outreach:init` runs this setup.
+To find them: look for `profile.md` in the current working folder or project files. The profile's "Tracker" section says where the tracker lives. If either is missing, run `workflows/init.md` before doing anything else.
 
 ## Step 0: Start every session from the tracker
 

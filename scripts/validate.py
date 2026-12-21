@@ -3,7 +3,8 @@
 Checks:
 - SKILL.md frontmatter (name, description) follows the Agent Skills rules
 - every file path SKILL.md mentions exists in the skill folder
-- every command in commands/ has a description and points to the skill
+- every workflow is listed in SKILL.md and wrapped by a Claude Code command
+- the portable skill has no Claude Code specific references
 - CSV template headers match the tables in TRACKER.md
 - versions agree across plugin.json, marketplace.json, CHANGELOG.md and the README badge
 """
@@ -52,9 +53,18 @@ def check_skill() -> None:
     elif len(desc) > 1024:
         error(f"SKILL.md: description is {len(desc)} chars (max 1024)")
 
-    for ref in re.findall(r"`((?:templates|examples|scripts)/[^`\s]+)`", text):
+    for ref in re.findall(r"`((?:templates|examples|scripts|workflows)/[^`\s]+)`", text):
         if not (SKILL_DIR / ref).exists():
             error(f"SKILL.md: references missing file {ref}")
+
+    for wf in sorted((SKILL_DIR / "workflows").glob("*.md")):
+        if f"`workflows/{wf.name}`" not in text:
+            error(f"SKILL.md: workflow {wf.name} is not listed in the Workflows table")
+
+    # The skill must work in any agent: keep harness-specific details out of it.
+    for path in sorted(SKILL_DIR.rglob("*.md")):
+        if re.search(r"CLAUDE_PLUGIN_ROOT|/job-outreach:", path.read_text(encoding="utf-8")):
+            error(f"{path.relative_to(ROOT).as_posix()}: Claude Code specific reference in the portable skill")
 
 
 def check_commands() -> None:
@@ -71,6 +81,12 @@ def check_commands() -> None:
             error(f"{label}: uses $ARGUMENTS without argument-hint, or the reverse")
         if "job-outreach skill" not in text:
             error(f"{label}: does not point to the job-outreach skill")
+        if f"`workflows/{path.name}`" not in text or not (SKILL_DIR / "workflows" / path.name).is_file():
+            error(f"{label}: must wrap the matching skill workflow workflows/{path.name}")
+
+    missing = {p.name for p in (SKILL_DIR / "workflows").glob("*.md")} - {p.name for p in commands}
+    for name in sorted(missing):
+        error(f"workflows/{name}: no matching Claude Code command in commands/")
 
 
 def table_columns(markdown: str, heading: str) -> list[str]:

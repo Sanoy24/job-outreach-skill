@@ -4,6 +4,19 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
+### Added
+- Support for other agents: OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor and OpenCode, alongside Claude Code and the Claude app.
+- `scripts/install.py`: installs the skill user-wide or into a project for one, several, all or the detected agents. It only replaces copies it made, `--force` backs up any other copy first, and it also supports `--uninstall`, `--dry-run` and `--list`.
+- `workflows/` in the skill: init, today, find and review, run from plain requests in any agent.
+- Validator checks that workflows, SKILL.md and Claude Code commands stay in sync, and that the portable skill has no Claude Code specific references.
+- CI runs on Linux, Windows and macOS.
+
+### Changed
+- Claude Code slash commands are now thin wrappers around the skill's workflows.
+- Skill and tracker docs no longer assume Claude.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

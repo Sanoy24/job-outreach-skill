@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.4.1-blue)
+![Version](https://img.shields.io/badge/version-2.5.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -161,7 +161,7 @@ No tool can promise an ATS "pass", since every company configures its own. These
 ```bash
 python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master ~/job-outreach-tracker/cv.md --years 3
 python skills/job-outreach/scripts/lint_message.py --channel cover --years 3 cover-letter.md
-python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pdf     # or .docx
+python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pdf     # or .docx, --style classic
 ```
 
 See [`example-cv.md`](skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](skills/job-outreach/examples/example-cover-letter.md).

@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-22
+
+### Changed
+- New CV and cover letter design, modelled on the most-recommended single-column engineering resumes. Two styles:
+  - `modern` (default): sans-serif, name in bold uppercase with a blue accent, bold headline, grey contact line, blue links, accent section headings with a rule, "Role · Company | dates" lines with an italic company line, bold lead-ins and key numbers, labelled skill lines.
+  - `classic` (`--style classic`): serif "Jake's Resume" look, centered name, small-caps headings, dates flush right.
+- Both styles are still one column of real text in reading order. Cover letters use the same letterhead.
+- The CV template, example and apply workflow use the new Markdown: header lines, `### Role · Company | dates`, `**Label:**` lines.
+- Font widths are measured from metric-compatible fonts for exact line wrapping, including Times.
+
 ## [2.4.1] - 2026-12-22
 
 ### Fixed

@@ -87,7 +87,7 @@ def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str]
     # Layout: what parsers read reliably.
     if not lines or not lines[0].startswith("# "):
         add("error", "name", "first line must be '# Your Name'")
-    head = "\n".join(lines[:4])
+    head = "\n".join(lines[:8])
     if not EMAIL.search(head):
         add("error", "contact", "put an email address in the first lines, not in a header or footer")
     if not PHONE.search(head):

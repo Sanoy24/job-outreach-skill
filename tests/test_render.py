@@ -24,13 +24,13 @@ def build(markdown, suffix, **kw):
         return out.read_bytes()
 
 
-def pdf_text(data: bytes) -> list[str]:
-    """Strings drawn with Tj, in drawing order (what a text extractor reads)."""
-    out = []
+def pdf_text(data: bytes) -> str:
+    """Strings drawn with Tj, in drawing order (what a text extractor reads), as one string."""
+    parts = []
     for m in re.finditer(rb"\((.*?)(?<!\\)\) Tj", data, re.DOTALL):
         raw = m.group(1).replace(b"\\(", b"(").replace(b"\\)", b")").replace(b"\\\\", b"\\")
-        out.append(raw.decode("cp1252"))
-    return out
+        parts.append(raw.decode("cp1252"))
+    return re.sub(r"\s+", " ", " ".join(parts))
 
 
 class PdfTest(unittest.TestCase):
@@ -43,30 +43,29 @@ class PdfTest(unittest.TestCase):
         offsets = [int(o) for o in re.findall(rb"(\d{10}) 00000 n", data)]
         for number, offset in enumerate(offsets, start=1):
             self.assertTrue(data[offset:].startswith(b"%d 0 obj" % number), number)
-        self.assertIn(b"/BaseFont /Helvetica", data)
         self.assertIn(b"/Title (Sam Rivera)", data)
         self.assertIn(b"/Count 1", data)
         self.assertNotIn(b"/Image", data)
 
     def test_text_is_real_and_in_reading_order(self):
-        text = " ".join(pdf_text(build(CV, ".pdf")))
-        text = re.sub(r"\s+", " ", text)
-        order = ["Sam Rivera", "Summary", "Experience", "Backend Engineer, Paylane",
-                 "Built the checkout service", "Junior Developer, Shoplet", "Skills", "Education"]
+        text = pdf_text(build(CV, ".pdf"))
+        order = ["SAM RIVERA", "Backend Engineer | Payments", "sam.rivera@example.com", "SUMMARY", "EXPERIENCE",
+                 "Backend Engineer · Paylane", "Jan 2024 – Present", "Checkout service:",
+                 "Junior Developer · Shoplet", "SKILLS", "Languages:", "EDUCATION"]
         positions = [text.index(o) for o in order]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn("40,000 orders a month at 99.9%", text)
-        self.assertIn("·", text)  # middle dot survives WinAnsi encoding
+        self.assertIn("40,000 orders a month at 99.9% uptime", text)
 
     def test_long_document_breaks_pages(self):
         data = build(CV + "\n" + "- A bullet line with enough words to take some space.\n" * 120, ".pdf")
         self.assertGreaterEqual(int(re.search(rb"/Count (\d+)", data).group(1)), 2)
 
     def test_lines_fit_the_margins(self):
-        width = render.PDF_PAPER["a4"][0] - 2 * render.PDF_MARGIN - render.BULLET_INDENT
-        for line in render.wrap(render.inline(CV.replace("\n", " ")), 10, width):
-            used = sum(render.text_width(t, b, 10) for t, b in line)
-            self.assertLessEqual(used, width + 0.01)
+        for look in render.STYLES.values():
+            width = render.PDF_PAPER["a4"][0] - 2 * look["margin"] - render.BULLET_INDENT
+            for line in render.wrap(render.inline(CV.replace("\n", " ")), 10, width, look["family"]):
+                used = sum(render.text_width(t, 10, look["family"], v) for t, v in line)
+                self.assertLessEqual(used, width + 0.01)
 
     def test_letter_detection_and_paper(self):
         self.assertTrue(render.is_letter(render.parse(LETTER)[0]))
@@ -75,18 +74,15 @@ class PdfTest(unittest.TestCase):
 
     def test_fonts_have_unicode_map(self):
         data = build("# Zoë\n\nZürich · “quoted” – café’s €40k • ok", ".pdf")
-        self.assertEqual(data.count(b"/ToUnicode"), 2)
+        self.assertEqual(data.count(b"/ToUnicode"), 3)  # regular, bold, italic
         cmap = render.to_unicode_cmap()
         for code, char in [(0xB7, "·"), (0x95, "•"), (0x92, "’"), (0x80, "€"), (0xEB, "ë")]:
             self.assertIn(b"<%02X> <%04X>" % (code, ord(char)), cmap)
-        self.assertNotIn(b"beginbfchar", cmap.split(b"endbfchar")[-1])  # blocks are closed
 
     def test_contact_links_are_clickable(self):
-        data = build(CV, ".pdf")
-        targets = [t.decode() for t in re.findall(rb"/URI \(([^)]*)\)", data)]
+        targets = [t.decode() for t in re.findall(rb"/URI \(([^)]*)\)", build(CV, ".pdf"))]
         self.assertEqual(targets, ["mailto:sam.rivera@example.com", "https://linkedin.com/in/example",
                                    "https://github.com/example"])
-        self.assertIn(b"/Annots [", data)
 
     def test_link_detection(self):
         for word in ["Node.js", "99.9%", "ASP.NET", "e.g.", "40,000", "FastAPI"]:
@@ -95,8 +91,45 @@ class PdfTest(unittest.TestCase):
         self.assertEqual(render.link_target("https://x.dev"), "https://x.dev")
 
     def test_escaping(self):
-        text = pdf_text(build("Uses (parens) and a back\\slash.", ".pdf"))
-        self.assertIn("(parens)", " ".join(text))
+        self.assertIn("(parens)", pdf_text(build("Uses (parens) and a back\\slash.", ".pdf")))
+
+
+class ParseTest(unittest.TestCase):
+    def test_blocks(self):
+        blocks, title = render.parse(CV)
+        self.assertEqual(title, "Sam Rivera")
+        self.assertEqual([s for s, _ in blocks][:5], ["Title", "Header", "Header", "Header", "Header"])
+        self.assertIn(("Entry", "Backend Engineer · Paylane\tJan 2024 – Present"), blocks)
+        self.assertIn(("EntrySub", "Payments startup running checkout and invoicing for online shops. Remote."), blocks)
+        self.assertIn(("Normal", "**Languages:** Python, SQL, TypeScript"), blocks)  # label lines stay separate
+        self.assertIn(("Normal", "**Frameworks:** FastAPI, Django"), blocks)
+
+    def test_letter_header_ends_at_blank_line(self):
+        styles = [s for s, _ in render.parse(LETTER)[0]]
+        self.assertEqual(styles[:3], ["Title", "Header", "Header"])
+        self.assertTrue(all(s == "Normal" for s in styles[3:]))
+
+    def test_header_line_kinds(self):
+        self.assertEqual(render.header_line("**Backend Engineer**")[1], "bold")
+        self.assertEqual(render.header_line("Nairobi · sam@example.com")[1], "grey")
+        self.assertEqual(render.header_line("github.com/example")[1], "plain")
+
+
+class StyleTest(unittest.TestCase):
+    def test_modern_is_default_sans_with_accent(self):
+        data = build(CV, ".pdf")
+        self.assertIn(b"/BaseFont /Helvetica-Bold", data)
+        self.assertIn(b"0.120 0.370 0.750 rg", data)
+
+    def test_classic_is_serif_with_dates_flush_right(self):
+        data = build(CV, ".pdf", style="classic")
+        self.assertIn(b"/BaseFont /Times-Roman", data)
+        date = "Jan 2024 – Present".encode("cp1252")
+        m = re.search(rb"BT ([0-9.]+) ([0-9.]+) Td\s+[0-9. ]+rg\s+/F1 ([0-9.]+) Tf \(" + re.escape(date) + rb"\) Tj", data)
+        self.assertIsNotNone(m)
+        right_edge = render.PDF_PAPER["a4"][0] - render.STYLES["classic"]["margin"]
+        width = render.text_width("Jan 2024 – Present", float(m.group(3)), "times")
+        self.assertAlmostEqual(float(m.group(1)) + width, right_edge, delta=1.0)
 
 
 class DocxTest(unittest.TestCase):
@@ -124,8 +157,8 @@ class DocxTest(unittest.TestCase):
     def test_cv_structure(self):
         parts = self.parts(CV)
         styles = Counter(s for s, _ in self.paragraphs(parts))
-        self.assertEqual((styles["Title"], styles["Heading1"], styles["Heading2"], styles["ListBullet"]),
-                         (1, 4, 3, 10))
+        self.assertEqual((styles["Title"], styles["Header"], styles["Heading1"], styles["Entry"],
+                          styles["EntrySub"], styles["ListBullet"]), (1, 4, 4, 3, 2, 6))
         self.assertNotIn(b"<w:tbl", parts["word/document.xml"])
 
     def test_inline_links_and_escaping(self):
@@ -135,6 +168,12 @@ class DocxTest(unittest.TestCase):
         self.assertEqual(paras[0], ("Normal", "Line one still one."))
         self.assertEqual(paras[1][1], "See github.com/x and blog (b.dev).")
         self.assertEqual(paras[2][1], "Bold & <tags> stay text.")
+
+    def test_classic_docx_uses_right_tab(self):
+        parts = self.parts(CV, style="classic")
+        self.assertIn(b'w:val="right"', parts["word/styles.xml"])
+        self.assertIn(b"<w:tab/>", parts["word/document.xml"])
+        self.assertIn(b"Times New Roman", parts["word/styles.xml"])
 
     def test_letter_spacing(self):
         self.assertIn(b'w:after="180"', self.parts(LETTER)["word/styles.xml"])

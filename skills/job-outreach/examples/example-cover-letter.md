@@ -1,3 +1,8 @@
+# Sam Rivera
+
+Nairobi, Kenya (UTC+3) · sam.rivera@example.com · +254 700 000 000
+linkedin.com/in/example · github.com/example
+
 Hello Ada,
 
 Your post says Ferncroft is moving checkout for all its marketplaces onto one platform. That is the work I want to do next. One checkout that several storefronts trust with their money is a hard problem, and the hard parts are the ones I have spent the last two years on.

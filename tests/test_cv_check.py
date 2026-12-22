@@ -44,6 +44,11 @@ class LayoutTest(unittest.TestCase):
         self.assertIn(("warning", "wording"), found)
         self.assertNotIn(("warning", "wording"), rules(EXAMPLE)[0])
 
+    def test_references_and_personal_details(self):
+        found, _ = rules(EXAMPLE + "\nDate of birth: 1 Jan 2000\n\nReferences available upon request.\n")
+        self.assertIn(("warning", "filler"), found)
+        self.assertIn(("warning", "personal"), found)
+
     def test_mixed_dates(self):
         found, _ = rules(EXAMPLE + "\n03/2021 - 05/2022\n")
         self.assertIn(("warning", "dates"), found)

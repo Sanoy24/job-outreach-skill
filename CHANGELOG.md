@@ -4,6 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-22
+
+### Added
+- Clickable email, LinkedIn, GitHub and website links in PDFs. Words like "Node.js" or "99.9%" are never linked.
+- A Unicode map on the PDF fonts, the standard way to make every character unambiguous to parsers.
+- Format choice in the apply workflow: .docx for Taleo and iCIMS links or when a posting asks for Word, text PDF everywhere else. After upload, check the fields the ATS filled in.
+- Section order guidance: Education can come first with under 2 years of experience. No photo, date of birth or "References available upon request". The CV checker warns on the last two.
+- README: the reasons and sources behind the format choices.
+
 ## [2.3.1] - 2026-12-22
 
 ### Fixed

@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.3.1-blue)
+![Version](https://img.shields.io/badge/version-2.4.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -140,6 +140,17 @@ The apply workflow writes a CV for one posting from your **master CV** (every tr
 - **No invented numbers.** Every number in the CV must be in your master CV. Every number in a cover letter or message must be in your master CV, profile or the posting (`--source`). Anything else is an error. The cover letter's other claims are each traced to a master CV line before it is rendered.
 
 No tool can promise an ATS "pass", since every company configures its own. These checks cover what decides it in practice.
+
+<details>
+<summary>Why these format choices</summary>
+
+- **Layout matters more than file type.** Multi-column layouts, tables and text boxes scramble the reading order in both PDF and Word. Headers and footers are often not read at all, so contact details go in the body ([Jobscan](https://www.jobscan.co/blog/20-ats-friendly-resume-templates/), [Santa Clara University career center](https://www.scu.edu/careercenter/toolkit/job-scan-common-ats-resume-formatting-mistakes/)).
+- **Text PDF by default, .docx for Taleo and iCIMS.** Greenhouse, Lever, Ashby and Workday parse text-based PDFs well. Taleo and older iCIMS setups handle plain Word files more reliably. The workflow picks the format from the application link ([HRLens](https://www.hrlens.io/articles/pdf-or-word-resume-for-ats), [ATSGrade](https://www.atsgrade.com/blog/resume-file-format-pdf-vs-docx-ats-2026)). The failure case is an image-only PDF, which yields no text, so the renderer only writes real text.
+- **Standard headings, one date format, standard fonts at 10 to 12 pt.** The PDF uses Helvetica, with a Unicode map on each font so every parser reads characters such as ·, ’ and é exactly. Contact links are clickable.
+- **Length.** For entry-level candidates, shorter CVs win more interviews in [Jobscan's data](https://www.jobscan.co/blog/page-length-is-not-what-recruiters-say-they-prefer/). Recruiters reading finalists spend longer on two pages ([ResumeGo study](https://www.fastcompany.com/90271521/are-one-page-or-two-page-resumes-better)). Hence one page under 5 years of experience and at most two otherwise.
+- **Checked with a real parser.** Generated PDFs were extracted with [pypdf](https://pypi.org/project/pypdf/): all text in reading order, every character exact, all links found.
+
+</details>
 
 ```bash
 python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master ~/job-outreach-tracker/cv.md --years 3

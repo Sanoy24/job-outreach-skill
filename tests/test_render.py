@@ -73,6 +73,27 @@ class PdfTest(unittest.TestCase):
         self.assertFalse(render.is_letter(render.parse(CV)[0]))
         self.assertIn(b"/MediaBox [0 0 612.00 792.00]", build(LETTER, ".pdf", paper="letter"))
 
+    def test_fonts_have_unicode_map(self):
+        data = build("# Zoë\n\nZürich · “quoted” – café’s €40k • ok", ".pdf")
+        self.assertEqual(data.count(b"/ToUnicode"), 2)
+        cmap = render.to_unicode_cmap()
+        for code, char in [(0xB7, "·"), (0x95, "•"), (0x92, "’"), (0x80, "€"), (0xEB, "ë")]:
+            self.assertIn(b"<%02X> <%04X>" % (code, ord(char)), cmap)
+        self.assertNotIn(b"beginbfchar", cmap.split(b"endbfchar")[-1])  # blocks are closed
+
+    def test_contact_links_are_clickable(self):
+        data = build(CV, ".pdf")
+        targets = [t.decode() for t in re.findall(rb"/URI \(([^)]*)\)", data)]
+        self.assertEqual(targets, ["mailto:sam.rivera@example.com", "https://linkedin.com/in/example",
+                                   "https://github.com/example"])
+        self.assertIn(b"/Annots [", data)
+
+    def test_link_detection(self):
+        for word in ["Node.js", "99.9%", "ASP.NET", "e.g.", "40,000", "FastAPI"]:
+            self.assertIsNone(render.link_target(word), word)
+        self.assertEqual(render.link_target("github.com/me."), "https://github.com/me")
+        self.assertEqual(render.link_target("https://x.dev"), "https://x.dev")
+
     def test_escaping(self):
         text = pdf_text(build("Uses (parens) and a back\\slash.", ".pdf"))
         self.assertIn("(parens)", " ".join(text))

@@ -108,6 +108,10 @@ def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str]
         add("warning", "layout", "icons or emoji can turn into garbage characters after parsing")
     for m in re.finditer(r"\([^()\n]*\) \([^()\n]*\)", cv):
         add("warning", "wording", f"two brackets in a row read badly: \"{m.group(0)}\"")
+    if re.search(r"\breferences (?:are )?available (?:up)?on request\b", cv, re.IGNORECASE):
+        add("warning", "filler", "drop 'References available upon request'; it is assumed")
+    if re.search(r"\b(?:date of birth|marital status|nationality:)", cv, re.IGNORECASE):
+        add("warning", "personal", "leave out date of birth, marital status and similar details")
     if "—" in cv:
         add("warning", "em-dash", "em dash found; use a period, comma or plain hyphen")
 

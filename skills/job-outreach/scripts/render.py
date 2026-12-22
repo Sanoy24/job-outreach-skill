@@ -151,15 +151,54 @@ def wrap(runs: list[tuple[str, bool]], size: float, width: float) -> list[list[t
     return lines
 
 
+def to_unicode_cmap() -> bytes:
+    """CMap from the single-byte WinAnsi (cp1252) codes used in the content streams to Unicode."""
+    pairs = []
+    for code in range(32, 256):
+        try:
+            char = bytes([code]).decode("cp1252")
+        except UnicodeDecodeError:
+            continue
+        pairs.append(b"<%02X> <%04X>" % (code, ord(char)))
+    chunks = [pairs[i:i + 100] for i in range(0, len(pairs), 100)]  # at most 100 entries per block
+    body = b"".join(b"%d beginbfchar\n" % len(c) + b"\n".join(c) + b"\nendbfchar\n" for c in chunks)
+    return (b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+            b"/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+            b"/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+            b"1 begincodespacerange\n<00> <FF>\nendcodespacerange\n" + body
+            + b"endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend")
+
+
+EMAIL_RE = re.compile(r"^[\w.+-]+@[\w-]+(\.[\w-]+)+$")
+URL_RE = re.compile(r"^(https?://)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s]*)?$")
+LINK_TLDS = {"com", "io", "dev", "org", "net", "co", "me", "app", "ai", "so", "xyz", "tech", "page", "site", "info"}
+
+
+def link_target(word: str) -> str | None:
+    """The URI a word should link to: emails and web addresses, never things like 'Node.js' or '99.9%'."""
+    word = word.rstrip(".,;:)")
+    if EMAIL_RE.match(word):
+        return "mailto:" + word
+    m = URL_RE.match(word)
+    if not m:
+        return None
+    host = word.split("://")[-1].split("/")[0]
+    if m.group(1) or m.group(2) or "/" in word.split("://")[-1] or host.rsplit(".", 1)[-1] in LINK_TLDS:
+        return word if m.group(1) else "https://" + word
+    return None
+
+
 def render_pdf(blocks: list[tuple[str, str]], title: str, out: Path, paper: str) -> None:
     page_w, page_h = PDF_PAPER[paper]
     left, right, top, bottom = PDF_MARGIN, page_w - PDF_MARGIN, page_h - PDF_MARGIN, PDF_MARGIN
     pages: list[list[bytes]] = [[]]
+    links: list[list[bytes]] = [[]]  # link annotations per page
     y = top
 
     def new_page():
         nonlocal y
         pages.append([])
+        links.append([])
         y = top
 
     letter = is_letter(blocks)
@@ -186,8 +225,18 @@ def render_pdf(blocks: list[tuple[str, str]], title: str, out: Path, paper: str)
                 ops.append(b"BT /F1 %.2f Tf %.2f %.2f Td " % (size, left + 3, baseline) + pdf_string("•")
                            + b" Tj ET")
             ops.append(b"BT %.2f %.2f Td" % (x, baseline))
+            cursor = x
             for word, is_bold in line:
                 ops.append(b" /F%d %.2f Tf " % (2 if is_bold else 1, size) + pdf_string(word) + b" Tj")
+                width = text_width(word, is_bold, size)
+                target = link_target(word)
+                if target:
+                    shown = text_width(word.rstrip(".,;:)"), is_bold, size)
+                    links[-1].append(
+                        b"<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [%.2f %.2f %.2f %.2f] "
+                        b"/A << /S /URI /URI " % (cursor, baseline - size * 0.25, cursor + shown, baseline + size)
+                        + pdf_string(target) + b" >> >>")
+                cursor += width
             ops.append(b" ET")
             pages[-1].append(b"\n".join(ops))
         y -= after
@@ -198,17 +247,23 @@ def render_pdf(blocks: list[tuple[str, str]], title: str, out: Path, paper: str)
         objects.append(obj)
         return len(objects)
 
-    font1 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
-    font2 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+    # A ToUnicode map tells every parser which character each byte is, including ·, •, ’ and accents.
+    cmap = to_unicode_cmap()
+    to_unicode = add(b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream")
+    font1 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding "
+                b"/ToUnicode %d 0 R >>" % to_unicode)
+    font2 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding "
+                b"/ToUnicode %d 0 R >>" % to_unicode)
     pages_id = len(objects) + 1 + 2 * len(pages)  # reserved after the page and content objects
     page_ids = []
-    for content in pages:
+    for content, annots in zip(pages, links):
         stream = b"\n".join(content)
         content_id = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+        annots_entry = b" /Annots [" + b" ".join(annots) + b"]" if annots else b""
         page_ids.append(add(
             b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R "
-            b"/Resources << /Font << /F1 %d 0 R /F2 %d 0 R >> >> >>"
-            % (pages_id, page_w, page_h, content_id, font1, font2)))
+            b"/Resources << /Font << /F1 %d 0 R /F2 %d 0 R >> >>%s >>"
+            % (pages_id, page_w, page_h, content_id, font1, font2, annots_entry)))
     assert add(b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % i for i in page_ids)
                + b"] /Count %d >>" % len(page_ids)) == pages_id
     catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)

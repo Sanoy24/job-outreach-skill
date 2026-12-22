@@ -33,7 +33,7 @@ Start from the master and change only what is listed here:
 - **Summary**: two or three sentences for this role. Who the user is (title and years from the Profile, exact) and the one or two things they built that match this posting best. The years cover the whole career: never attach them to a narrower area ("3 years on checkout") unless the master shows it. No tool lists (those belong in Skills), no claims of frequency or depth the master does not state ("day to day", "expert in"), and no filler ("passionate", "results-driven", "proven track record"). It should be false for any other candidate.
 - **Public numbers** (stars, downloads, users): check them live before keeping them. If they cannot be checked or are lower now, drop the number.
 - **Skills**: only true skills, grouped (Languages, Frameworks, Databases, Cloud and tools). Put the posting's terms first. Write an acronym in full once if the posting does ("Amazon Web Services (AWS)"), and keep sub-items readable ("AWS (ECS, RDS)", not "Amazon Web Services (AWS) (ECS, RDS)").
-- **Layout**: `templates/cv.template.md` structure, standard headings, one column, no tables, no icons, contact details in the body. One page under 5 years of experience, two at most otherwise.
+- **Layout**: `templates/cv.template.md` structure, standard headings, one column, no tables, no icons, contact details in the body (never a header or footer). Section order: Summary, Experience, Projects, Skills, Education. With under 2 years of experience, or when the posting requires a degree, Education can follow the Summary. One page under 5 years of experience, two at most otherwise. No photo, date of birth or marital status, and no "References available upon request".
 
 ## 4. Check it
 
@@ -74,7 +74,11 @@ python scripts/render.py cv.md -o First-Last-CV-Company.pdf
 python scripts/render.py cover-letter.md -o First-Last-Cover-Letter-Company.pdf
 ```
 
-Use `--paper letter` for US and Canadian employers. If the form asks for Word, render the same file to `.docx` instead (the output name's extension picks the format).
+Pick the format from the application link, since parsers differ:
+- **.docx**: the link is on Taleo (`taleo.net`) or iCIMS (`icims.com`), whose parsers handle plain Word files more reliably, or the posting asks for Word.
+- **PDF**: everything else (Greenhouse, Lever, Ashby, Workday, company forms). Both formats come from the same Markdown; the output name's extension picks the format.
+
+Use `--paper letter` for US and Canadian employers. Keep the files small (Greenhouse rejects resumes over 2.5 MB; these are a few KB). After uploading, check the fields the ATS filled in from the CV (name, email, titles, dates) and fix any it got wrong.
 
 Local tracker: save the Markdown and PDF files in `applications/<company>-<role>/` inside the tracker folder (for example `job-outreach-tracker/applications/ferncroft-platform-engineer/`), never next to it. Online: hand them over as files. Note the file names in the target's "Reply / notes" cell.
 

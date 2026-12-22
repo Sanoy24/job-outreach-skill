@@ -111,6 +111,33 @@ class CoverLetterTest(unittest.TestCase):
         self.assertEqual(rules("We use dynamic pricing.", "dm"), [])
 
 
+class SourceNumbersTest(unittest.TestCase):
+    MASTER = "Built checkout handling 40,000 orders a month at 99.9% uptime. Cut failures from 300 to 20."
+    POSTING = "We run checkout for 14 marketplaces."
+
+    def test_numbers_must_come_from_sources(self):
+        ok = "Your 14 marketplaces need what I built: 40000 orders a month at 99.9% uptime."
+        self.assertEqual(rules(ok, "dm", sources=[self.MASTER, self.POSTING]), [])
+        bad = "I handled 45,000 orders a month and cut failures by 95%."
+        found = rules(bad, "dm", sources=[self.MASTER, self.POSTING])
+        self.assertEqual(sum(r == ("error", "unsourced-number") for r in found), 2)
+
+    def test_no_sources_means_no_check(self):
+        self.assertEqual(rules("I handled 45,000 orders.", "dm"), [])
+
+    def test_cli_source_and_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            master = Path(tmp, "cv.md")
+            master.write_text(self.MASTER, encoding="utf-8")
+            profile = Path(tmp, "profile.md")
+            profile.write_text("Total professional experience in years: 3\n", encoding="utf-8")
+            code, out, _ = MainTest.run_main(MainTest(), ["--channel", "dm", "--source", str(master),
+                                             "--profile", str(profile)], "3 years, 40,000 orders, 7 teams.")
+        self.assertEqual(code, 1)
+        self.assertIn('"7"', out)
+        self.assertNotIn('"3"', out)
+
+
 class WarningTest(unittest.TestCase):
     def test_template_phrases(self):
         self.assertIn(("warning", "template-phrase"), rules("I hope this email finds you well.", "dm"))

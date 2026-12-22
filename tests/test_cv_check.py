@@ -77,6 +77,13 @@ class ContentTest(unittest.TestCase):
         self.assertTrue(cv_check.term_in("payments", "payment provider"))
         self.assertFalse(cv_check.term_in("Java", "JavaScript only"))
 
+    def test_numbers_must_come_from_master(self):
+        found, _ = rules(EXAMPLE, master=EXAMPLE)
+        self.assertNotIn(("error", "unsourced-number"), found)
+        changed = EXAMPLE.replace("40,000 orders", "45,000 orders").replace("6 services", "9 services")
+        found, _ = rules(changed, master=EXAMPLE)
+        self.assertEqual(sum(r == ("error", "unsourced-number") for r in found), 2)
+
     def test_stuffing(self):
         found, _ = rules(EXAMPLE + "\nPython Python Python Python Python\n", keywords=["Python"])
         self.assertIn(("warning", "stuffing"), found)

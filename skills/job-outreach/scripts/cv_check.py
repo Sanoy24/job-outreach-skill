@@ -24,7 +24,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lint_message import BANNED, FILLER, FILLER_SOFT, HEDGED_YEARS, TEMPLATE, YEARS, profile_years  # noqa: E402
+from lint_message import (BANNED, FILLER, FILLER_SOFT, HEDGED_YEARS, TEMPLATE, YEARS,  # noqa: E402
+                          profile_years, unsourced_numbers)
 
 STANDARD_HEADINGS = {
     "summary", "profile", "professional summary", "experience", "work experience",
@@ -70,7 +71,8 @@ def count_term(term: str, text: str) -> int:
     return len(re.findall(term_pattern(term), text, re.IGNORECASE))
 
 
-def check(cv: str, *, keywords=(), master: str | None = None, max_years: float | None = None,
+def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str] | None = None,
+          max_years: float | None = None,
           max_pages: float | None = None) -> tuple[list[Finding], dict]:
     findings: list[Finding] = []
 
@@ -147,6 +149,11 @@ def check(cv: str, *, keywords=(), master: str | None = None, max_years: float |
         for m in re.finditer(pattern, cv, re.IGNORECASE):
             add("warning", "template-phrase", f"\"{m.group(0)}\"")
 
+    # Every number must come from the master CV (or the profile).
+    if master is not None:
+        for value in unsourced_numbers(cv, [master, *(sources or [])]):
+            add("error", "unsourced-number", f"\"{value}\" is not in your master CV; numbers are never added")
+
     # Years.
     for m in HEDGED_YEARS.finditer(cv):
         add("error", "years", f"hedged years \"{m.group(0)}\"; use the exact number")
@@ -197,7 +204,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Check a tailored CV for ATS parsing, keywords and filler.")
     ap.add_argument("cv", help="tailored CV in Markdown")
     ap.add_argument("--keywords", default="", help="comma-separated must-have terms from the posting")
-    ap.add_argument("--master", help="master CV in Markdown; splits missing keywords into addable and gaps")
+    ap.add_argument("--master", help="master CV in Markdown; splits missing keywords into addable and gaps, "
+                                     "and any number not in it is an error")
     years = ap.add_mutually_exclusive_group()
     years.add_argument("--profile", help="profile.md; flags years above the profile's number")
     years.add_argument("--years", type=float, help="years of experience; flags any higher claim")
@@ -211,13 +219,14 @@ def main(argv: list[str] | None = None) -> int:
         cv = Path(args.cv).read_text(encoding="utf-8")
         master = Path(args.master).read_text(encoding="utf-8") if args.master else None
         max_years = profile_years(args.profile) if args.profile else args.years
+        sources = [Path(args.profile).read_text(encoding="utf-8")] if args.profile else []
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     pages = args.pages
     if pages is None and max_years is not None and max_years < 5:
         pages = 1
-    findings, stats = check(cv, keywords=args.keywords.split(","), master=master,
+    findings, stats = check(cv, keywords=args.keywords.split(","), master=master, sources=sources,
                             max_years=max_years, max_pages=pages)
     print(render(findings, stats, args.format))
     return 1 if any(f.level == "error" for f in findings) else 0

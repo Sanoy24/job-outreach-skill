@@ -116,10 +116,10 @@ Writing rules:
 Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
 
 ```
-python scripts/lint_message.py --channel email|dm|note|followup|form [--not-applied] [--premium] [--profile <tracker>/profile.md | --years N] draft.txt
+python scripts/lint_message.py --channel email|dm|note|followup|form|cover [--not-applied] [--premium] [--profile <tracker>/profile.md | --years N] [--source <master cv.md>] draft.txt
 ```
 
-Use `--profile` with a local tracker, or `--years` with the Profile's years of experience for an online one. Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
+Use `--profile` with a local tracker, or `--years` with the Profile's years of experience for an online one. Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). With `--source` (master CV, posting), any number found in neither the sources nor the profile is an error. Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
 
 The user sends every message themselves. Never send on their behalf.
 

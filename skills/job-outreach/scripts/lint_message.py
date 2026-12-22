@@ -85,6 +85,24 @@ HEDGED_YEARS = re.compile(
     r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:years?|yrs?)\b",
     re.IGNORECASE)
 LONG_SENTENCE = 30
+NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*%?")
+
+
+def numbers(text: str) -> set[str]:
+    """Numbers in a text, normalized ('40,000' and '40000' match; '99.9%' keeps its point)."""
+    return {m.group(0).replace(",", "").rstrip("%") for m in NUMBER.finditer(text)}
+
+
+def unsourced_numbers(draft: str, sources: list[str]) -> list[str]:
+    """Numbers in the draft that appear in none of the source texts (master CV, profile, posting)."""
+    allowed = set().union(*(numbers(s) for s in sources)) if sources else set()
+    seen, out = set(), []
+    for m in NUMBER.finditer(draft):
+        value = m.group(0).replace(",", "").rstrip("%")
+        if value not in allowed and value not in seen:
+            seen.add(value)
+            out.append(m.group(0))
+    return out
 
 
 @dataclass
@@ -128,7 +146,7 @@ def profile_years(path: str) -> float | None:
 
 
 def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = False,
-         max_years: float | None = None) -> tuple[list[Finding], dict]:
+         max_years: float | None = None, sources: list[str] | None = None) -> tuple[list[Finding], dict]:
     spec = CHANNELS[channel]
     findings: list[Finding] = []
 
@@ -187,6 +205,9 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
             add("error", "applied-claim", f"says an application was sent, but it was not: \"{m.group(0)}\"")
     for m in HEDGED_YEARS.finditer(body):
         add("error", "years", f"hedged years \"{m.group(0)}\"; use the exact number from the profile")
+    if sources:
+        for value in unsourced_numbers(full, sources):
+            add("error", "unsourced-number", f"\"{value}\" is in none of the sources (master CV, profile, posting)")
     if max_years is not None:
         for m in YEARS.finditer(body):
             if float(m.group(1)) > max_years:
@@ -235,6 +256,8 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     years = ap.add_mutually_exclusive_group()
     years.add_argument("--profile", help="profile.md; flags years of experience above the profile's number")
     years.add_argument("--years", type=float, help="years of experience from the Profile; flags any higher claim")
+    ap.add_argument("--source", action="append", default=[],
+                    help="master CV, profile or posting; any number not found in these is an error (repeatable)")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -249,6 +272,9 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
         else:
             text = Path(args.file).read_text(encoding="utf-8")
         max_years = profile_years(args.profile) if args.profile else args.years
+        sources = [Path(p).read_text(encoding="utf-8") for p in args.source]
+        if args.profile:
+            sources.append(Path(args.profile).read_text(encoding="utf-8"))
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -260,7 +286,7 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
               file=sys.stderr)
 
     findings, stats = lint(text, args.channel, premium=args.premium, not_applied=args.not_applied,
-                           max_years=max_years)
+                           max_years=max_years, sources=sources if args.source else None)
     print(render(findings, stats, args.format))
     return 1 if any(f.level == "error" for f in findings) else 0
 

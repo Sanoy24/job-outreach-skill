@@ -4,6 +4,19 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-22
+
+### Added
+- Number guard. The CV checker treats any number in a tailored CV that isn't in the master CV as an error. The linter's new `--source` option (master CV, posting; the profile counts too) does the same for cover letters and messages.
+
+### Changed
+- Apply workflow, from an end-to-end test that caught invented details:
+  - Every claim about the user in a cover letter is traced to a master CV line before rendering, and invented backstory is called out.
+  - Things keep their real names (a checkout service does not become a "payments service").
+  - The summary has no tool lists and no "day to day" claims.
+  - Public numbers (stars, downloads) are checked live or dropped.
+  - Acronyms in Skills read cleanly.
+
 ## [2.2.0] - 2026-12-22
 
 ### Changed

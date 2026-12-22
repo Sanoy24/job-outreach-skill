@@ -28,10 +28,11 @@ For every gap, ask the user once: "The posting asks for X. Have you used it? Whe
 Start from the master and change only what is listed here:
 
 - **Choose and order.** Per role, keep the 3 to 5 bullets that best match the posting, strongest first. Drop the rest for this version. Keep every role, title and date exactly as in the master: no upgraded titles, no stretched dates, no hidden gaps.
-- **Use their words where the fact is the same.** "Postgres" can become "PostgreSQL" if that is the posting's spelling. "Built REST APIs" can become "Built REST APIs for payment processing" if that is what it was. Never swap one technology for another.
+- **Use their words where the fact is the same.** "Postgres" can become "PostgreSQL" if that is the posting's spelling. "Built REST APIs" can become "Built REST APIs for payment processing" if that is what it was. Never swap one technology for another, and never rename what something was: a checkout service stays a checkout service even when the posting says "payments". Add the posting's term only as an accurate addition ("checkout service, including payment provider calls").
 - **Bullets**: action verb first, then what was built or changed, then the result with a number from the master. One line, at most two. No "Responsible for", no first person, no adjectives about the user.
-- **Summary**: two or three sentences for this role. Who the user is (title and years from the Profile, exact), what they have built that matches this posting, and the stack. No "passionate", "results-driven", "proven track record" or other filler. It should be false for any other candidate.
-- **Skills**: only true skills, grouped (Languages, Frameworks, Databases, Cloud and tools). Put the posting's terms first. Write an acronym in full once if the posting does ("Amazon Web Services (AWS)").
+- **Summary**: two or three sentences for this role. Who the user is (title and years from the Profile, exact) and the one or two things they built that match this posting best. No tool lists (those belong in Skills), no claims of frequency or depth the master does not state ("day to day", "expert in"), and no filler ("passionate", "results-driven", "proven track record"). It should be false for any other candidate.
+- **Public numbers** (stars, downloads, users): check them live before keeping them. If they cannot be checked or are lower now, drop the number.
+- **Skills**: only true skills, grouped (Languages, Frameworks, Databases, Cloud and tools). Put the posting's terms first. Write an acronym in full once if the posting does ("Amazon Web Services (AWS)"), and keep sub-items readable ("AWS (ECS, RDS)", not "Amazon Web Services (AWS) (ECS, RDS)").
 - **Layout**: `templates/cv.template.md` structure, standard headings, one column, no tables, no icons, contact details in the body. One page under 5 years of experience, two at most otherwise.
 
 ## 4. Check it
@@ -42,7 +43,7 @@ Save it and run this skill's CV checker:
 python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> (--profile <tracker>/profile.md | --years N)
 ```
 
-Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
+With `--master`, any number not in the master CV is an error: numbers are never added or changed. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
 ## 5. Cover letter (only when asked, or when the form has a field for it)
 
@@ -52,11 +53,15 @@ Fix every error. For each warning, fix it or keep the line with a reason. A keyw
 2. **Proof**: one or two facts from the master CV that answer their biggest need, with numbers. Do not repeat the CV line by line. Say what the fact means for their problem.
 3. **Close**: one plain sentence on what the user would do first or wants to talk about. No "I am confident that", no "Thank you for your consideration".
 
-Address the person found in the contact route by name. Otherwise use "Hello [Company] team". Sign with the user's name only. Lint it:
+Every claim about the user must come from the master CV or the Profile. No invented backstory or color, even when it sounds plausible: "support had been refunding them by hand", "the problem I spent the most time on", "most of what I have done for two years" are inventions unless the master says so. Claims about the company come from the posting.
+
+Before linting, list each sentence that says something about the user next to the master CV line it comes from, and delete or rewrite any sentence without one. Then lint with the sources, so any number not found in them is an error:
 
 ```
-python scripts/lint_message.py --channel cover (--profile <tracker>/profile.md | --years N) cover-letter.md
+python scripts/lint_message.py --channel cover --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> cover-letter.md
 ```
+
+Address the person found in the contact route by name. Otherwise use "Hello [Company] team". Sign with the user's name only.
 
 ## 6. Render and hand over
 

@@ -4,6 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-22
+
+### Fixed
+- Apply workflow: years of experience are never attached to a narrower area ("3 years on checkout") unless the master shows it, and gaps go to the user, not into the cover letter.
+- The CV checker warns on stacked brackets such as "Amazon Web Services (AWS) (ECS, RDS)".
+
 ## [2.3.0] - 2026-12-22
 
 ### Added

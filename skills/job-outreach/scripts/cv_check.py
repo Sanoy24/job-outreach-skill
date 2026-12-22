@@ -106,6 +106,8 @@ def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str]
         add("error", "layout", "HTML layout found; use plain Markdown")
     if ICONS.search(cv):
         add("warning", "layout", "icons or emoji can turn into garbage characters after parsing")
+    for m in re.finditer(r"\([^()\n]*\) \([^()\n]*\)", cv):
+        add("warning", "wording", f"two brackets in a row read badly: \"{m.group(0)}\"")
     if "—" in cv:
         add("warning", "em-dash", "em dash found; use a period, comma or plain hyphen")
 

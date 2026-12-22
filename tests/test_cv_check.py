@@ -39,6 +39,11 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(sum(r == ("error", "layout") for r in found), 2)
         self.assertIn(("warning", "headings"), found)
 
+    def test_double_brackets(self):
+        found, _ = rules(EXAMPLE.replace("Amazon Web Services (AWS), ECS, RDS", "Amazon Web Services (AWS) (ECS, RDS)"))
+        self.assertIn(("warning", "wording"), found)
+        self.assertNotIn(("warning", "wording"), rules(EXAMPLE)[0])
+
     def test_mixed_dates(self):
         found, _ = rules(EXAMPLE + "\n03/2021 - 05/2022\n")
         self.assertIn(("warning", "dates"), found)

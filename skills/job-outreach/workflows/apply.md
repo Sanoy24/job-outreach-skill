@@ -30,7 +30,7 @@ Start from the master and change only what is listed here:
 - **Choose and order.** Per role, keep the 3 to 5 bullets that best match the posting, strongest first. Drop the rest for this version. Keep every role, title and date exactly as in the master: no upgraded titles, no stretched dates, no hidden gaps.
 - **Use their words where the fact is the same.** "Postgres" can become "PostgreSQL" if that is the posting's spelling. "Built REST APIs" can become "Built REST APIs for payment processing" if that is what it was. Never swap one technology for another, and never rename what something was: a checkout service stays a checkout service even when the posting says "payments". Add the posting's term only as an accurate addition ("checkout service, including payment provider calls").
 - **Bullets**: action verb first, then what was built or changed, then the result with a number from the master. One line, at most two. No "Responsible for", no first person, no adjectives about the user.
-- **Summary**: two or three sentences for this role. Who the user is (title and years from the Profile, exact) and the one or two things they built that match this posting best. No tool lists (those belong in Skills), no claims of frequency or depth the master does not state ("day to day", "expert in"), and no filler ("passionate", "results-driven", "proven track record"). It should be false for any other candidate.
+- **Summary**: two or three sentences for this role. Who the user is (title and years from the Profile, exact) and the one or two things they built that match this posting best. The years cover the whole career: never attach them to a narrower area ("3 years on checkout") unless the master shows it. No tool lists (those belong in Skills), no claims of frequency or depth the master does not state ("day to day", "expert in"), and no filler ("passionate", "results-driven", "proven track record"). It should be false for any other candidate.
 - **Public numbers** (stars, downloads, users): check them live before keeping them. If they cannot be checked or are lower now, drop the number.
 - **Skills**: only true skills, grouped (Languages, Frameworks, Databases, Cloud and tools). Put the posting's terms first. Write an acronym in full once if the posting does ("Amazon Web Services (AWS)"), and keep sub-items readable ("AWS (ECS, RDS)", not "Amazon Web Services (AWS) (ECS, RDS)").
 - **Layout**: `templates/cv.template.md` structure, standard headings, one column, no tables, no icons, contact details in the body. One page under 5 years of experience, two at most otherwise.
@@ -60,6 +60,8 @@ Before linting, list each sentence that says something about the user next to th
 ```
 python scripts/lint_message.py --channel cover --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> cover-letter.md
 ```
+
+Do not raise gaps (a missing must-have) in the letter unless the user asks to. Tell the user about them instead.
 
 Address the person found in the contact route by name. Otherwise use "Hello [Company] team". Sign with the user's name only.
 

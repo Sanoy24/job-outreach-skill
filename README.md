@@ -9,12 +9,12 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.0.2-blue)
+![Version](https://img.shields.io/badge/version-2.1.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [Scripts](#board-fetch-script) · [Linter](#message-linter) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [CV](#tailored-cv-and-cover-letter) · [Scripts](#board-fetch-script) · [Linter](#message-linter) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -59,12 +59,13 @@ This creates your **Job outreach tracker**, the one place your data lives: your 
 
 ## Workflows
 
-The skill has four built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
+The skill has five built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
 
 | Ask | Claude Code | What it does |
 |---|---|---|
 | "set up my job search" | `/job-outreach:init` | Creates the Job outreach tracker (or moves an older setup into it) without overwriting anything, and fills in your profile with you. |
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
+| "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to .docx. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
@@ -127,6 +128,25 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 | `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
 | `--full` | Include the full post text. |
 | `--format table\|csv\|json` | Output format (default `table`). |
+
+## Tailored CV and cover letter
+
+The apply workflow writes a CV for one posting from your **master CV** (every true bullet, kept in your tracker), then checks it before you see it:
+
+- **Facts only from the master.** It chooses and orders your bullets and uses the posting's words where the fact is the same ("Postgres" to "PostgreSQL"). It never adds a skill, number or title. When the posting asks for something you don't have, it asks you instead of inventing it.
+- **ATS parsing.** One column, standard headings, real Word heading and bullet styles, contact details in the body, no tables, images or icons. Rendered to .docx, the format parsers read most reliably.
+- **Keywords.** The posting's must-have terms are checked against the CV. A missing term that is in your master CV is an error (add it). One that isn't is a gap the skill asks you about.
+- **No filler.** "Results-driven", "proven track record", "I am confident that", hedged years and the like are errors, in the CV and the cover letter.
+
+No tool can promise an ATS "pass", since every company configures its own. These checks cover what decides it in practice.
+
+```bash
+python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master ~/job-outreach-tracker/cv.md --years 3
+python skills/job-outreach/scripts/lint_message.py --channel cover --years 3 cover-letter.md
+python skills/job-outreach/scripts/render_docx.py cv.md -o Sam-Rivera-CV-Ferncroft.docx
+```
+
+See [`example-cv.md`](skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](skills/job-outreach/examples/example-cover-letter.md).
 
 ## Message linter
 
@@ -231,6 +251,7 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 | Targets | One row per company and role | `targets.csv` | Targets tab |
 | Log | One row per session; the last row is where the next session picks up | `log.csv` | Log tab |
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
+| Master CV | Every true bullet; tailored CVs pick from it (optional) | `cv.md` | a document named "Job outreach CV" |
 
 The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
 
@@ -244,14 +265,16 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :review
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :apply, :review
 ├── skills/job-outreach/      # the Agent Skill (what gets installed)
 │   ├── SKILL.md              # the pipeline
-│   ├── workflows/            # init, today, find, review
+│   ├── workflows/            # init, today, find, apply, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
-│   ├── scripts/lint_message.py  # checks drafts against the writing rules
+│   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
+│   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
+│   ├── scripts/render_docx.py   # Markdown CV or cover letter to an ATS-safe .docx
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── validate.py           # package checks (run in CI)

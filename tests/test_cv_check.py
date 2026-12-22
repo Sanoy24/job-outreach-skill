@@ -1,0 +1,99 @@
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILL = ROOT / "skills" / "job-outreach"
+sys.path.insert(0, str(SKILL / "scripts"))
+import cv_check  # noqa: E402
+
+EXAMPLE = (SKILL / "examples" / "example-cv.md").read_text(encoding="utf-8")
+
+
+def rules(cv, **kw):
+    findings, stats = cv_check.check(cv, **kw)
+    return [(f.level, f.rule) for f in findings], stats
+
+
+class ExampleTest(unittest.TestCase):
+    def test_example_cv_has_no_errors(self):
+        found, stats = rules(EXAMPLE, keywords=["Python", "PostgreSQL", "AWS", "Docker", "payments"],
+                             max_years=3, max_pages=1)
+        self.assertEqual([r for r in found if r[0] == "error"], [])
+        self.assertEqual(stats["keywords_missing"], [])  # "payments" matches "payment"
+
+
+class LayoutTest(unittest.TestCase):
+    def test_missing_contact_and_sections(self):
+        found, _ = rules("# Sam\n\n## Summary\n\nText.\n")
+        self.assertIn(("error", "contact"), found)
+        self.assertEqual(sum(r == ("error", "headings") for r in found), 3)  # experience, skills, education
+
+    def test_tables_images_and_odd_headings(self):
+        cv = EXAMPLE + "\n## My Journey\n\n| a | b |\n|---|---|\n\n![photo](me.png)\n"
+        found, _ = rules(cv)
+        self.assertIn(("error", "layout"), found)
+        self.assertEqual(sum(r == ("error", "layout") for r in found), 2)
+        self.assertIn(("warning", "headings"), found)
+
+    def test_mixed_dates(self):
+        found, _ = rules(EXAMPLE + "\n03/2021 - 05/2022\n")
+        self.assertIn(("warning", "dates"), found)
+
+    def test_page_limit(self):
+        long_cv = EXAMPLE + "\n" + "- Built a thing with a number 5 and more words here.\n" * 80
+        found, stats = rules(long_cv, max_pages=1)
+        self.assertIn(("error", "length"), found)
+        self.assertGreater(stats["pages"], 1)
+
+
+class ContentTest(unittest.TestCase):
+    def test_weak_bullets_and_first_person(self):
+        cv = EXAMPLE.replace("- Built admin tools", "- Responsible for admin tools I built")
+        found, _ = rules(cv)
+        self.assertGreaterEqual(sum(r == ("warning", "bullet") for r in found), 2)
+
+    def test_filler_and_years(self):
+        cv = EXAMPLE.replace("Backend engineer with 3 years", "Results-driven backend engineer with about 4 years")
+        found, _ = rules(cv, max_years=3)
+        self.assertIn(("error", "filler"), found)
+        self.assertEqual(sum(r == ("error", "years") for r in found), 2)  # hedged, and above 3
+
+    def test_keywords_addable_vs_gap(self):
+        cv = EXAMPLE.replace(", Redis", "")
+        master = EXAMPLE
+        found, stats = rules(cv, keywords=["Redis", "Kubernetes"], master=master)
+        self.assertIn(("error", "keyword"), found)        # Redis is in the master: add it
+        self.assertIn(("warning", "keyword-gap"), found)  # Kubernetes is nowhere: a gap
+        self.assertEqual(stats["keywords_missing"], ["Redis", "Kubernetes"])
+
+    def test_keyword_matching(self):
+        self.assertTrue(cv_check.term_in("C#", "Wrote C# services"))
+        self.assertFalse(cv_check.term_in("C", "Wrote C# services"))
+        self.assertTrue(cv_check.term_in("Node.js", "APIs in Node.js"))
+        self.assertTrue(cv_check.term_in("payments", "payment provider"))
+        self.assertFalse(cv_check.term_in("Java", "JavaScript only"))
+
+    def test_stuffing(self):
+        found, _ = rules(EXAMPLE + "\nPython Python Python Python Python\n", keywords=["Python"])
+        self.assertIn(("warning", "stuffing"), found)
+
+
+class MainTest(unittest.TestCase):
+    def test_years_under_five_means_one_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "cv.md")
+            p.write_text(EXAMPLE + "\n" + "- Built a thing with a number 5 and more words here.\n" * 60,
+                         encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cv_check.main([str(p), "--years", "3"])
+        self.assertEqual(code, 1)
+        self.assertIn("keep it to 1", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

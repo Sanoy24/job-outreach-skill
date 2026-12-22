@@ -44,6 +44,8 @@ Rules:
 - Each proof point needs a concrete number. If one has none, ask for it or leave a `TODO` note.
 - The user can skip any field. Mark skipped fields `TODO` so later sessions ask again.
 
+Then offer to build the master CV: if the user has a CV file, paste or LinkedIn export, copy it into `templates/cv.template.md`'s structure word for word (`cv.md` locally, or a document named "Job outreach CV" online), and confirm it with them. Skip if they prefer to do it later.
+
 Then ask if there are companies to watch. For each one, find its careers page and add a Companies row with the board URL (Ashby, Greenhouse or Lever only; note others in the Profile's extra sources).
 
 ## Protect the data

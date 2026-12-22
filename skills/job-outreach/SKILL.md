@@ -1,6 +1,6 @@
 ---
 name: job-outreach
-description: Job search pipeline with an eligibility check first, verified contacts only, channel-correct drafts and a tracker as memory. Use for job searches, applications, outreach, follow-ups and reviews.
+description: Job search pipeline with an eligibility check, verified contacts, channel-correct messages, ATS-safe tailored CVs and cover letters, and a tracker as memory. Use for job searches and applications.
 license: MIT
 ---
 
@@ -19,6 +19,7 @@ For these requests, read the matching file and follow it exactly:
 | set up, start a job search, create a profile or tracker | `workflows/init.md` |
 | see what's due, what's next, today's status | `workflows/today.md` |
 | find roles, targets or companies | `workflows/find.md` |
+| tailor a CV or resume, write a cover letter | `workflows/apply.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
 
 Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
@@ -31,10 +32,11 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 - **Targets**: one row per company and role.
 - **Log**: one row per session. The last row says where to pick up.
 - **Companies** (optional): job boards to watch, for the board fetch script.
+- **Master CV** (optional until the first tailored CV): every true bullet, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`.
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv` and `cv.md`.
 2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log and optionally Companies. The Profile tab has two columns, Field and Value.
 
 Never ask the user for a link when a search can find it. If two trackers turn up, ask which one to use. If none exists, or an older setup does (a `profile.md` with its own Tracker section, or a tracker without a Profile table), run `workflows/init.md` before doing anything else.
@@ -156,6 +158,7 @@ Tracker: [what was updated]. Follow up: [date, or "5 days after you send it"].
 
 Rules for the card:
 - One order of actions, never alternatives. When there is an official application route, it is always: apply first, then send the message. Do not say "before or after".
+- If the application needs a CV or cover letter, step 1 names the files to upload, made with `workflows/apply.md`.
 - If there is nothing to apply to (deep-dive track, warm intro), step 1 is the message.
 - End with one plain question about the next action, for example "Tell me when you have applied and sent it."
 

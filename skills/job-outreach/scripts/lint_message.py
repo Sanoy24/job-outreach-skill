@@ -27,6 +27,7 @@ class Channel:
     label: str
     max_words: int | None = None
     max_chars: int | None = None
+    min_words: int | None = None
     subject: bool = False        # True: required, False: not allowed
     bullets_ok: bool = False
 
@@ -37,6 +38,7 @@ CHANNELS = {
     "note": Channel("Connection note", max_chars=200),
     "followup": Channel("Follow-up", max_words=60),
     "form": Channel("Application form answer", bullets_ok=True),
+    "cover": Channel("Cover letter", max_words=250, min_words=150),
 }
 PREMIUM_NOTE_CHARS = 300
 
@@ -57,6 +59,21 @@ TEMPLATE = [
     r"\bsynerg(?:y|ies)\b", r"\brockstar\b", r"\bninja\b", r"\bcutting[- ]edge\b",
     r"\bgame[- ]changer\b", r"\bpick your brain\b", r"\bat your earliest convenience\b",
     r"\bI look forward to hearing from you\b",
+]
+# Filler that recruiters skim past, in messages, cover letters and CVs.
+FILLER = [
+    r"\bresults[- ]driven\b", r"\bproven track record\b", r"\bteam player\b", r"\bdetail[- ]oriented\b",
+    r"\bself[- ]starter\b", r"\bgo[- ]getter\b", r"\bhard[- ]working\b", r"\bfast[- ]paced environment\b",
+    r"\bthink(?:ing)? outside the box\b", r"\bseasoned\b", r"\bguru\b",
+    r"\bexcellent communication skills\b", r"\bhit the ground running\b",
+]
+# Overused verbs: allowed, but a plainer word usually reads better.
+FILLER_SOFT = [r"\bspearhead(?:ed|ing)?\b", r"\bleverag(?:e|ed|ing)\b", r"\butiliz(?:e|ed|ing)\b"]
+# Cover letter openings and closings everyone skips.
+COVER_CLICHES = [
+    r"\bI am writing to express my interest\b", r"\bI am (?:excited|thrilled) to apply\b",
+    r"\bI am confident that\b", r"\bI believe I (?:would|will) be a (?:great|perfect|strong) fit\b",
+    r"\bTo whom it may concern\b", r"\bDear Sir or Madam\b", r"\bplease find (?:attached|enclosed)\b",
 ]
 BUMP = r"\b(?:just\s+)?bump(?:ing)?\b|\bcircling back\b|\bjust checking in\b|\bfollowing up on my (?:last|previous)\b"
 APPLIED = r"\bI(?:'|’)?ve applied\b|\bI have applied\b|\bI applied\b|\bI(?:'|’)?ve submitted\b|\bI submitted my\b|\bmy application\b"
@@ -128,6 +145,8 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
     max_chars = PREMIUM_NOTE_CHARS if channel == "note" and premium else spec.max_chars
     if spec.max_words and n_words >= spec.max_words:
         add("error", "length", f"{n_words} words; {spec.label.lower()} must be under {spec.max_words}")
+    if spec.min_words and n_words < spec.min_words:
+        add("warning", "length", f"{n_words} words; a {spec.label.lower()} reads best at {spec.min_words} or more")
     if max_chars and n_chars > max_chars:
         add("error", "length", f"{n_chars} characters; limit is {max_chars}")
 
@@ -150,6 +169,18 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
     for pattern in TEMPLATE:
         for m in re.finditer(pattern, full, re.IGNORECASE):
             add("warning", "template-phrase", f"sounds like a template: \"{m.group(0)}\"")
+    for pattern in FILLER:
+        for m in re.finditer(pattern, full, re.IGNORECASE):
+            add("error", "filler", f"\"{m.group(0)}\" is filler; show it with a fact instead")
+    for pattern in FILLER_SOFT:
+        for m in re.finditer(pattern, full, re.IGNORECASE):
+            add("warning", "filler", f"\"{m.group(0)}\": a plainer verb reads better")
+    if channel == "cover":
+        for pattern in COVER_CLICHES:
+            for m in re.finditer(pattern, full, re.IGNORECASE):
+                add("error", "cover-cliche", f"\"{m.group(0)}\" is the line every reader skips; start with them")
+        if re.search(r"\bDear Hiring (?:Manager|Team)\b", body, re.IGNORECASE):
+            add("warning", "greeting", "use the person's name if the contact route found one")
 
     if not_applied:
         for m in re.finditer(APPLIED, body, re.IGNORECASE):

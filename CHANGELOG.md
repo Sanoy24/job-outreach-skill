@@ -4,6 +4,23 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+### Added
+- Apply workflow (`/job-outreach:apply`): a CV for one posting, picked only from the master CV, plus a cover letter when needed. It maps the posting's must-haves to evidence and asks about gaps instead of inventing.
+- `scripts/cv_check.py`:
+  - ATS parsing: name and contact in the body, standard headings, no tables, images or HTML, consistent dates.
+  - Length per experience level.
+  - Bullet quality and filler.
+  - Exact and inflated years.
+  - Keyword coverage, where a missing term found in the master CV is an error to fix and one that isn't is a gap to ask about.
+  - Keyword stuffing.
+- `scripts/render_docx.py`: Markdown to a single-column .docx with real Word heading and list styles, no dependencies. A4 or Letter.
+- Linter `cover` channel: 150 to 250 words, with cover-letter clichés as errors.
+- Shared filler list ("results-driven", "proven track record" and more) applied to messages, cover letters and CVs.
+- Master CV in the tracker (`cv.md`, or a "Job outreach CV" document) and `templates/cv.template.md`.
+- Example CV and cover letter. Tests check that both pass.
+
 ## [2.0.2] - 2026-12-21
 
 ### Fixed

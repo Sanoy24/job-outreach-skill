@@ -88,6 +88,29 @@ class HardRuleTest(unittest.TestCase):
         self.assertNotIn(("error", "years"), rules("I have 3 years of Python.", "dm", max_years=3))
 
 
+class CoverLetterTest(unittest.TestCase):
+    def test_example_cover_letter_passes(self):
+        text = (ROOT / "skills/job-outreach/examples/example-cover-letter.md").read_text(encoding="utf-8")
+        self.assertEqual(rules(text, "cover", max_years=3), [])
+
+    def test_cliches_filler_and_length(self):
+        found = rules("To whom it may concern, I am writing to express my interest. I am a results-driven "
+                      "team player and I am confident that I would be a great fit.", "cover")
+        self.assertEqual(sum(r == ("error", "cover-cliche") for r in found), 3)
+        self.assertEqual(sum(r == ("error", "filler") for r in found), 2)
+        self.assertIn(("warning", "length"), found)
+        self.assertIn(("error", "length"), rules("word " * 251, "cover"))
+
+    def test_generic_greeting_and_soft_filler(self):
+        found = rules("Dear Hiring Manager, I leveraged Python.", "cover")
+        self.assertIn(("warning", "greeting"), found)
+        self.assertIn(("warning", "filler"), found)
+
+    def test_filler_applies_to_messages_too(self):
+        self.assertIn(("error", "filler"), rules("I have a proven track record in payments.", "dm"))
+        self.assertEqual(rules("We use dynamic pricing.", "dm"), [])
+
+
 class WarningTest(unittest.TestCase):
     def test_template_phrases(self):
         self.assertIn(("warning", "template-phrase"), rules("I hope this email finds you well.", "dm"))

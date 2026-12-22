@@ -11,7 +11,7 @@
       "name": "job-outreach",
       "source": "./",
       "description": "Run a job search like a pipeline: eligibility gate, verified contact route, channel-correct drafts, and a tracker that works as memory across sessions.",
-      "version": "2.0.2"
+      "version": "2.1.0"
     }
   ]
 }

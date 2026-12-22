@@ -51,6 +51,13 @@ One row per session.
 
 The "Next" column of the last row is where the next session picks up.
 
+## Master CV (optional)
+
+Every true bullet of your career, from `cv.template.md`. Tailored CVs only ever pick from it, so keep it complete and honest.
+
+- Local: `cv.md` in the tracker folder. Tailored versions go in `applications/<company>-<role>/`.
+- Online: a document named exactly **Job outreach CV**.
+
 ## Companies (optional)
 
 Job boards to watch, for the board fetch script.

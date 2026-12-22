@@ -1,0 +1,17 @@
+name: Feature or rule idea
+description: Suggest a new capability, or a rule learned from a real job search
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What goes wrong or is missing today. A real (anonymized) example helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+    validations:
+      required: true

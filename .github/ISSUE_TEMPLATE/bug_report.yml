@@ -1,0 +1,40 @@
+name: Bug report
+description: The skill or a script did something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use made-up data only. Never paste a real profile, tracker or CV.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked, what the agent or script did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The prompt or command, and any made-up input needed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Skill version
+      placeholder: "2.5.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Claude app, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Other]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and Python version
+      placeholder: "Windows 11, Python 3.13"

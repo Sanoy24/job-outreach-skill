@@ -296,7 +296,7 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── validate.py           # package checks (run in CI)
 │   └── build.py              # builds the uploadable zip
 ├── tests/                    # unit tests (no network)
-└── .github/workflows/        # CI on push, release on tag
+└── .github/                  # CI and release workflows, issue and PR templates, Dependabot
 ```
 
 ## Development
@@ -316,6 +316,10 @@ python scripts/build.py                 # writes dist/job-outreach-<version>.zip
 3. Tag and push: `git tag v<version> && git push origin v<version>`.
 
 The release workflow validates the package, checks the tag matches the version, builds the zip and publishes a GitHub release.
+
+## Contributing
+
+Bug reports, rule improvements from real job searches and new agent support are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and ground rules, and the [code of conduct](CODE_OF_CONDUCT.md). Please report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- Contributing guide, security policy, code of conduct, issue and pull request templates, CODEOWNERS, Dependabot for GitHub Actions and `.editorconfig`.
+- CI runs with read-only permissions, cancels outdated runs, and also tests Python 3.10.
+
 ## [2.5.0] - 2026-12-22
 
 ### Changed

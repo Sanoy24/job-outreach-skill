@@ -16,7 +16,7 @@ Never overwrite an existing file, tab or row.
 
 ## Create
 
-Ask one question: local folder or online?
+Ask one question: local folder or online? Then stop and wait for the answer. Do not create any folder, file or spreadsheet before the user has answered.
 
 - **Local** (default in a coding agent): create `~/job-outreach-tracker/`, or `./job-outreach-tracker/` if the user wants it in the current folder. Copy `profile.template.md` to `profile.md` (drop its first paragraph), plus `targets.csv`, `log.csv` and `companies.csv`.
 - **Online** (default in the Claude app): create a spreadsheet or database named exactly "Job outreach tracker" with the connected tool, with tabs Profile (columns Field, Value), Targets, Log and Companies, using the columns in `templates/TRACKER.md`. If no connected tool can create one, say which connector is needed, or offer the local form.
@@ -36,7 +36,7 @@ Move the older setup into one tracker without losing anything:
 
 If the user gives a CV or LinkedIn export, read it first and pre-fill what it states. Show the pre-filled fields and ask the user to confirm them before writing.
 
-Then go through the sections one at a time, in this order: Basics, Experience, Stack, Proof points, Links, Targets. For each section, ask only for the fields still empty, in one short message, and wait for the answer.
+Then go through the sections one at a time, in this order: Basics, Experience, Stack, Proof points, Links, Targets. Each message asks about one section only, and only for its empty fields. Wait for the answer before moving to the next section.
 
 Rules:
 - Write the answers as given. Never invent, round up or polish a fact.

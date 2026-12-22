@@ -4,6 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-22
+
+### Fixed
+- The contact explanation on a card states only verified facts about the person, never guesses about what they own or decide.
+- Set-up asks local or online and waits before creating anything, then asks about one profile section per message.
+
 ## [2.4.0] - 2026-12-22
 
 ### Added

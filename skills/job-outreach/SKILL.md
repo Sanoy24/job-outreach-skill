@@ -96,6 +96,8 @@ Find one person who can evaluate the work: a founder, CTO or engineering lead. I
 
 Record the channel and the profile URL or email in the tracker.
 
+When saying why this person, state only what was verified: their title, where the contact was published, what the posting or company page says about them. Never guess what they own, decide or care about ("the CTO owns the migration") unless a source says so.
+
 ## Step 4: Draft for that channel only
 
 - Email: subject line naming the role, body under 120 words.

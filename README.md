@@ -20,8 +20,6 @@ Eligibility first. Verified contacts only. One message per channel. A tracker th
 
 <img src="docs/demo.gif" alt="Demo: Claude Code tailors a CV to a job posting, flags a missing skill instead of inventing it, then catches filler and inflated years in a message and rewrites it" width="800">
 
-<sub>Real Claude Code sessions with a made-up candidate and companies. Waiting time cut and sped up.</sub>
-
 </div>
 
 ---

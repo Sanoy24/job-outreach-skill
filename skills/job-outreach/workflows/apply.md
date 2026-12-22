@@ -60,15 +60,15 @@ python scripts/lint_message.py --channel cover (--profile <tracker>/profile.md |
 
 ## 6. Render and hand over
 
-Render both to .docx with this skill's renderer. A .docx is the most reliably parsed format:
+Render both to PDF with this skill's renderer. It writes a real text PDF (selectable text in reading order, never an image), which every ATS can parse:
 
 ```
-python scripts/render_docx.py cv.md -o First-Last-CV-Company.docx
-python scripts/render_docx.py cover-letter.md -o First-Last-Cover-Letter-Company.docx
+python scripts/render.py cv.md -o First-Last-CV-Company.pdf
+python scripts/render.py cover-letter.md -o First-Last-Cover-Letter-Company.pdf
 ```
 
-Use `--paper letter` for US and Canadian employers. If the form only accepts PDF, tell the user to open the .docx and export it as PDF (a text PDF, never a scan or image).
+Use `--paper letter` for US and Canadian employers. If the form asks for Word, render the same file to `.docx` instead (the output name's extension picks the format).
 
-Save the Markdown and .docx files under `applications/<company>-<role>/` in a local tracker, or hand them over as files when working online. Note the file names in the target's "Reply / notes" cell.
+Local tracker: save the Markdown and PDF files in `applications/<company>-<role>/` inside the tracker folder (for example `job-outreach-tracker/applications/ferncroft-platform-engineer/`), never next to it. Online: hand them over as files. Note the file names in the target's "Reply / notes" cell.
 
 Show: the keyword map (present, added, gaps), the cover letter text, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.

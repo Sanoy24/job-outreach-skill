@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+### Changed
+- CVs and cover letters are rendered to PDF by default: a real text PDF in Helvetica, single column, with text drawn in reading order. Still no dependencies. Ask for a `.docx` output name to get Word instead.
+- `scripts/render.py` replaces `scripts/render_docx.py`. The format follows the output file's extension.
+- Cover letters get wider paragraph spacing than CVs.
+- Tailored files go in `applications/` inside the tracker folder, never next to it.
+
 ## [2.1.0] - 2026-12-22
 
 ### Added

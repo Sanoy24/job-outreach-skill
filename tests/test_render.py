@@ -1,0 +1,133 @@
+import re
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILL = ROOT / "skills" / "job-outreach"
+sys.path.insert(0, str(SKILL / "scripts"))
+import render  # noqa: E402
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+CV = (SKILL / "examples" / "example-cv.md").read_text(encoding="utf-8")
+LETTER = (SKILL / "examples" / "example-cover-letter.md").read_text(encoding="utf-8")
+
+
+def build(markdown, suffix, **kw):
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp, "out" + suffix)
+        render.render(markdown, out, **kw)
+        return out.read_bytes()
+
+
+def pdf_text(data: bytes) -> list[str]:
+    """Strings drawn with Tj, in drawing order (what a text extractor reads)."""
+    out = []
+    for m in re.finditer(rb"\((.*?)(?<!\\)\) Tj", data, re.DOTALL):
+        raw = m.group(1).replace(b"\\(", b"(").replace(b"\\)", b")").replace(b"\\\\", b"\\")
+        out.append(raw.decode("cp1252"))
+    return out
+
+
+class PdfTest(unittest.TestCase):
+    def test_structure_and_xref(self):
+        data = build(CV, ".pdf")
+        self.assertTrue(data.startswith(b"%PDF-1.4"))
+        self.assertTrue(data.rstrip().endswith(b"%%EOF"))
+        xref_at = int(re.search(rb"startxref\n(\d+)", data).group(1))
+        self.assertTrue(data[xref_at:].startswith(b"xref"))
+        offsets = [int(o) for o in re.findall(rb"(\d{10}) 00000 n", data)]
+        for number, offset in enumerate(offsets, start=1):
+            self.assertTrue(data[offset:].startswith(b"%d 0 obj" % number), number)
+        self.assertIn(b"/BaseFont /Helvetica", data)
+        self.assertIn(b"/Title (Sam Rivera)", data)
+        self.assertIn(b"/Count 1", data)
+        self.assertNotIn(b"/Image", data)
+
+    def test_text_is_real_and_in_reading_order(self):
+        text = " ".join(pdf_text(build(CV, ".pdf")))
+        text = re.sub(r"\s+", " ", text)
+        order = ["Sam Rivera", "Summary", "Experience", "Backend Engineer, Paylane",
+                 "Built the checkout service", "Junior Developer, Shoplet", "Skills", "Education"]
+        positions = [text.index(o) for o in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("40,000 orders a month at 99.9%", text)
+        self.assertIn("·", text)  # middle dot survives WinAnsi encoding
+
+    def test_long_document_breaks_pages(self):
+        data = build(CV + "\n" + "- A bullet line with enough words to take some space.\n" * 120, ".pdf")
+        self.assertGreaterEqual(int(re.search(rb"/Count (\d+)", data).group(1)), 2)
+
+    def test_lines_fit_the_margins(self):
+        width = render.PDF_PAPER["a4"][0] - 2 * render.PDF_MARGIN - render.BULLET_INDENT
+        for line in render.wrap(render.inline(CV.replace("\n", " ")), 10, width):
+            used = sum(render.text_width(t, b, 10) for t, b in line)
+            self.assertLessEqual(used, width + 0.01)
+
+    def test_letter_detection_and_paper(self):
+        self.assertTrue(render.is_letter(render.parse(LETTER)[0]))
+        self.assertFalse(render.is_letter(render.parse(CV)[0]))
+        self.assertIn(b"/MediaBox [0 0 612.00 792.00]", build(LETTER, ".pdf", paper="letter"))
+
+    def test_escaping(self):
+        text = pdf_text(build("Uses (parens) and a back\\slash.", ".pdf"))
+        self.assertIn("(parens)", " ".join(text))
+
+
+class DocxTest(unittest.TestCase):
+    def parts(self, markdown, **kw):
+        data = build(markdown, ".docx", **kw)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "x.docx")
+            p.write_bytes(data)
+            with zipfile.ZipFile(p) as zf:
+                parts = {n: zf.read(n) for n in zf.namelist()}
+        for name, part in parts.items():
+            if name.endswith((".xml", ".rels")):
+                ET.fromstring(part)
+        return parts
+
+    def paragraphs(self, parts):
+        doc = ET.fromstring(parts["word/document.xml"])
+        out = []
+        for p in doc.iter(W + "p"):
+            style = p.find(f"{W}pPr/{W}pStyle")
+            out.append((style.get(W + "val") if style is not None else "Normal",
+                        "".join(t.text or "" for t in p.iter(W + "t"))))
+        return out
+
+    def test_cv_structure(self):
+        parts = self.parts(CV)
+        styles = Counter(s for s, _ in self.paragraphs(parts))
+        self.assertEqual((styles["Title"], styles["Heading1"], styles["Heading2"], styles["ListBullet"]),
+                         (1, 4, 3, 10))
+        self.assertNotIn(b"<w:tbl", parts["word/document.xml"])
+
+    def test_inline_links_and_escaping(self):
+        paras = self.paragraphs(self.parts(
+            "Line one\nstill one.\n\nSee [github.com/x](https://github.com/x) and [blog](https://b.dev/).\n\n"
+            "**Bold** & <tags> stay text."))
+        self.assertEqual(paras[0], ("Normal", "Line one still one."))
+        self.assertEqual(paras[1][1], "See github.com/x and blog (b.dev).")
+        self.assertEqual(paras[2][1], "Bold & <tags> stay text.")
+
+    def test_letter_spacing(self):
+        self.assertIn(b'w:after="180"', self.parts(LETTER)["word/styles.xml"])
+        self.assertNotIn(b'w:after="180"', self.parts(CV)["word/styles.xml"])
+
+
+class InputTest(unittest.TestCase):
+    def test_rejects_tables_images_and_unknown_formats(self):
+        for bad in ["| a | b |", "![me](me.png)"]:
+            with self.assertRaises(ValueError):
+                render.parse(bad)
+        with self.assertRaises(ValueError):
+            build("# A", ".txt")
+
+
+if __name__ == "__main__":
+    unittest.main()

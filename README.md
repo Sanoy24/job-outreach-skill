@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.2.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -65,7 +65,7 @@ The skill has five built-in workflows (in [`workflows/`](skills/job-outreach/wor
 |---|---|---|
 | "set up my job search" | `/job-outreach:init` | Creates the Job outreach tracker (or moves an older setup into it) without overwriting anything, and fills in your profile with you. |
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
-| "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to .docx. |
+| "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
@@ -134,7 +134,7 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 The apply workflow writes a CV for one posting from your **master CV** (every true bullet, kept in your tracker), then checks it before you see it:
 
 - **Facts only from the master.** It chooses and orders your bullets and uses the posting's words where the fact is the same ("Postgres" to "PostgreSQL"). It never adds a skill, number or title. When the posting asks for something you don't have, it asks you instead of inventing it.
-- **ATS parsing.** One column, standard headings, real Word heading and bullet styles, contact details in the body, no tables, images or icons. Rendered to .docx, the format parsers read most reliably.
+- **ATS parsing.** One column, standard headings, contact details in the body, no tables, images or icons. Rendered to a real text PDF (selectable text in reading order, never an image), or to .docx with real Word styles when a form asks for Word.
 - **Keywords.** The posting's must-have terms are checked against the CV. A missing term that is in your master CV is an error (add it). One that isn't is a gap the skill asks you about.
 - **No filler.** "Results-driven", "proven track record", "I am confident that", hedged years and the like are errors, in the CV and the cover letter.
 
@@ -143,7 +143,7 @@ No tool can promise an ATS "pass", since every company configures its own. These
 ```bash
 python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master ~/job-outreach-tracker/cv.md --years 3
 python skills/job-outreach/scripts/lint_message.py --channel cover --years 3 cover-letter.md
-python skills/job-outreach/scripts/render_docx.py cv.md -o Sam-Rivera-CV-Ferncroft.docx
+python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pdf     # or .docx
 ```
 
 See [`example-cv.md`](skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](skills/job-outreach/examples/example-cover-letter.md).
@@ -274,7 +274,7 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
-│   ├── scripts/render_docx.py   # Markdown CV or cover letter to an ATS-safe .docx
+│   ├── scripts/render.py        # Markdown CV or cover letter to a text PDF or .docx
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── validate.py           # package checks (run in CI)

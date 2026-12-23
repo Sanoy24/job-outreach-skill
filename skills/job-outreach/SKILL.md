@@ -140,6 +140,18 @@ Read the cells before writing. Never overwrite the user's own edits without aski
 
 Say a row was updated only after the write succeeded. If a write fails or is not allowed, say so plainly and show the exact change (row, column, new value) for the user to make. Never report a change that did not happen.
 
+## Presenting results
+
+Every reply should be scannable in a few seconds and look the same each time.
+
+- **Answer first.** Open with one line that says the outcome ("3 of 10 roles are worth your time"), then the details.
+- **Lists of roles or targets** are one Markdown table with these columns, in this order: Company, Role (linked), Verdict, Why, and Next if there is an action. Best first. At most 10 rows; say how many more there are.
+- **Verdicts** use the same markers as the scripts: ✓ for yes or pass, ✗ for no or fail, ? for unclear, ! for a warning. Put the reason next to the marker in a few words ("✗ US only", "? time zone not stated").
+- **One target in depth** uses the card format below.
+- **Script output** is never pasted raw. Summarize it in the table and keep any quote that justifies a verdict.
+- **Links are always clickable** Markdown links. Never put them inside code blocks.
+- No filler before or after. End with one question about the next action.
+
 ## Output format (one card per target)
 
 Write the card as normal Markdown, never inside a code block, so every link is clickable. Only the message itself goes in a code block, so it can be copied.

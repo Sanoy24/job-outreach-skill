@@ -176,3 +176,76 @@ class MainTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TextAndSalaryTest(unittest.TestCase):
+    ASHBY_FULL = {"jobs": [{
+        "id": "a-1", "title": "Backend Engineer", "location": "Remote", "isRemote": True,
+        "publishedAt": "2026-12-01T00:00:00Z", "jobUrl": "https://jobs.ashbyhq.com/acme/a-1",
+        "descriptionPlain": "Build payments.\nMust be based in the US.",
+        "compensation": {"scrapeableCompensationSalarySummary": "$150K - $200K"}}]}
+    GREENHOUSE_FULL = {"jobs": [{
+        "id": 42, "title": "Platform Engineer", "location": {"name": "Remote (EMEA)"},
+        "first_published": "2026-11-20T10:00:00-05:00", "absolute_url": "https://boards.greenhouse.io/beta/jobs/42",
+        "content": "&lt;p&gt;We &amp;amp; you&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python&lt;/li&gt;&lt;li&gt;Go&lt;/li&gt;&lt;/ul&gt;",
+        "pay_input_ranges": [{"min_cents": 9000000, "max_cents": 12000000, "currency_type": "EUR",
+                              "title": "Annual Salary:"}]}]}
+    LEVER_FULL = [{
+        "id": "l-9", "text": "Data Engineer", "categories": {"location": "Lisbon"}, "createdAt": 1765843200000,
+        "hostedUrl": "https://jobs.lever.co/gamma/l-9", "descriptionPlain": "Intro text.",
+        "lists": [{"text": "Requirements", "content": "<li>SQL</li><li>Python</li>"}],
+        "additionalPlain": "Visa sponsorship available.",
+        "salaryRange": {"min": 60000, "max": 80000, "currency": "EUR", "interval": "per-year-salary"}}]
+
+    def test_ashby(self):
+        (p,) = fb.parse_ashby(self.ASHBY_FULL, fb.Board("Acme", "ashby", "acme"))
+        self.assertEqual((p.id, p.salary), ("a-1", "$150K - $200K"))
+        self.assertIn("Must be based in the US.", p.description)
+
+    def test_greenhouse_double_escaped_html_and_pay(self):
+        (p,) = fb.parse_greenhouse(self.GREENHOUSE_FULL, fb.Board("Beta", "greenhouse", "beta"))
+        self.assertEqual(p.id, "42")
+        self.assertEqual(p.description, "We & you\n\n- Python\n- Go")
+        self.assertEqual(p.salary, "EUR 90,000-120,000 (Annual Salary)")
+
+    def test_lever_sections_and_pay(self):
+        (p,) = fb.parse_lever(self.LEVER_FULL, fb.Board("Gamma", "lever", "gamma"))
+        self.assertEqual(p.id, "l-9")
+        self.assertEqual(p.salary, "EUR 60,000-80,000 per year")
+        self.assertIn("Requirements\n- SQL\n- Python", p.description)
+        self.assertIn("Visa sponsorship available.", p.description)
+
+    def test_api_urls(self):
+        b = fb.Board("Beta", "greenhouse", "beta")
+        self.assertNotIn("content=true", fb.api_url(b))
+        self.assertTrue(fb.api_url(b, with_text=True).endswith("/jobs?content=true&pay_transparency=true"))
+        self.assertTrue(fb.api_url(fb.Board("A", "ashby", "a"), True).endswith("?includeCompensation=true"))
+        self.assertTrue(fb.api_url(fb.Board("G", "lever", "g"), True).endswith("?mode=json"))
+
+    def test_output_includes_text_only_when_asked(self):
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return self.GREENHOUSE_FULL
+
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            fb.main(["--board", "greenhouse:beta", "--format", "json", "--with-text"], get)
+        row = json.loads(out.getvalue())[0]
+        self.assertIn("content=true", calls[0])
+        self.assertEqual(row["description"], "We & you\n\n- Python\n- Go")
+        self.assertEqual(row["salary"], "EUR 90,000-120,000 (Annual Salary)")
+
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            fb.main(["--board", "greenhouse:beta", "--format", "json"], lambda url: self.GREENHOUSE_FULL)
+        self.assertNotIn("description", json.loads(out.getvalue())[0])
+
+    def test_csv_has_id_and_salary(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            fb.main(["--board", "ashby:acme", "--format", "csv"], lambda url: self.ASHBY_FULL)
+        header, row = out.getvalue().splitlines()[:2]
+        self.assertTrue(header.endswith("ats,id,salary"))
+        self.assertIn("a-1", row)

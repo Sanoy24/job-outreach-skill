@@ -100,6 +100,7 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--title`, `--exclude` | Keep titles containing any `--title` keyword; drop titles containing any `--exclude` keyword. |
 | `--location` | Keep locations containing any keyword. `remote` also matches postings flagged remote. |
 | `--since DAYS` | Only postings published in the last DAYS days. |
+| `--with-text` | Also fetch each posting's full description, its ID and the salary where the board publishes it (included in `--format json`). |
 | `--format table\|csv\|json` | Output format (default `table`). |
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
 

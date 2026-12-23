@@ -15,12 +15,16 @@ Example:
 
     python fetch_boards.py --companies companies.csv --targets targets.csv \\
         --title backend --title python --exclude senior --location remote --since 30
+
+Add --with-text to also fetch each posting's full description (and salary where the
+board publishes it); --format json then includes it.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import html
 import io
 import json
 import re
@@ -30,7 +34,11 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Iterable
+from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ui import Ui  # noqa: E402
 
 USER_AGENT = "job-outreach-board-fetch"
 TIMEOUT = 60  # Ashby sends full descriptions; large boards can take 30s+
@@ -40,6 +48,14 @@ API_URLS = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{slug}/jobs",
     "lever": "https://api.lever.co/v0/postings/{slug}?mode=json",
     "lever-eu": "https://api.eu.lever.co/v0/postings/{slug}?mode=json",
+}
+
+# Extra query parameters that make each board include full text and pay.
+TEXT_PARAMS = {
+    "ashby": "includeCompensation=true",
+    "greenhouse": "content=true&pay_transparency=true",
+    "lever": "",
+    "lever-eu": "",
 }
 
 BOARD_HOSTS = {
@@ -68,6 +84,9 @@ class Posting:
     posted: str  # YYYY-MM-DD or ""
     url: str
     ats: str
+    id: str = ""           # the board's own posting id, stable across fetches
+    salary: str = ""       # as the board publishes it, or ""
+    description: str = ""  # plain text; filled when fetched with --with-text
 
 
 # ---------- parsing input ----------
@@ -120,6 +139,32 @@ def _day(value) -> str:
     return ""
 
 
+BLOCK_TAGS = re.compile(r"<\s*(?:br|/p|/div|/h[1-6]|/ul|/ol|/tr)\s*/?>", re.IGNORECASE)
+
+
+def html_to_text(raw: str, escaped: bool = False) -> str:
+    """HTML (Greenhouse sends it HTML-escaped once more) to plain text with line breaks."""
+    text = html.unescape(raw or "") if escaped else (raw or "")
+    text = re.sub(r"<\s*li[^>]*>", "\n- ", text, flags=re.IGNORECASE)
+    text = BLOCK_TAGS.sub("\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text).replace("\xa0", " ")
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    out, blank = [], False
+    for line in lines:
+        if line:
+            out.append(line)
+            blank = False
+        elif not blank and out:
+            out.append("")
+            blank = True
+    return "\n".join(out).strip()
+
+
+def _money(amount: float) -> str:
+    return f"{amount:,.0f}"
+
+
 def _join(locations: Iterable[str]) -> str:
     seen = []
     for loc in locations:
@@ -136,9 +181,25 @@ def parse_ashby(data: dict, board: Board) -> list[Posting]:
             continue
         location = _join([job.get("location", "")] + [s.get("location", "") for s in job.get("secondaryLocations") or []])
         remote = bool(job.get("isRemote")) or str(job.get("workplaceType", "")).lower() == "remote"
+        pay = (job.get("compensation") or {}).get("scrapeableCompensationSalarySummary") or ""
         postings.append(Posting(board.company, job.get("title", "").strip(), location, remote,
-                                _day(job.get("publishedAt")), job.get("jobUrl") or job.get("applyUrl", ""), board.ats))
+                                _day(job.get("publishedAt")), job.get("jobUrl") or job.get("applyUrl", ""), board.ats,
+                                id=str(job.get("id", "")), salary=pay,
+                                description=(job.get("descriptionPlain") or "").strip()
+                                or html_to_text(job.get("descriptionHtml", ""))))
     return postings
+
+
+def _greenhouse_pay(ranges) -> str:
+    parts = []
+    for r in ranges or []:
+        low, high = r.get("min_cents"), r.get("max_cents")
+        if low is None or high is None:
+            continue
+        label = html_to_text(r.get("title", "")).rstrip(":")
+        parts.append(f"{r.get('currency_type', '')} {_money(low / 100)}-{_money(high / 100)}"
+                     + (f" ({label})" if label else ""))
+    return "; ".join(parts)
 
 
 def parse_greenhouse(data: dict, board: Board) -> list[Posting]:
@@ -148,7 +209,9 @@ def parse_greenhouse(data: dict, board: Board) -> list[Posting]:
         postings.append(Posting(board.company, job.get("title", "").strip(), location.strip(),
                                 "remote" in location.lower(),
                                 _day(job.get("first_published") or job.get("updated_at")),
-                                job.get("absolute_url", ""), board.ats))
+                                job.get("absolute_url", ""), board.ats,
+                                id=str(job.get("id", "")), salary=_greenhouse_pay(job.get("pay_input_ranges")),
+                                description=html_to_text(job.get("content", ""), escaped=True)))
     return postings
 
 
@@ -158,8 +221,19 @@ def parse_lever(data: list, board: Board) -> list[Posting]:
         cats = job.get("categories") or {}
         location = _join(cats.get("allLocations") or [cats.get("location", "")])
         remote = str(job.get("workplaceType", "")).lower() == "remote" or "remote" in location.lower()
+        sections = [job.get("descriptionPlain") or html_to_text(job.get("description", ""))]
+        for item in job.get("lists") or []:
+            sections.append(f"{item.get('text', '').strip()}\n{html_to_text(item.get('content', ''))}".strip())
+        sections.append(job.get("additionalPlain") or html_to_text(job.get("additional", "")))
+        pay = job.get("salaryRange") or {}
+        salary = ""
+        if pay.get("min") is not None and pay.get("max") is not None:
+            interval = str(pay.get("interval", "")).replace("-salary", "").replace("-", " ")
+            salary = f"{pay.get('currency', '')} {_money(pay['min'])}-{_money(pay['max'])} {interval}".strip()
         postings.append(Posting(board.company, job.get("text", "").strip(), location, remote,
-                                _day(job.get("createdAt")), job.get("hostedUrl", ""), board.ats))
+                                _day(job.get("createdAt")), job.get("hostedUrl", ""), board.ats,
+                                id=str(job.get("id", "")), salary=salary,
+                                description="\n\n".join(x.strip() for x in sections if x and x.strip())))
     return postings
 
 
@@ -174,8 +248,17 @@ def http_get_json(url: str, timeout: float = TIMEOUT):
         return json.load(resp)
 
 
-def fetch_board(board: Board, get_json: Callable[[str], object] = http_get_json) -> list[Posting]:
+def api_url(board: Board, with_text: bool = False) -> str:
     url = API_URLS[board.ats].format(slug=board.slug)
+    extra = TEXT_PARAMS[board.ats] if with_text else ""
+    if extra:
+        url += ("&" if "?" in url else "?") + extra
+    return url
+
+
+def fetch_board(board: Board, get_json: Callable[[str], object] = http_get_json,
+                with_text: bool = False) -> list[Posting]:
+    url = api_url(board, with_text)
     try:
         data = get_json(url)
     except urllib.error.HTTPError as exc:
@@ -250,25 +333,52 @@ def select(postings: Iterable[Posting], *, title=(), exclude=(), location=(), si
 
 # ---------- output ----------
 
-FIELDS = ["company", "title", "location", "remote", "posted", "url", "ats"]
+FIELDS = ["company", "title", "location", "remote", "posted", "url", "ats", "id", "salary"]
 
 
-def render(postings: list[Posting], fmt: str) -> str:
+def as_dict(p: Posting, with_text: bool) -> dict:
+    d = asdict(p)
+    if not with_text:
+        d.pop("description")
+    return d
+
+
+def render(postings: list[Posting], fmt: str, with_text: bool = False, stats: str = "") -> str:
     if fmt == "json":
-        return json.dumps([asdict(p) for p in postings], indent=2)
+        return json.dumps([as_dict(p, with_text) for p in postings], indent=2, ensure_ascii=False)
     if fmt == "csv":
         buf = io.StringIO()
-        writer = csv.DictWriter(buf, fieldnames=FIELDS, lineterminator="\n")
+        writer = csv.DictWriter(buf, fieldnames=FIELDS, lineterminator="\n", extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(asdict(p) for p in postings)
+        writer.writerows(as_dict(p, False) for p in postings)
         return buf.getvalue().rstrip("\n")
+    return render_table(postings, Ui(), stats)
+
+
+def render_table(postings: list[Posting], ui: Ui, stats: str = "") -> str:
+    detail = ui.style(f"  ({stats})", "grey") if stats else ""
     if not postings:
-        return "No new matching postings."
-    lines = []
+        return f"{ui.marker('info')} No new matching roles{detail}" + "\n" + ui.hint(
+            "widen the search: fewer --title words, drop --since, or add boards to companies.csv")
+    show_pay = any(p.salary for p in postings)
+    headers = ["Posted", "Company", "Role", "Location"] + (["Pay"] if show_pay else [])
+    rows = []
     for p in postings:
-        where = p.location or ("Remote" if p.remote else "location not listed")
-        lines.append(f"{p.posted or '----------'}  {p.company} - {p.title}\n            {where}\n            {p.url}")
-    return "\n".join(lines) + f"\n\n{len(postings)} new matching posting(s)."
+        where = p.location or ("Remote" if p.remote else "not listed")
+        role = (p.title, ui.link(ui.style(p.title, "bold"), p.url))
+        row = [(p.posted or "-", ui.style(p.posted or "-", "grey")), p.company, role, where]
+        if show_pay:
+            row.append((p.salary or "-", ui.style(p.salary, "green") if p.salary else ui.style("-", "grey")))
+        if not ui.color:
+            row.append(p.url)
+        rows.append(row)
+    if not ui.color:
+        headers.append("Link")
+    caps = {1: 22, 2: 44, 3: 30, 4: 26}
+    table = ui.table(headers, rows, max_widths=caps, shrink=2, overflow_last=not ui.color)
+    summary = ui.summary([("ok", f"{len(postings)} new matching role{'s' if len(postings) != 1 else ''}")]) + detail
+    tip = ui.hint("role titles are links" if ui.color else "add --format json --with-text for full postings")
+    return "\n".join([table, "", summary, tip])
 
 
 # ---------- CLI ----------
@@ -291,6 +401,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="keep locations containing this; 'remote' also matches remote flags (repeatable, any match)")
     ap.add_argument("--since", type=int, metavar="DAYS", help="only postings published in the last DAYS days")
     ap.add_argument("--format", choices=["table", "csv", "json"], default="table")
+    ap.add_argument("--with-text", action="store_true",
+                    help="also fetch each posting's full description and pay; included in --format json")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per board (default {TIMEOUT})")
     return ap
 
@@ -314,7 +426,7 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
     postings, failures = [], 0
     for board in boards:
         try:
-            postings += fetch_board(board, get_json)
+            postings += fetch_board(board, get_json, with_text=args.with_text)
         except RuntimeError as exc:
             failures += 1
             print(f"warning: {board.company}: {exc}", file=sys.stderr)
@@ -322,8 +434,10 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
     since = date.today() - timedelta(days=args.since) if args.since is not None else None
     selected = select(postings, title=args.title, exclude=args.exclude, location=args.location,
                       since=since, tracked=tracked)
-    print(render(selected, args.format))
-    print(f"Checked {len(boards) - failures} of {len(boards)} boards, {len(postings)} open roles.", file=sys.stderr)
+    stats = f"checked {len(boards) - failures} of {len(boards)} boards, {len(postings)} open roles"
+    print(render(selected, args.format, with_text=args.with_text, stats=stats))
+    if args.format != "table":
+        print(stats[0].upper() + stats[1:] + ".", file=sys.stderr)
     return 1 if failures == len(boards) else 0
 
 

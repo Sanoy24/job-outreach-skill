@@ -5,6 +5,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- Board fetcher `--with-text`: full posting text (Ashby, Greenhouse, Lever), the board's posting ID and the salary where published. CSV output gains `id` and `salary` columns.
+- Shared terminal display (`scripts/ui.py`): aligned tables, ✓ ✗ ? markers, color and clickable links only on an interactive terminal (off when piped or with `NO_COLOR`), a summary line and a next-step hint. The board fetcher uses it.
+- "Presenting results" rules in the skill: answer first, one table layout for lists of roles, the same verdict markers as the scripts, no raw script output.
 - Contributing guide, security policy, code of conduct, issue and pull request templates, CODEOWNERS, Dependabot for GitHub Actions and `.editorconfig`.
 - CI runs with read-only permissions, cancels outdated runs, and also tests Python 3.10.
 - GitHub release notes come from the matching `CHANGELOG.md` section (`scripts/release_notes.py`), followed by GitHub's list of merged pull requests.

@@ -125,6 +125,16 @@ class GeoTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(geo.find_places(text), {country})
 
+    def test_nl_sk_and_pe_mean_the_country_unless_canada_is_named(self):
+        for text, country in {
+            "Eindhoven, NL": "Netherlands", "Den Haag, Zuid-Holland, NL": "Netherlands", "Remote, NL": "Netherlands",
+            "Kosice, SK": "Slovakia", "Arequipa, PE": "Peru", "St. John's, NL": "Canada", "Saskatoon, SK": "Canada",
+            "Charlottetown, PE": "Canada", "Gander, NL, Canada": "Canada", "Gander, NL, CA": "Canada",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(geo.find_places(text), {country})
+        self.assertEqual(geo.find_places("Toronto, ON; Eindhoven, NL"), {"Canada", "Netherlands"})
+
     def test_both_places_count_in_a_list(self):
         both = {"United Kingdom", "United States"}
         for text in ("London, NY", "London, New York", "London; Cambridge, MA", "Cambridge, UK / Cambridge, MA"):

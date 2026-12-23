@@ -93,7 +93,9 @@ CITIES = {
         "Atlanta, Washington DC, Washington D.C., Miami, Palo Alto, Mountain View, San Jose, San Diego, Portland, "
         "Philadelphia, Dallas, Houston, Salt Lake City, Pittsburgh, Raleigh, Nashville, Minneapolis, Phoenix, "
         "Bay Area, Silicon Valley, Menlo Park, Sunnyvale, Redmond, Brooklyn"),
-    "Canada": _names("Toronto, Vancouver, Montreal, Ottawa, Calgary, Waterloo"),
+    "Canada": _names(
+        "Toronto, Vancouver, Montreal, Ottawa, Calgary, Waterloo, St. John's, St John's, St. John’s, St John’s, "
+        "Mount Pearl, Corner Brook, Saskatoon, Regina, Moose Jaw, Charlottetown, Summerside"),
     "United Kingdom": _names("London, Manchester, Edinburgh, Cambridge, Oxford, Bristol, Belfast, Glasgow"),
     "Ireland": _names("Dublin, Cork"), "Germany": _names("Berlin, Munich, Hamburg, Frankfurt, Cologne"),
     "France": _names("Paris, Lyon"), "Netherlands": _names("Amsterdam, Rotterdam, Utrecht"),
@@ -123,18 +125,20 @@ US_STATE_NAMES = _names(
     "Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, North Carolina, "
     "North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, "
     "Texas, Utah, Vermont, Virginia, West Virginia, Wisconsin, Wyoming")
-# State and province codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
+# US state codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
 COUNTRY_CODES = {
     "AL": "Albania", "AR": "Argentina", "AZ": "Azerbaijan", "CA": "Canada", "CO": "Colombia", "DE": "Germany",
     "GA": "Gabon", "ID": "Indonesia", "IL": "Israel", "IN": "India", "LA": "Laos", "MA": "Morocco", "MD": "Moldova",
-    "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "NL": "Netherlands", "PA": "Panama", "PE": "Peru",
-    "SC": "Seychelles", "SD": "Sudan", "SK": "Slovakia", "TN": "Tunisia",
+    "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "PA": "Panama", "SC": "Seychelles",
+    "SD": "Sudan", "TN": "Tunisia",
 }
+# Codes that mean the country unless Canada is named too: these provinces have few cities, the main ones in CITIES.
+COUNTRY_FIRST_CODES = {"NL": "Netherlands", "PE": "Peru", "SK": "Slovakia"}
 # Cities whose own region code looks like a US state: Western Australia, Tamil Nadu, Milano, Distrito Capital.
 LOCAL_CODES = {"perth": "WA", "chennai": "TN", "milan": "MI", "bogota": "DC", "bogotá": "DC"}
 # Codes also written alone for a city, so "London, NY" may be a list of two offices.
 CITY_CODES = {"NY", "LA", "DC"}
-CA_PROVINCES = _names("ON, BC, QC, AB, MB, NS, NB, NL, PE, SK")
+CA_PROVINCES = _names("ON, BC, QC, AB, MB, NS, NB")
 CA_PROVINCE_NAMES = _names(
     "Ontario, British Columbia, Quebec, Alberta, Manitoba, Nova Scotia, New Brunswick, Saskatchewan")
 
@@ -158,16 +162,19 @@ _NAMES_BY_LENGTH = sorted(LOOKUP, key=len, reverse=True)
 _NAME_RE = re.compile(r"(?<![\w.])(" + "|".join(re.escape(n) for n in _NAMES_BY_LENGTH) + r")(?![\w])", re.IGNORECASE)
 # Short uppercase codes only count when written in capitals ("US", not "us" the pronoun).
 _CASE_SENSITIVE = {"us", "u.s", "uk", "uae", "ksa", "eu", "drc", "anz", "apac", "emea", "mena", "latam", "dach", "usa"}
+_PART_RE = re.compile(r"[;|/\n]")  # between separate locations in one field
 _STATE_RE = re.compile(r",\s*(" + "|".join(US_STATES) + r")\b")
 _PROVINCE_RE = re.compile(r",\s*(" + "|".join(CA_PROVINCES) + r")\b")
 _REGION_NAME_RE = re.compile(r",\s*(?:" + "|".join(US_STATE_NAMES + CA_PROVINCE_NAMES) + r")\b", re.IGNORECASE)
 _CITY_KEYS = {city.lower() for cities in CITIES.values() for city in cities} - {c.lower() for c in COUNTRIES}
+_COUNTRY_FIRST_RE = re.compile(r",\s*(" + "|".join(COUNTRY_FIRST_CODES) + r")\b")
+_CANADIAN_CODE_RE = re.compile(r",\s*(?:" + "|".join(COUNTRY_FIRST_CODES) + r")\s*,\s*(?:Canada|CAN|CA)\b")
 _CAN_RE = re.compile(r"[,(]\s*CAN\b")  # "Ontario, CAN"; a bare "CAN" is too often just the word
 
 
 def _names_region(text: str, code_re: re.Pattern[str]) -> bool:
     """True if a ", XX" code is a state or province, not the code of a place already named beside it."""
-    for part in re.split(r"[;|/\n]", text):
+    for part in _PART_RE.split(text):
         for m in code_re.finditer(part):
             code, before = m.group(1), part[:m.start()]
             if any(code == local and before.lower().endswith(city) for city, local in LOCAL_CODES.items()):
@@ -191,8 +198,9 @@ def _is_namesake(city: str, after: str) -> bool:
 
 def find_places(text: str) -> set[str]:
     """Canonical countries and regions named in text."""
+    text = _CANADIAN_CODE_RE.sub(", Canada", text or "")
     places = set()
-    for m in _NAME_RE.finditer(text or ""):
+    for m in _NAME_RE.finditer(text):
         word = m.group(1)
         key = word.lower()
         if key in _CASE_SENSITIVE and word != word.upper():
@@ -202,12 +210,16 @@ def find_places(text: str) -> set[str]:
         if key in _CITY_KEYS and _is_namesake(key, text[m.end():]):
             continue  # the state or province is counted below
         places.add(LOOKUP[key])
-    if _CAN_RE.search(text or ""):
+    if _CAN_RE.search(text):
         places.add("Canada")
-    if _names_region(text or "", _STATE_RE):
+    if _names_region(text, _STATE_RE):
         places.add("United States")
-    if _names_region(text or "", _PROVINCE_RE):
+    if _names_region(text, _PROVINCE_RE):
         places.add("Canada")
+    for part in _PART_RE.split(text):
+        for m in _COUNTRY_FIRST_RE.finditer(part):
+            if "Canada" not in find_places(part[:m.start()]):
+                places.add(COUNTRY_FIRST_CODES[m.group(1)])
     return places
 
 

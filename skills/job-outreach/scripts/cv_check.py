@@ -32,7 +32,8 @@ STANDARD_HEADINGS = {
     "professional experience", "employment", "skills", "technical skills", "education",
     "projects", "certifications", "publications", "awards", "languages", "volunteering",
 }
-REQUIRED = [("experience", {"experience", "work experience", "professional experience", "employment"}),
+EXPERIENCE_HEADINGS = {"experience", "work experience", "professional experience", "employment"}
+REQUIRED = [("experience", EXPERIENCE_HEADINGS),
             ("skills", {"skills", "technical skills"}),
             ("education", {"education"})]
 WEAK_OPENERS = re.compile(r"^(responsible for|worked on|helped( with)?|assisted( with)?|duties included|"
@@ -134,8 +135,12 @@ def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str]
             add("warning", "bullet", f"{len(b.split())} words; keep bullets under 35: \"{b[:50]}...\"")
         if re.search(r"\b(I|my|me)\b", b):
             add("warning", "bullet", f"drop first person in bullets: \"{b[:50]}...\"")
-    exp = cv.lower().split("## experience", 1)[-1].split("\n## ", 1)[0] if "## experience" in cv.lower() else ""
-    exp_bullets = [l for l in exp.splitlines() if re.match(r"\s*[-*] \S", l)]
+    exp_bullets, heading = [], ""
+    for line in lines:
+        if line.startswith("## "):
+            heading = line[3:].strip().lower()
+        elif heading in EXPERIENCE_HEADINGS and re.match(r"\s*[-*] \S", line):
+            exp_bullets.append(line)
     if exp_bullets:
         with_numbers = sum(bool(re.search(r"\d", l)) for l in exp_bullets)
         if with_numbers / len(exp_bullets) < 0.5:

@@ -94,6 +94,11 @@ class ContentTest(unittest.TestCase):
         found, _ = rules(changed, master=EXAMPLE)
         self.assertEqual(sum(r == ("error", "unsourced-number") for r in found), 2)
 
+    def test_bullets_without_numbers_under_any_experience_heading(self):
+        for heading in ("Experience", "Work Experience", "Employment"):
+            cv = f"# Sam\n\n## {heading}\n\n- Built a thing\n- Ran a team\n\n## Skills\n\n- Python 3\n"
+            self.assertIn(("warning", "numbers"), rules(cv)[0], heading)
+
     def test_stuffing(self):
         found, _ = rules(EXAMPLE + "\nPython Python Python Python Python\n", keywords=["Python"])
         self.assertIn(("warning", "stuffing"), found)

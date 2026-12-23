@@ -1,0 +1,5 @@
+# Lint for the oldest Python the skill supports, so fixes never use newer syntax or names.
+target-version = "py310"
+
+[lint.per-file-ignores]
+"tests/*" = ["RUF012"]  # read-only sample data

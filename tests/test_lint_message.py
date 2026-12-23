@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
 import lint_message as lm  # noqa: E402
+import writing_rules  # noqa: E402
 
 GOOD_EMAIL = """Subject: Backend Engineer (Python)
 
@@ -162,7 +163,7 @@ class ProfileYearsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp, "profile.md")
             p.write_text(text, encoding="utf-8")
-            return lm.profile_years(str(p))
+            return writing_rules.profile_years(str(p))
 
     def test_same_line_next_line_and_table(self):
         head = "## Experience\n\nTotal professional experience in years (be exact, never round up):"
@@ -173,7 +174,7 @@ class ProfileYearsTest(unittest.TestCase):
 
     def test_template_has_no_years(self):
         template = ROOT / "skills/job-outreach/templates/profile.template.md"
-        self.assertIsNone(lm.profile_years(str(template)))
+        self.assertIsNone(writing_rules.profile_years(str(template)))
 
 
 class MainTest(unittest.TestCase):

@@ -1,18 +1,4 @@
-"""Check a tailored CV (Markdown, see templates/cv.template.md) for ATS parsing,
-keyword coverage and filler, before it is rendered and sent.
-
-No tool can promise an ATS "pass": every company configures its own. This checks
-what decides it in practice: a layout parsers read reliably, the posting's exact
-terms present where they are true, and bullets a recruiter will actually read.
-
-    python cv_check.py cv.md --keywords "Python, PostgreSQL, AWS, Kubernetes" \\
-        --master <tracker>/cv.md --years 3
-
---keywords are the posting's must-have terms, spelled exactly as the posting
-spells them. With --master, a missing keyword is split into "in your master CV,
-add it" and "not in your master CV, a gap: do not add unless true".
-Exit code 1 if there are errors. Standard library only.
-"""
+"""Check a tailored CV (Markdown) for ATS parsing, keyword coverage and filler before it is rendered."""
 
 from __future__ import annotations
 
@@ -20,13 +6,25 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lint_message import (BANNED, FILLER, FILLER_SOFT, HEDGED_YEARS, TEMPLATE, YEARS,  # noqa: E402
-                          profile_years, unsourced_numbers)
 from ui import utf8_output  # noqa: E402
+from writing_rules import (  # noqa: E402
+    TEMPLATE,
+    Finding,
+    banned_findings,
+    excess_years_findings,
+    filler_findings,
+    has_errors,
+    hedged_years_findings,
+    phrases,
+    profile_years,
+    render_report,
+    unsourced_numbers,
+)
 
 STANDARD_HEADINGS = {
     "summary", "profile", "professional summary", "experience", "work experience",
@@ -50,13 +48,6 @@ PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 WORDS_PER_PAGE = 550
 
 
-@dataclass
-class Finding:
-    level: str
-    rule: str
-    detail: str
-
-
 def term_pattern(term: str) -> str:
     """Whole-term match that also accepts the singular or plural form ('payment' / 'payments')."""
     term = term.strip()
@@ -73,125 +64,133 @@ def count_term(term: str, text: str) -> int:
     return len(re.findall(term_pattern(term), text, re.IGNORECASE))
 
 
-def check(cv: str, *, keywords=(), master: str | None = None, sources: list[str] | None = None,
-          max_years: float | None = None,
-          max_pages: float | None = None) -> tuple[list[Finding], dict]:
-    findings: list[Finding] = []
+def headings_of(lines: list[str]) -> list[str]:
+    return [line[3:].strip().lower() for line in lines if line.startswith("## ")]
 
-    def add(level, rule, detail):
-        findings.append(Finding(level, rule, detail))
 
-    lines = cv.splitlines()
-    headings = [l[3:].strip().lower() for l in lines if l.startswith("## ")]
-    bullets = [l.lstrip()[2:].strip() for l in lines if re.match(r"\s*[-*] \S", l)]
-    n_words = len(re.findall(r"[^\W_][\w'’.+#-]*", cv))
+def is_bullet(line: str) -> bool:
+    return re.match(r"\s*[-*] \S", line) is not None
 
-    # Layout: what parsers read reliably.
-    if not lines or not lines[0].startswith("# "):
-        add("error", "name", "first line must be '# Your Name'")
-    head = "\n".join(lines[:8])
-    if not EMAIL.search(head):
-        add("error", "contact", "put an email address in the first lines, not in a header or footer")
-    if not PHONE.search(head):
-        add("warning", "contact", "no phone number near the top")
-    for key, names in REQUIRED:
-        if not names & set(headings):
-            add("error", "headings", f"missing a standard '{key.title()}' section")
-    for h in headings:
-        if h not in STANDARD_HEADINGS:
-            add("warning", "headings", f"'{h}' is not a standard heading; parsers may file it wrongly")
-    if any(l.lstrip().startswith("|") for l in lines):
-        add("error", "layout", "tables break ATS parsing; use headings and bullets")
-    if "![" in cv or "<img" in cv.lower():
-        add("error", "layout", "images are invisible to ATS parsers; remove them")
-    if re.search(r"<(table|div|span|font|td)\b", cv, re.IGNORECASE):
-        add("error", "layout", "HTML layout found; use plain Markdown")
-    if ICONS.search(cv):
-        add("warning", "layout", "icons or emoji can turn into garbage characters after parsing")
-    for m in re.finditer(r"\([^()\n]*\) \([^()\n]*\)", cv):
-        add("warning", "wording", f"two brackets in a row read badly: \"{m.group(0)}\"")
-    if re.search(r"\breferences (?:are )?available (?:up)?on request\b", cv, re.IGNORECASE):
-        add("warning", "filler", "drop 'References available upon request'; it is assumed")
-    if re.search(r"\b(?:date of birth|marital status|nationality:)", cv, re.IGNORECASE):
-        add("warning", "personal", "leave out date of birth, marital status and similar details")
-    if "—" in cv:
-        add("warning", "em-dash", "em dash found; use a period, comma or plain hyphen")
 
-    formats = [name for name, rx in DATE_FORMATS.items() if rx.search(cv)]
-    if len(formats) > 1:
-        add("warning", "dates", f"mixed date formats ({', '.join(formats)}); pick one, ideally 'Mon YYYY'")
-
-    # Length.
-    pages = n_words / WORDS_PER_PAGE
-    if max_pages and pages > max_pages + 0.15:
-        add("error", "length", f"about {pages:.1f} pages ({n_words} words); keep it to {max_pages:g}")
-    elif pages > 2.15:
-        add("error", "length", f"about {pages:.1f} pages ({n_words} words); two pages is the maximum")
-
-    # Bullets: what the human reader sees after the ATS.
-    for b in bullets:
-        if WEAK_OPENERS.match(b):
-            add("warning", "bullet", f"starts with a duty, not an action: \"{b[:50]}...\"")
-        if len(b.split()) > 35:
-            add("warning", "bullet", f"{len(b.split())} words; keep bullets under 35: \"{b[:50]}...\"")
-        if re.search(r"\b(I|my|me)\b", b):
-            add("warning", "bullet", f"drop first person in bullets: \"{b[:50]}...\"")
-    exp_bullets, heading = [], ""
+def experience_bullets(lines: list[str]) -> list[str]:
+    bullets, heading = [], ""
     for line in lines:
         if line.startswith("## "):
             heading = line[3:].strip().lower()
-        elif heading in EXPERIENCE_HEADINGS and re.match(r"\s*[-*] \S", line):
-            exp_bullets.append(line)
-    if exp_bullets:
-        with_numbers = sum(bool(re.search(r"\d", l)) for l in exp_bullets)
-        if with_numbers / len(exp_bullets) < 0.5:
-            add("warning", "numbers", f"only {with_numbers} of {len(exp_bullets)} experience bullets have a number")
+        elif heading in EXPERIENCE_HEADINGS and is_bullet(line):
+            bullets.append(line)
+    return bullets
 
-    # Filler.
-    for pattern in FILLER:
-        for m in re.finditer(pattern, cv, re.IGNORECASE):
-            add("error", "filler", f"\"{m.group(0)}\" is filler; show it with a fact instead")
-    for pattern in FILLER_SOFT:
-        for m in re.finditer(pattern, cv, re.IGNORECASE):
-            add("warning", "filler", f"\"{m.group(0)}\": a plainer verb reads better")
-    for pattern, label in BANNED:
-        for m in re.finditer(pattern, cv, re.IGNORECASE):
-            add("error", "banned-phrase", f"{label}: \"{m.group(0)}\"")
-    for pattern in TEMPLATE:
-        for m in re.finditer(pattern, cv, re.IGNORECASE):
-            add("warning", "template-phrase", f"\"{m.group(0)}\"")
 
-    # Every number must come from the master CV (or the profile).
-    if master is not None:
-        for value in unsourced_numbers(cv, [master, *(sources or [])]):
-            add("error", "unsourced-number", f"\"{value}\" is not in your master CV; numbers are never added")
+def _structure_findings(lines: list[str]) -> list[Finding]:
+    findings = []
+    if not lines or not lines[0].startswith("# "):
+        findings.append(Finding("error", "name", "first line must be '# Your Name'"))
+    head = "\n".join(lines[:8])
+    if not EMAIL.search(head):
+        findings.append(Finding("error", "contact", "put an email address in the first lines, not in a header or footer"))
+    if not PHONE.search(head):
+        findings.append(Finding("warning", "contact", "no phone number near the top"))
+    headings = headings_of(lines)
+    findings += [Finding("error", "headings", f"missing a standard '{key.title()}' section")
+                 for key, names in REQUIRED if not names & set(headings)]
+    findings += [Finding("warning", "headings", f"'{h}' is not a standard heading; parsers may file it wrongly")
+                 for h in headings if h not in STANDARD_HEADINGS]
+    return findings
 
-    # Years.
-    for m in HEDGED_YEARS.finditer(cv):
-        add("error", "years", f"hedged years \"{m.group(0)}\"; use the exact number")
-    if max_years is not None:
-        for m in YEARS.finditer(cv):
-            if float(m.group(1)) > max_years:
-                add("error", "years", f"claims \"{m.group(0)}\"; profile says {max_years:g}")
 
-    # Keywords from the posting.
-    present, missing = [], []
-    for kw in [k.strip() for k in keywords if k.strip()]:
-        (present if term_in(kw, cv) else missing).append(kw)
-        if count_term(kw, cv) > 4:
-            add("warning", "stuffing", f"'{kw}' appears {count_term(kw, cv)} times; 2 or 3 reads naturally")
+def _layout_findings(cv: str, lines: list[str]) -> list[Finding]:
+    findings = []
+    if any(line.lstrip().startswith("|") for line in lines):
+        findings.append(Finding("error", "layout", "tables break ATS parsing; use headings and bullets"))
+    if "![" in cv or "<img" in cv.lower():
+        findings.append(Finding("error", "layout", "images are invisible to ATS parsers; remove them"))
+    if re.search(r"<(table|div|span|font|td)\b", cv, re.IGNORECASE):
+        findings.append(Finding("error", "layout", "HTML layout found; use plain Markdown"))
+    if ICONS.search(cv):
+        findings.append(Finding("warning", "layout", "icons or emoji can turn into garbage characters after parsing"))
+    return findings
+
+
+def _wording_findings(cv: str) -> list[Finding]:
+    findings = [Finding("warning", "wording", f'two brackets in a row read badly: "{found}"')
+                for found in phrases([r"\([^()\n]*\) \([^()\n]*\)"], cv)]
+    if re.search(r"\breferences (?:are )?available (?:up)?on request\b", cv, re.IGNORECASE):
+        findings.append(Finding("warning", "filler", "drop 'References available upon request'; it is assumed"))
+    if re.search(r"\b(?:date of birth|marital status|nationality:)", cv, re.IGNORECASE):
+        findings.append(Finding("warning", "personal", "leave out date of birth, marital status and similar details"))
+    if "—" in cv:
+        findings.append(Finding("warning", "em-dash", "em dash found; use a period, comma or plain hyphen"))
+    formats = [name for name, rx in DATE_FORMATS.items() if rx.search(cv)]
+    if len(formats) > 1:
+        findings.append(Finding("warning", "dates",
+                                f"mixed date formats ({', '.join(formats)}); pick one, ideally 'Mon YYYY'"))
+    return findings
+
+
+def _length_findings(n_words: int, pages: float, max_pages: float | None) -> list[Finding]:
+    size = f"about {pages:.1f} pages ({n_words} words)"
+    if max_pages and pages > max_pages + 0.15:
+        return [Finding("error", "length", f"{size}; keep it to {max_pages:g}")]
+    if pages > 2.15:
+        return [Finding("error", "length", f"{size}; two pages is the maximum")]
+    return []
+
+
+def _bullet_findings(bullets: list[str], experience: list[str]) -> list[Finding]:
+    findings = []
+    for b in bullets:
+        start = f'"{b[:50]}..."'
+        if WEAK_OPENERS.match(b):
+            findings.append(Finding("warning", "bullet", f"starts with a duty, not an action: {start}"))
+        if len(b.split()) > 35:
+            findings.append(Finding("warning", "bullet", f"{len(b.split())} words; keep bullets under 35: {start}"))
+        if re.search(r"\b(I|my|me)\b", b):
+            findings.append(Finding("warning", "bullet", f"drop first person in bullets: {start}"))
+    with_numbers = sum(bool(re.search(r"\d", b)) for b in experience)
+    if experience and with_numbers / len(experience) < 0.5:
+        findings.append(Finding("warning", "numbers",
+                                f"only {with_numbers} of {len(experience)} experience bullets have a number"))
+    return findings
+
+
+def _keyword_findings(cv: str, keywords: list[str], master: str | None) -> list[Finding]:
+    findings = [Finding("warning", "stuffing", f"'{k}' appears {count_term(k, cv)} times; 2 or 3 reads naturally")
+                for k in keywords if count_term(k, cv) > 4]
+    missing = [k for k in keywords if not term_in(k, cv)]
     addable = [k for k in missing if master and term_in(k, master)]
-    gaps = [k for k in missing if k not in addable]
-    for k in addable:
-        add("error", "keyword", f"'{k}' is in your master CV but not in this one; add it where it is true")
-    for k in gaps:
-        add("warning", "keyword-gap",
-            f"'{k}' is not in this CV" + (" or your master CV" if master else "")
-            + ": a real gap. Do not add it unless it is true; ask the user")
+    findings += [Finding("error", "keyword", f"'{k}' is in your master CV but not in this one; add it where it is true")
+                 for k in addable]
+    where = "this CV or your master CV" if master else "this CV"
+    findings += [Finding("warning", "keyword-gap",
+                         f"'{k}' is not in {where}: a real gap. Do not add it unless it is true; ask the user")
+                 for k in missing if k not in addable]
+    return findings
 
-    stats = {"words": n_words, "pages": round(pages, 1), "bullets": len(bullets),
-             "keywords_total": len(present) + len(missing), "keywords_present": present,
-             "keywords_missing": missing}
+
+def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, sources: list[str] | None = None,
+          max_years: float | None = None, max_pages: float | None = None) -> tuple[list[Finding], dict]:
+    lines = cv.splitlines()
+    bullets = [line.lstrip()[2:].strip() for line in lines if is_bullet(line)]
+    keywords = [k.strip() for k in keywords if k.strip()]
+    n_words = len(re.findall(r"[^\W_][\w'’.+#-]*", cv))
+    pages = n_words / WORDS_PER_PAGE
+
+    findings = _structure_findings(lines) + _layout_findings(cv, lines) + _wording_findings(cv)
+    findings += _length_findings(n_words, pages, max_pages)
+    findings += _bullet_findings(bullets, experience_bullets(lines))
+    findings += filler_findings(cv) + banned_findings(cv)
+    findings += [Finding("warning", "template-phrase", f'"{found}"') for found in phrases(TEMPLATE, cv)]
+    if master is not None:
+        findings += [Finding("error", "unsourced-number", f'"{value}" is not in your master CV; numbers are never added')
+                     for value in unsourced_numbers(cv, [master, *(sources or [])])]
+    findings += hedged_years_findings(cv, "use the exact number")
+    findings += excess_years_findings(cv, max_years)
+    findings += _keyword_findings(cv, keywords, master)
+
+    stats = {"words": n_words, "pages": round(pages, 1), "bullets": len(bullets), "keywords_total": len(keywords),
+             "keywords_present": [k for k in keywords if term_in(k, cv)],
+             "keywords_missing": [k for k in keywords if not term_in(k, cv)]}
     return findings, stats
 
 
@@ -202,14 +201,7 @@ def render(findings: list[Finding], stats: dict, fmt: str) -> str:
     if stats["keywords_total"]:
         lines.append(f"Keywords: {len(stats['keywords_present'])} of {stats['keywords_total']} present"
                      + (f"; missing: {', '.join(stats['keywords_missing'])}" if stats["keywords_missing"] else ""))
-    if not findings:
-        lines.append("OK: no problems found.")
-        return "\n".join(lines)
-    for f in sorted(findings, key=lambda f: f.level != "error"):
-        lines.append(f"{f.level}: {f.rule}: {f.detail}")
-    errors = sum(f.level == "error" for f in findings)
-    lines.append(f"{errors} error(s), {len(findings) - errors} warning(s).")
-    return "\n".join(lines)
+    return render_report(lines, findings)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -239,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     findings, stats = check(cv, keywords=args.keywords.split(","), master=master, sources=sources,
                             max_years=max_years, max_pages=pages)
     print(render(findings, stats, args.format))
-    return 1 if any(f.level == "error" for f in findings) else 0
+    return 1 if has_errors(findings) else 0
 
 
 if __name__ == "__main__":

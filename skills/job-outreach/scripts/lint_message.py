@@ -1,16 +1,4 @@
-"""Check an outreach draft against the skill's writing rules.
-
-Errors break a hard rule in SKILL.md (length limits, em dashes, banned phrases,
-bullet lists, missing subject, claiming an application that was not sent,
-inflated years). Warnings are judgment calls worth a second look.
-
-    python lint_message.py --channel email draft.txt
-    python lint_message.py --channel note --premium < note.txt
-    python lint_message.py --channel dm --not-applied --profile profile.md draft.txt
-
-Email drafts start with a "Subject: ..." line. Exit code 1 if there are errors.
-Standard library only.
-"""
+"""Check an outreach draft against the skill's writing rules."""
 
 from __future__ import annotations
 
@@ -20,9 +8,23 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ui import utf8_output  # noqa: E402
+from writing_rules import (  # noqa: E402
+    TEMPLATE,
+    Finding,
+    banned_findings,
+    excess_years_findings,
+    filler_findings,
+    has_errors,
+    hedged_years_findings,
+    phrases,
+    profile_years,
+    render_report,
+    unsourced_numbers,
+)
 
 
 @dataclass(frozen=True)
@@ -45,33 +47,6 @@ CHANNELS = {
 }
 PREMIUM_NOTE_CHARS = 300
 
-# Hard rules from SKILL.md.
-BANNED = [
-    (r"\bI(?:'|’)?d love to\b|\bI would love to\b", "\"I'd love to\""),
-    (r"\b(?:15|fifteen)[- ]?min(?:ute)?s?\b[^.?!]*\bcall\b|\bquick call\b|\bhop on a call\b",
-     "asks for a short call"),
-    (r"\bpassionate\b", "showcase word \"passionate\""),
-    (r"\bliterally\b", "showcase word \"literally\""),
-    (r"\bworld[- ]class\b", "showcase word \"world-class\""),
-]
-# Phrases that make a message read like a template.
-TEMPLATE = [
-    r"\bhope (?:this|you(?:'|’)?re|you are)\b[^.?!]*\b(?:finds you well|doing well)\b",
-    r"\bI am writing to\b", r"\bI(?:'|’)m reaching out\b", r"\bI am reaching out\b",
-    r"\bexcited to\b", r"\bthrilled\b", r"\bperfect fit\b", r"\bideal candidate\b",
-    r"\bsynerg(?:y|ies)\b", r"\brockstar\b", r"\bninja\b", r"\bcutting[- ]edge\b",
-    r"\bgame[- ]changer\b", r"\bpick your brain\b", r"\bat your earliest convenience\b",
-    r"\bI look forward to hearing from you\b",
-]
-# Filler that recruiters skim past, in messages, cover letters and CVs.
-FILLER = [
-    r"\bresults[- ]driven\b", r"\bproven track record\b", r"\bteam player\b", r"\bdetail[- ]oriented\b",
-    r"\bself[- ]starter\b", r"\bgo[- ]getter\b", r"\bhard[- ]working\b", r"\bfast[- ]paced environment\b",
-    r"\bthink(?:ing)? outside the box\b", r"\bseasoned\b", r"\bguru\b",
-    r"\bexcellent communication skills\b", r"\bhit the ground running\b",
-]
-# Overused verbs: allowed, but a plainer word usually reads better.
-FILLER_SOFT = [r"\bspearhead(?:ed|ing)?\b", r"\bleverag(?:e|ed|ing)\b", r"\butiliz(?:e|ed|ing)\b"]
 # Cover letter openings and closings everyone skips.
 COVER_CLICHES = [
     r"\bI am writing to express my interest\b", r"\bI am (?:excited|thrilled) to apply\b",
@@ -82,37 +57,7 @@ BUMP = r"\b(?:just\s+)?bump(?:ing)?\b|\bcircling back\b|\bjust checking in\b|\bf
 APPLIED = r"\bI(?:'|’)?ve applied\b|\bI have applied\b|\bI applied\b|\bI(?:'|’)?ve submitted\b|\bI submitted my\b|\bmy application\b"
 NOTE_ASKS = r"\?|\b(?:call|chat|meeting|refer(?:ral)?|opening|position|role|job|hiring|resume|CV)\b"
 BULLET = re.compile(r"^\s*(?:[-*•‣▪]|\d+[.)])\s+\S")
-YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
-HEDGED_YEARS = re.compile(
-    r"\b(?:about|around|almost|nearly|roughly|approximately|close to|over|more than)\s+"
-    r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:years?|yrs?)\b",
-    re.IGNORECASE)
 LONG_SENTENCE = 30
-NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*%?")
-
-
-def numbers(text: str) -> set[str]:
-    """Numbers in a text, normalized ('40,000' and '40000' match; '99.9%' keeps its point)."""
-    return {m.group(0).replace(",", "").rstrip("%") for m in NUMBER.finditer(text)}
-
-
-def unsourced_numbers(draft: str, sources: list[str]) -> list[str]:
-    """Numbers in the draft that appear in none of the source texts (master CV, profile, posting)."""
-    allowed = set().union(*(numbers(s) for s in sources)) if sources else set()
-    seen, out = set(), []
-    for m in NUMBER.finditer(draft):
-        value = m.group(0).replace(",", "").rstrip("%")
-        if value not in allowed and value not in seen:
-            seen.add(value)
-            out.append(m.group(0))
-    return out
-
-
-@dataclass
-class Finding:
-    level: str  # "error" or "warning"
-    rule: str
-    detail: str
 
 
 def words(text: str) -> int:
@@ -126,111 +71,98 @@ def split_subject(text: str) -> tuple[str | None, str]:
     return None, text.strip()
 
 
-def profile_years(path: str) -> float | None:
-    """Years from the profile's 'Total professional experience in years' line.
+def _subject_findings(spec: Channel, subject: str | None) -> list[Finding]:
+    if spec.subject and not subject:
+        return [Finding("error", "subject", 'email needs a first line "Subject: <role>"')]
+    if not spec.subject and subject is not None:
+        return [Finding("error", "subject", f"{spec.label.lower()} has no subject line")]
+    return []
 
-    The value is after the line's last colon, or on the next non-empty line
-    (never inside the experience table that follows it).
-    """
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    for i, line in enumerate(lines):
-        if not re.search(r"total professional experience", line, re.IGNORECASE):
-            continue
-        candidates = [line.rsplit(":", 1)[1]] if ":" in line else []
-        following = next((l for l in lines[i + 1:] if l.strip()), "")
-        if not following.lstrip().startswith(("|", "#")):
-            candidates.append(following)
-        for text in candidates:
-            match = re.search(r"(?<![\d/.-])(\d{1,2}(?:\.\d+)?)(?![\d/-])", text)
-            if match:
-                return float(match.group(1))
-        return None
-    return None
+
+def _length_findings(spec: Channel, body: str, max_chars: int | None) -> list[Finding]:
+    n_words, label = words(body), spec.label.lower()
+    findings = []
+    if spec.max_words and n_words >= spec.max_words:
+        findings.append(Finding("error", "length", f"{n_words} words; {label} must be under {spec.max_words}"))
+    if spec.min_words and n_words < spec.min_words:
+        findings.append(Finding("warning", "length", f"{n_words} words; a {label} reads best at {spec.min_words} or more"))
+    if max_chars and len(body) > max_chars:
+        findings.append(Finding("error", "length", f"{len(body)} characters; limit is {max_chars}"))
+    return findings
+
+
+def _punctuation_findings(spec: Channel, subject: str | None, body: str) -> list[Finding]:
+    numbered = list(enumerate(body.splitlines(), start=1))
+    located = ([("subject", subject)] if subject else []) + [(f"line {i}", line) for i, line in numbered]
+    findings = []
+    for where, line in located:
+        if "—" in line:
+            findings.append(Finding("error", "em-dash", f"{where}: replace the em dash with a period or comma"))
+        elif re.search(r"\s(?:–|--)\s", line):
+            findings.append(Finding("warning", "dash", f"{where}: dash used as punctuation; a period or comma reads plainer"))
+    bullets = [str(i) for i, line in numbered if BULLET.match(line)]
+    if bullets and not spec.bullets_ok:
+        findings.append(Finding("error", "bullets", f"bullet list on line(s) {', '.join(bullets)}; write sentences"))
+    return findings
+
+
+def _cover_findings(full: str, body: str) -> list[Finding]:
+    findings = [Finding("error", "cover-cliche", f'"{found}" is the line every reader skips; start with them')
+                for found in phrases(COVER_CLICHES, full)]
+    if re.search(r"\bDear Hiring (?:Manager|Team)\b", body, re.IGNORECASE):
+        findings.append(Finding("warning", "greeting", "use the person's name if the contact route found one"))
+    return findings
+
+
+def _ask_findings(channel: str, body: str) -> list[Finding]:
+    findings = []
+    questions = body.count("?")
+    if channel == "note":
+        asks = sorted({found.lower() for found in phrases([NOTE_ASKS], body)})
+        if asks:
+            findings.append(Finding("warning", "note-ask",
+                                    f"connection notes ask for nothing beyond connecting; found {', '.join(asks)}"))
+    elif questions > 1:
+        findings.append(Finding("warning", "questions", f"{questions} questions; use one plain question or none"))
+    if channel == "followup" and phrases([BUMP], body):
+        findings.append(Finding("warning", "bump", "a follow-up should add one new thing, not just bump the thread"))
+    return findings
+
+
+def _long_sentence_findings(body: str) -> list[Finding]:
+    return [Finding("warning", "long-sentence", f'{words(s)} words: "{s[:60].strip()}..."')
+            for s in re.split(r"(?<=[.!?])\s+|\n+", body) if words(s) > LONG_SENTENCE]
 
 
 def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = False,
          max_years: float | None = None, sources: list[str] | None = None) -> tuple[list[Finding], dict]:
     spec = CHANNELS[channel]
-    findings: list[Finding] = []
-
-    def add(level, rule, detail):
-        findings.append(Finding(level, rule, detail))
-
     subject, body = split_subject(text)
-    if spec.subject and not subject:
-        add("error", "subject", 'email needs a first line "Subject: <role>"')
-    if not spec.subject and subject is not None:
-        add("error", "subject", f"{spec.label.lower()} has no subject line")
-
-    n_words, n_chars = words(body), len(body)
-    max_chars = PREMIUM_NOTE_CHARS if channel == "note" and premium else spec.max_chars
-    if spec.max_words and n_words >= spec.max_words:
-        add("error", "length", f"{n_words} words; {spec.label.lower()} must be under {spec.max_words}")
-    if spec.min_words and n_words < spec.min_words:
-        add("warning", "length", f"{n_words} words; a {spec.label.lower()} reads best at {spec.min_words} or more")
-    if max_chars and n_chars > max_chars:
-        add("error", "length", f"{n_chars} characters; limit is {max_chars}")
-
     full = f"{subject or ''}\n{body}"
-    located = ([("subject", subject)] if subject else []) + [
-        (f"line {i}", line) for i, line in enumerate(body.splitlines(), start=1)]
-    for where, line in located:
-        if "—" in line:
-            add("error", "em-dash", f"{where}: replace the em dash with a period or comma")
-        elif re.search(r"\s(?:–|--)\s", line):
-            add("warning", "dash", f"{where}: dash used as punctuation; a period or comma reads plainer")
-    if not spec.bullets_ok:
-        bullets = [i for i, line in enumerate(body.splitlines(), start=1) if BULLET.match(line)]
-        if bullets:
-            add("error", "bullets", f"bullet list on line(s) {', '.join(map(str, bullets))}; write sentences")
+    max_chars = PREMIUM_NOTE_CHARS if channel == "note" and premium else spec.max_chars
 
-    for pattern, label in BANNED:
-        for m in re.finditer(pattern, full, re.IGNORECASE):
-            add("error", "banned-phrase", f"{label}: \"{m.group(0)}\"")
-    for pattern in TEMPLATE:
-        for m in re.finditer(pattern, full, re.IGNORECASE):
-            add("warning", "template-phrase", f"sounds like a template: \"{m.group(0)}\"")
-    for pattern in FILLER:
-        for m in re.finditer(pattern, full, re.IGNORECASE):
-            add("error", "filler", f"\"{m.group(0)}\" is filler; show it with a fact instead")
-    for pattern in FILLER_SOFT:
-        for m in re.finditer(pattern, full, re.IGNORECASE):
-            add("warning", "filler", f"\"{m.group(0)}\": a plainer verb reads better")
+    findings = _subject_findings(spec, subject)
+    findings += _length_findings(spec, body, max_chars)
+    findings += _punctuation_findings(spec, subject, body)
+    findings += banned_findings(full)
+    findings += [Finding("warning", "template-phrase", f'sounds like a template: "{found}"')
+                 for found in phrases(TEMPLATE, full)]
+    findings += filler_findings(full)
     if channel == "cover":
-        for pattern in COVER_CLICHES:
-            for m in re.finditer(pattern, full, re.IGNORECASE):
-                add("error", "cover-cliche", f"\"{m.group(0)}\" is the line every reader skips; start with them")
-        if re.search(r"\bDear Hiring (?:Manager|Team)\b", body, re.IGNORECASE):
-            add("warning", "greeting", "use the person's name if the contact route found one")
-
+        findings += _cover_findings(full, body)
     if not_applied:
-        for m in re.finditer(APPLIED, body, re.IGNORECASE):
-            add("error", "applied-claim", f"says an application was sent, but it was not: \"{m.group(0)}\"")
-    for m in HEDGED_YEARS.finditer(body):
-        add("error", "years", f"hedged years \"{m.group(0)}\"; use the exact number from the profile")
+        findings += [Finding("error", "applied-claim", f'says an application was sent, but it was not: "{found}"')
+                     for found in phrases([APPLIED], body)]
+    findings += hedged_years_findings(body, "use the exact number from the profile")
     if sources:
-        for value in unsourced_numbers(full, sources):
-            add("error", "unsourced-number", f"\"{value}\" is in none of the sources (master CV, profile, posting)")
-    if max_years is not None:
-        for m in YEARS.finditer(body):
-            if float(m.group(1)) > max_years:
-                add("error", "years", f"claims \"{m.group(0)}\"; profile says {max_years:g}")
+        findings += [Finding("error", "unsourced-number",
+                             f'"{value}" is in none of the sources (master CV, profile, posting)')
+                     for value in unsourced_numbers(full, sources)]
+    findings += excess_years_findings(body, max_years)
+    findings += _ask_findings(channel, body)
+    findings += _long_sentence_findings(body)
 
-    questions = body.count("?")
-    if channel == "note":
-        asks = sorted({m.group(0).lower() for m in re.finditer(NOTE_ASKS, body, re.IGNORECASE)})
-        if asks:
-            add("warning", "note-ask", f"connection notes ask for nothing beyond connecting; found {', '.join(asks)}")
-    elif questions > 1:
-        add("warning", "questions", f"{questions} questions; use one plain question or none")
-    if channel == "followup" and re.search(BUMP, body, re.IGNORECASE):
-        add("warning", "bump", "a follow-up should add one new thing, not just bump the thread")
-
-    for sentence in re.split(r"(?<=[.!?])\s+|\n+", body):
-        if words(sentence) > LONG_SENTENCE:
-            add("warning", "long-sentence", f"{words(sentence)} words: \"{sentence[:60].strip()}...\"")
-
-    stats = {"channel": channel, "words": n_words, "characters": n_chars, "questions": questions,
+    stats = {"channel": channel, "words": words(body), "characters": len(body), "questions": body.count("?"),
              "subject": subject}
     return findings, stats
 
@@ -238,19 +170,11 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
 def render(findings: list[Finding], stats: dict, fmt: str) -> str:
     if fmt == "json":
         return json.dumps({"stats": stats, "findings": [asdict(f) for f in findings]}, indent=2)
-    spec = CHANNELS[stats["channel"]]
-    head = f"{spec.label}: {stats['words']} words, {stats['characters']} characters"
-    if not findings:
-        return f"{head}\nOK: no problems found."
-    lines = [head]
-    for f in sorted(findings, key=lambda f: f.level != "error"):
-        lines.append(f"{f.level}: {f.rule}: {f.detail}")
-    errors = sum(f.level == "error" for f in findings)
-    lines.append(f"{errors} error(s), {len(findings) - errors} warning(s).")
-    return "\n".join(lines)
+    label = CHANNELS[stats["channel"]].label
+    return render_report([f"{label}: {stats['words']} words, {stats['characters']} characters"], findings)
 
 
-def main(argv: list[str] | None = None, stdin=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Check an outreach draft against the job-outreach writing rules.")
     ap.add_argument("file", nargs="?", default="-", help="draft file, or - for stdin (default)")
     ap.add_argument("--channel", required=True, choices=list(CHANNELS))
@@ -262,16 +186,23 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     ap.add_argument("--source", action="append", default=[],
                     help="master CV, profile or posting; any number not found in these is an error (repeatable)")
     ap.add_argument("--format", choices=["text", "json"], default="text")
-    args = ap.parse_args(argv)
-    utf8_output()
+    return ap
 
+
+def read_draft(path: str, stdin: TextIO | None) -> str:
+    if path != "-":
+        return Path(path).read_text(encoding="utf-8")
+    if stdin is not None:
+        return stdin.read()
+    # Decode as UTF-8 regardless of the console's code page.
+    return sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
+
+
+def main(argv: list[str] | None = None, stdin: TextIO | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    utf8_output()
     try:
-        if args.file == "-" and stdin is not None:
-            text = stdin.read()
-        elif args.file == "-":  # decode as UTF-8 regardless of the console's code page
-            text = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
-        else:
-            text = Path(args.file).read_text(encoding="utf-8")
+        text = read_draft(args.file, stdin)
         max_years = profile_years(args.profile) if args.profile else args.years
         sources = [Path(p).read_text(encoding="utf-8") for p in args.source]
         if args.profile:
@@ -289,7 +220,7 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     findings, stats = lint(text, args.channel, premium=args.premium, not_applied=args.not_applied,
                            max_years=max_years, sources=sources if args.source else None)
     print(render(findings, stats, args.format))
-    return 1 if any(f.level == "error" for f in findings) else 0
+    return 1 if has_errors(findings) else 0
 
 
 if __name__ == "__main__":

@@ -2,7 +2,9 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.7.1] - 2026-12-23
+
+This is the first published release with the ghost-job radar described under 2.7.0, which was tagged but never released.
 
 ### Fixed
 - Eligibility check: "Berlin, DE", "Bangalore, IN" and "Toronto, CA" no longer also count as the United States.
@@ -12,6 +14,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Board fetcher: monthly, weekly, daily and hourly pay is marked in the table ("USD 5K-7K/mo") instead of looking yearly.
 - Text from job boards can no longer send control codes to your terminal.
 - CV check: the "bullets need numbers" warning now works for "Work Experience" and similar headings, not only "Experience".
+
+### Changed
+- The larger scripts are split into smaller modules. Commands, flags and output formats are the same.
 
 ## [2.7.0] - 2026-12-23
 

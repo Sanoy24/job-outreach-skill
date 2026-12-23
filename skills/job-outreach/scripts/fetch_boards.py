@@ -18,6 +18,10 @@ Example:
 
 Add --with-text to also fetch each posting's full description (and salary where the
 board publishes it); --format json then includes it.
+
+Add --profile profile.md to check each posting against the candidate's location and
+visa situation (see eligibility.py). Postings they cannot get are hidden unless
+--show-ineligible is given.
 """
 
 from __future__ import annotations
@@ -343,40 +347,94 @@ def as_dict(p: Posting, with_text: bool) -> dict:
     return d
 
 
-def render(postings: list[Posting], fmt: str, with_text: bool = False, stats: str = "") -> str:
+def render(postings: list[Posting], fmt: str, with_text: bool = False, stats: str = "",
+           verdicts: dict | None = None, hidden: int = 0) -> str:
     if fmt == "json":
-        return json.dumps([as_dict(p, with_text) for p in postings], indent=2, ensure_ascii=False)
+        rows = []
+        for p in postings:
+            d = as_dict(p, with_text)
+            if verdicts is not None:
+                d["eligibility"] = asdict(verdicts[id(p)])
+            rows.append(d)
+        return json.dumps(rows, indent=2, ensure_ascii=False)
     if fmt == "csv":
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=FIELDS, lineterminator="\n", extrasaction="ignore")
         writer.writeheader()
         writer.writerows(as_dict(p, False) for p in postings)
         return buf.getvalue().rstrip("\n")
-    return render_table(postings, Ui(), stats)
+    return render_table(postings, Ui(), stats, verdicts, hidden)
 
 
-def render_table(postings: list[Posting], ui: Ui, stats: str = "") -> str:
+VERDICT_MARK = {"eligible": "ok", "not eligible": "no", "unclear": "unclear"}
+
+
+def short_pay(salary: str) -> str:
+    """'USD 405,000-485,000 (Annual Salary)' -> 'USD 405K-485K' for the table; JSON keeps the full text."""
+    if not salary:
+        return ""
+    text = re.sub(r"\s*\([^)]*\)|\s+per\s+year\b|\s*[•·|].*$", "", salary, flags=re.IGNORECASE)
+    text = re.sub(r"(\d{1,3}(?:,\d{3})+)(?:\.\d+)?",
+                  lambda m: (f"{int(m.group(1).replace(',', '')) / 1000:g}K"), text)
+    return re.sub(r"\s*[-–]\s*", "-", text).strip()
+
+
+def render_table(postings: list[Posting], ui: Ui, stats: str = "", verdicts: dict | None = None,
+                 hidden: int = 0) -> str:
     detail = ui.style(f"  ({stats})", "grey") if stats else ""
     if not postings:
         return f"{ui.marker('info')} No new matching roles{detail}" + "\n" + ui.hint(
             "widen the search: fewer --title words, drop --since, or add boards to companies.csv")
-    show_pay = any(p.salary for p in postings)
-    headers = ["Posted", "Company", "Role", "Location"] + (["Pay"] if show_pay else [])
-    rows = []
-    for p in postings:
-        where = p.location or ("Remote" if p.remote else "not listed")
-        role = (p.title, ui.link(ui.style(p.title, "bold"), p.url))
-        row = [(p.posted or "-", ui.style(p.posted or "-", "grey")), p.company, role, where]
-        if show_pay:
-            row.append((p.salary or "-", ui.style(p.salary, "green") if p.salary else ui.style("-", "grey")))
-        if not ui.color:
-            row.append(p.url)
-        rows.append(row)
-    if not ui.color:
+    def verdict(p):
+        status = VERDICT_MARK[verdicts[id(p)].verdict]
+        reason = verdicts[id(p)].reason
+        return (f"{ui.symbol(status)} {reason}", f"{ui.marker(status)} {reason}",
+                lambda t: ui.marker(status) + t[1:])
+
+    def role(p):
+        return (p.title, ui.link(ui.style(p.title, "bold"), p.url), lambda t: ui.link(ui.style(t, "bold"), p.url))
+
+    def pay(p):
+        text = short_pay(p.salary) or "-"
+        tint = "green" if p.salary else "grey"
+        return (text, ui.style(text, tint), lambda t: ui.style(t, tint))
+
+    # (header, cell, widest). With a verdict, Location is left out: the reason already says where.
+    columns = [
+        ("Can you get it?", verdict, 48) if verdicts is not None else None,
+        ("Role", role, 46),
+        ("Company", lambda p: p.company, 20),
+        ("Location", lambda p: p.location or ("Remote" if p.remote else "not listed"), 30)
+        if verdicts is None else None,
+        ("Pay", pay, 16) if any(p.salary for p in postings) else None,
+        ("Posted", lambda p: (p.posted or "-", ui.style(p.posted or "-", "grey")), 10),
+    ]
+    columns = [c for c in columns if c]
+    headers = [c[0] for c in columns]
+    rows = [[c[1](p) for c in columns] for p in postings]
+    if not ui.color:  # no clickable titles: show the link, never truncated
         headers.append("Link")
-    caps = {1: 22, 2: 44, 3: 30, 4: 26}
-    table = ui.table(headers, rows, max_widths=caps, shrink=2, overflow_last=not ui.color)
-    summary = ui.summary([("ok", f"{len(postings)} new matching role{'s' if len(postings) != 1 else ''}")]) + detail
+        for row, p in zip(rows, postings):
+            row.append(p.url)
+    caps = {i: c[2] for i, c in enumerate(columns)}
+    # Narrow terminal: who gives up width, in turn, and down to what. The reason is read
+    # first, so it stays whole longest; dates are never cut.
+    at = {h: i for i, h in enumerate(headers)}
+    stages = [("Pay", 14), ("Location", 16), ("Role", 32), ("Company", 12), ("Can you get it?", 32),
+              ("Role", 24), ("Can you get it?", 22), ("Location", 10), ("Company", 8)]
+    shrink = [(at[h], floor) for h, floor in stages if h in at]
+    table = ui.table(headers, rows, max_widths=caps, shrink=shrink, overflow_last=not ui.color)
+    if verdicts is None:
+        summary = ui.summary([("ok", f"{len(postings)} new matching role{'s' if len(postings) != 1 else ''}")]) + detail
+    else:
+        counts = {k: sum(1 for p in postings if verdicts[id(p)].verdict == k) for k in VERDICT_MARK}
+        parts = [("ok", f"{counts['eligible']} open to you"), ("unclear", f"{counts['unclear']} unclear")]
+        if counts["not eligible"] or hidden:
+            parts.append(("no", f"{counts['not eligible'] + hidden} not open to you"
+                                + (f" ({hidden} hidden)" if hidden else "")))
+        summary = ui.summary(parts) + detail
+        if hidden:
+            return "\n".join([table, "", summary, ui.hint("--show-ineligible lists them with the reason")])
     tip = ui.hint("role titles are links" if ui.color else "add --format json --with-text for full postings")
     return "\n".join([table, "", summary, tip])
 
@@ -403,6 +461,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--format", choices=["table", "csv", "json"], default="table")
     ap.add_argument("--with-text", action="store_true",
                     help="also fetch each posting's full description and pay; included in --format json")
+    ap.add_argument("--profile", help="profile.md: check each posting against the candidate's location and visa "
+                                      "situation (implies --with-text)")
+    ap.add_argument("--show-ineligible", action="store_true", help="with --profile, also list postings you cannot get")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per board (default {TIMEOUT})")
     return ap
 
@@ -412,7 +473,12 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
     utf8_output()
     if get_json is None:
         get_json = lambda url: http_get_json(url, args.timeout)  # noqa: E731
+    candidate = None
     try:
+        if args.profile:
+            import eligibility
+            candidate = eligibility.candidate_from_profile(args.profile)
+            args.with_text = True
         boards = read_companies(args.companies) if args.companies else []
         boards += [parse_board(spec) for spec in args.board]
         tracked = read_tracked(args.targets) if args.targets else (set(), set())
@@ -435,7 +501,16 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
     selected = select(postings, title=args.title, exclude=args.exclude, location=args.location,
                       since=since, tracked=tracked)
     stats = f"checked {len(boards) - failures} of {len(boards)} boards, {len(postings)} open roles"
-    print(render(selected, args.format, with_text=args.with_text, stats=stats))
+    verdicts, hidden = None, 0
+    if candidate is not None:
+        verdicts = {id(p): eligibility.check(candidate, p.location, p.description, p.remote) for p in selected}
+        order = {"eligible": 0, "unclear": 1, "not eligible": 2}
+        selected.sort(key=lambda p: order[verdicts[id(p)].verdict])
+        if not args.show_ineligible:
+            keep = [p for p in selected if verdicts[id(p)].verdict != "not eligible"]
+            hidden = len(selected) - len(keep)
+            selected = keep
+    print(render(selected, args.format, with_text=args.with_text, stats=stats, verdicts=verdicts, hidden=hidden))
     if args.format != "table":
         print(stats[0].upper() + stats[1:] + ".", file=sys.stderr)
     return 1 if failures == len(boards) else 0

@@ -72,7 +72,13 @@ Only facts from the Profile table, the user's CV and their public repos. If a fa
 
 First check the Targets table for the same company. If the same role is already there, use that row. If another role at the company was already contacted, tell the user before going further. Never message the same person twice for different roles without the user's say.
 
-Read the full posting before anything else. Check:
+Read the full posting before anything else. For location, visa and time zones, run the eligibility checker in this skill's folder first. It reads the profile's Basics and quotes the sentence each verdict rests on:
+
+```
+python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote, Poland" --text posting.txt
+```
+
+`--text -` reads the posting text from stdin. Without a local profile, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
 - Location: can this company hire someone where the user lives, or does it offer relocation and visa sponsorship? "Remote (US)" or a country list that excludes the user is a fail.
 - Years required: fail if the posting requires clearly more years than the user has, or more than the profile's hard filter, or says it auto-rejects below a threshold.
 - Time zones: fail if the stated hiring window excludes the user's time zone.
@@ -198,7 +204,9 @@ python scripts/fetch_boards.py --companies <tracker>/companies.csv --targets <tr
     --title backend --exclude senior --location remote --since 30
 ```
 
-It prints only postings not already in the Targets table, newest first. Add `--format csv` or `--format json` for machine-readable output. It reads public APIs only. Its results are leads: every one still goes through the eligibility gate. If a board fails, it prints a warning and carries on.
+It prints only postings not already in the Targets table, newest first. Add `--format csv` or `--format json` for machine-readable output. It reads public APIs only. If a board fails, it prints a warning and carries on.
+
+Add `--profile <tracker>/profile.md` to run the eligibility checker on every posting's full text. Postings open to the user come first, then unclear ones; the ones not open to them are hidden and counted (`--show-ineligible` lists them with the reason). With `--format json`, each posting carries an `eligibility` object with `verdict`, `reason` and the quoted `evidence`. The results are still leads: every one goes through the rest of the eligibility gate.
 
 Sources that work well:
 - ATS job board APIs, filtered by title and location (the script covers these):

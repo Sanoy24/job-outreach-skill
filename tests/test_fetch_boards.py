@@ -249,3 +249,26 @@ class TextAndSalaryTest(unittest.TestCase):
         header, row = out.getvalue().splitlines()[:2]
         self.assertTrue(header.endswith("ats,id,salary"))
         self.assertIn("a-1", row)
+
+
+class TableLayoutTest(unittest.TestCase):
+    def test_narrow_terminal_shrinks_role_not_date(self):
+        import os
+        from unittest import mock
+
+        import eligibility as el
+        from ui import Ui
+
+        posts = fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
+        verdicts = {id(p): el.Verdict("unclear", "remote, but where they hire is not stated", "", []) for p in posts}
+        with mock.patch.dict(os.environ, {"COLUMNS": "100"}):
+            out = fb.render_table(posts, Ui(io.StringIO(), color=False), verdicts=verdicts)
+        for p in posts:
+            if p.posted:
+                self.assertIn(p.posted, out)
+
+    def test_short_pay(self):
+        self.assertEqual(fb.short_pay("USD 405,000-485,000 (Annual Salary)"), "USD 405K-485K")
+        self.assertEqual(fb.short_pay("EUR 60,000-80,000 per year"), "EUR 60K-80K")
+        self.assertEqual(fb.short_pay("$174K - $240K \u2022 Offers Equity"), "$174K-$240K")
+        self.assertEqual(fb.short_pay(""), "")

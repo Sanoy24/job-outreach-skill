@@ -4,7 +4,18 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-23
+
 ### Added
+- Eligibility check (`scripts/eligibility.py`): reads a posting's location and full text and says whether it is open to you (✓), not open to you (✗) or unclear (?), quoting the sentence the verdict rests on. It covers:
+  - country and region lists
+  - work authorization, US-person and clearance requirements
+  - visa sponsorship, including "not for every role" hedges
+  - time-zone windows and required overlap
+  - hybrid and on-site roles
+
+  It reads your location, time zone, work authorization and "Open to" from the profile. One posting prints as a verdict card; `--text -` reads the posting from stdin.
+- Board fetcher `--profile` checks every posting, lists the ones open to you first and hides the rest with a count; `--show-ineligible` lists them with the reason. JSON output gains an `eligibility` object.
 - Board fetcher `--with-text`: full posting text (Ashby, Greenhouse, Lever), the board's posting ID and the salary where published. CSV output gains `id` and `salary` columns.
 - Shared terminal display (`scripts/ui.py`): aligned tables, ✓ ✗ ? markers, color and clickable links only on an interactive terminal (off when piped or with `NO_COLOR`), a summary line and a next-step hint. The board fetcher uses it.
 - "Presenting results" rules in the skill: answer first, one table layout for lists of roles, the same verdict markers as the scripts, no raw script output.

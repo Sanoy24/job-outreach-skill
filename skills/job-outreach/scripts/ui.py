@@ -82,9 +82,13 @@ class Ui:
             return text
         return f"\033]8;;{url}\033\\{text}\033]8;;\033\\"
 
+    def symbol(self, status: str) -> str:
+        """The marker character alone, unstyled: for width maths and plain cells."""
+        symbol, plain, _ = MARKERS[status]
+        return symbol if self.unicode else plain
+
     def marker(self, status: str) -> str:
-        symbol, plain, color = MARKERS[status]
-        return self.style(symbol if self.unicode else plain, color, "bold")
+        return self.style(self.symbol(status), MARKERS[status][2], "bold")
 
     @property
     def width(self) -> int:
@@ -104,32 +108,42 @@ class Ui:
         return self.style(("→ " if self.unicode else "-> ") + text, "grey")
 
     def table(self, headers: list[str], rows: list[list], max_widths: dict[int, int] | None = None,
-              shrink: int | None = None, overflow_last: bool = False) -> str:
-        """Aligned table. Cells are (plain_text, styled_text) pairs or plain strings.
+              shrink: int | list[tuple[int, int]] | None = None, overflow_last: bool = False) -> str:
+        """Aligned table.
 
-        shrink: index of the column that gives up width first when the table is too wide.
+        Cells are plain strings, (plain, styled) pairs, or (plain, styled, restyle) where
+        restyle(shortened_plain) gives the styled text again after truncation, so a cut-off
+        cell keeps its colour, marker and link.
+        shrink: when the table is too wide, the columns that give up width, in order, as
+        (index, minimum width) pairs; a bare index means (index, 8).
         overflow_last: the last column (e.g. URLs) is never truncated and does not count
         toward the width budget, so it never squeezes the other columns.
         """
         cells = [[c if isinstance(c, tuple) else (str(c), str(c)) for c in row] for row in rows]
         widths = [display_width(h) for h in headers]
         for row in cells:
-            for i, (plain, _) in enumerate(row):
-                widths[i] = max(widths[i], display_width(plain))
+            for i, cell in enumerate(row):
+                widths[i] = max(widths[i], display_width(cell[0]))
         for i, cap in (max_widths or {}).items():
             widths[i] = min(widths[i], cap)
         gap = 2
         budget = widths[:-1] if overflow_last else widths
-        total = sum(budget) + gap * (len(budget) - 1)
-        if shrink is not None and total > self.width:
-            widths[shrink] = max(8, widths[shrink] - (total - self.width))
+        excess = sum(budget) + gap * (len(budget) - 1) - self.width
+        order = [(shrink, 8)] if isinstance(shrink, int) else (shrink or [])
+        for i, floor in order:
+            if excess <= 0:
+                break
+            give = max(0, min(excess, widths[i] - max(floor, display_width(headers[i]))))
+            widths[i] -= give
+            excess -= give
         out = ["  ".join(self.style(pad(h, widths[i]), "grey") for i, h in enumerate(headers)).rstrip()]
         for row in cells:
             parts = []
-            for i, (plain, styled) in enumerate(row):
+            for i, cell in enumerate(row):
+                plain, styled = cell[0], cell[1]
                 if display_width(plain) > widths[i] and not (overflow_last and i == len(row) - 1):
                     plain = truncate(plain, widths[i], self.unicode)
-                    styled = plain
+                    styled = cell[2](plain) if len(cell) > 2 else plain
                 parts.append(styled + " " * max(0, widths[i] - display_width(plain)))
             out.append("  ".join(parts).rstrip())
         return "\n".join(out)

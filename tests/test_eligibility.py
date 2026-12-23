@@ -1,0 +1,174 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
+import eligibility as el  # noqa: E402
+import geo  # noqa: E402
+
+ADDIS = el.Candidate(country="Ethiopia", utc=3, authorized={"Ethiopia"}, remote=True, relocation=True)
+OK, NO, UNCLEAR = el.ELIGIBLE, el.NOT_ELIGIBLE, el.UNCLEAR
+
+# (location field, posting text, marked remote, expected verdict) - wording taken from real postings.
+CASES = [
+    ("Remote (US)", "", True, NO),
+    ("Remote-Friendly (Travel Required), United States", "", True, NO),
+    ("Remote", "We hire anywhere in the world. Work from anywhere.", True, OK),
+    ("Remote (EMEA)", "", True, OK),
+    ("Europe", "", True, NO),
+    ("Remote", "You must be based in the United States or Canada.", True, NO),
+    ("Remote", "This role is open to candidates in EMEA.", True, OK),
+    ("Remote", "Candidates must be authorized to work in the US without sponsorship.", True, NO),
+    ("Remote", "We are unable to sponsor visas at this time.", True, UNCLEAR),
+    ("San Francisco, CA | New York City, NY",
+     "We do sponsor visas! However, we aren't able to successfully sponsor visas for every role.", False, OK),
+    ("London, UK", "We are not able to offer visa sponsorship for this role.", False, NO),
+    ("Berlin, Germany", "Hybrid, 3 days in office.", False, UNCLEAR),
+    ("Remote", "You'll need at least 4 hours of overlap with EST working hours.", True, OK),
+    ("Remote", "You'll need at least 7 hours of overlap with PST working hours.", True, NO),
+    ("Remote", "Fully remote. You need at least 4 hours overlap with EST.", True, OK),
+    ("Remote", "Expect 6 hours of overlap with PT.", True, NO),
+    ("Remote", "We're looking for someone in UTC-5 to UTC+1.", True, NO),
+    ("Remote", "Must be within 3 hours of CET.", True, OK),
+    ("Remote", "Requires an active Secret security clearance.", True, NO),
+    ("Remote", "Tell us about you and why you want to join.", True, UNCLEAR),
+    ("Nairobi, Kenya", "", False, UNCLEAR),
+    ("Remote (Worldwide)", "", True, OK),
+    ("Remote", "We can only hire in the following countries: UK, Germany, Netherlands, Portugal.", True, NO),
+    ("Remote", "Open to applicants from Africa and Europe.", True, OK),
+    ("Addis Ababa, Ethiopia", "", False, OK),
+    # Found in a live run against real boards:
+    ("Remote, Canada", "Remote-Global", True, NO),                       # location field beats a generic tag
+    ("Remote", "We're a globally distributed group of engineers.", True, UNCLEAR),  # describes the team
+    ("Remote, KSA", "", True, NO),
+    ("Ontario, CAN", "", False, UNCLEAR),                                # on-site Canada, sponsorship unknown
+    ("Hybrid (UK)", "", True, UNCLEAR),                                   # hybrid is on-site, not remote
+    ("Remote, United States",
+     "The base salary range for this role is currently for residents of the United States only.", True, NO),
+    ("San Francisco, CA",
+     "We do sponsor visas! However, we aren't able to successfully sponsor visas for every role.", False, OK),
+    ("Remote (US)", "We're looking for people in the US/Canada - GMT -8 to GMT -6.", True, NO),
+]
+
+
+class CaseTest(unittest.TestCase):
+    def test_real_world_phrases(self):
+        for location, text, remote, want in CASES:
+            with self.subTest(location=location, text=text):
+                v = el.check(ADDIS, location, text, remote)
+                self.assertEqual(v.verdict, want, v.reason)
+                self.assertTrue(v.reason)
+
+    def test_hedged_sponsorship_is_flagged(self):
+        v = el.check(ADDIS, "San Francisco, CA",
+                     "We do sponsor visas! However, we aren't able to successfully sponsor visas for every role.", False)
+        self.assertIn("case by case", v.reason)
+        self.assertIn("every role", v.evidence)
+
+    def test_pay_sentence_is_not_evidence(self):
+        v = el.check(ADDIS, "Remote, United States",
+                     "The base salary range is for residents of the United States only.", True)
+        self.assertEqual(v.evidence, "Remote, United States")
+
+    def test_evidence_is_the_deciding_sentence(self):
+        v = el.check(ADDIS, "Remote", "Great team. You must be based in the United States. Apply now.", True)
+        self.assertEqual(v.evidence, "You must be based in the United States.")
+
+    def test_authorized_elsewhere(self):
+        dual = el.Candidate(country="Ethiopia", utc=3, authorized={"Ethiopia", "United Kingdom"}, relocation=False)
+        self.assertEqual(el.check(dual, "London, UK", "", False).verdict, OK)
+        self.assertEqual(el.check(dual, "Remote (UK)", "", True).verdict, OK)
+
+    def test_not_open_to_relocation(self):
+        stay = el.Candidate(country="Ethiopia", utc=3, authorized={"Ethiopia"}, relocation=False)
+        self.assertEqual(el.check(stay, "Berlin, Germany", "We sponsor visas.", False).verdict, NO)
+
+    def test_flexible_overlap_note(self):
+        v = el.check(ADDIS, "Remote", "At least 4 hours of overlap with EST working hours.", True)
+        self.assertIn("work until about", v.reason)
+
+
+class GeoTest(unittest.TestCase):
+    def test_places(self):
+        self.assertEqual(geo.find_places("San Francisco, CA | New York City, NY"), {"United States"})
+        self.assertEqual(geo.find_places("Toronto, ON"), {"Canada"})
+        self.assertEqual(geo.find_places("tell us about you"), set())
+        self.assertEqual(geo.find_places("Remote, LATAM"), {"Latin America"})
+
+    def test_regions(self):
+        self.assertTrue(geo.covers({"EMEA"}, "Ethiopia"))
+        self.assertTrue(geo.covers({"Africa"}, "Ethiopia"))
+        self.assertFalse(geo.covers({"Europe"}, "Ethiopia"))
+        self.assertFalse(geo.covers({"MENA"}, "Ethiopia"))
+        self.assertTrue(geo.covers({"Worldwide"}, "Ethiopia"))
+
+
+class ProfileTest(unittest.TestCase):
+    def test_reads_basics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "profile.md")
+            p.write_text("## Basics\n\n- City, country: Addis Ababa, Ethiopia\n- Time zone (UTC offset): UTC+3\n"
+                         "- Work authorization: Ethiopian citizen; can also work in Kenya\n"
+                         "- Open to: remote, or relocation with visa support\n", encoding="utf-8")
+            c = el.candidate_from_profile(str(p))
+        self.assertEqual((c.country, c.utc, c.remote, c.relocation), ("Ethiopia", 3, True, True))
+        self.assertEqual(c.authorized, {"Ethiopia", "Kenya"})
+
+
+
+class CliTest(unittest.TestCase):
+    def test_postings_json(self):
+        postings = [{"company": "Acme", "title": "Backend", "location": "Remote (US)", "remote": True, "description": "",
+                     "url": "https://x.dev/1"},
+                    {"company": "Beta", "title": "Platform", "location": "Remote (EMEA)", "remote": True,
+                     "description": "", "url": "https://x.dev/2"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp, "p.json")
+            f.write_text(json.dumps(postings), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = el.main(["--country", "Ethiopia", "--utc", "+3", "--postings", str(f), "--format", "json"])
+            self.assertEqual(code, 0)
+            data = json.loads(out.getvalue())
+            self.assertEqual([d["eligibility"]["verdict"] for d in data], [NO, OK])
+            out = io.StringIO()
+            with redirect_stdout(out):
+                el.main(["--country", "Ethiopia", "--postings", str(f), "--show", "eligible"])
+            self.assertIn("1 open to you", out.getvalue())
+            self.assertNotIn("Acme", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class ParseUtcTest(unittest.TestCase):
+    def test_forms(self):
+        for text, want in [("UTC+3", 3), ("GMT-5:30", -5.5), ("+3", 3), ("3", 3), ("-0:30", -0.5), ("UTC", 0),
+                           ("East Africa Time (UTC+3)", 3), ("+5:45", 5.75), ("nonsense", None)]:
+            self.assertEqual(el.parse_utc(text), want, text)
+
+    def test_cli_rejects_unreadable_offset(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(el.main(["--country", "Ethiopia", "--utc", "soon", "--location", "Remote"]), 2)
+        self.assertIn("--utc", err.getvalue())
+
+
+class TemplatePlaceholderTest(unittest.TestCase):
+    def test_unfilled_lines_are_blank(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profile.md"
+            path.write_text("- City, country: Nairobi, Kenya\n- Time zone (UTC offset): (for example UTC+3)\n"
+                            "- Open to: (remote only / relocation with visa support / onsite in my city / contract)\n",
+                            encoding="utf-8")
+            cand = el.candidate_from_profile(str(path))
+        self.assertEqual(cand.country, "Kenya")
+        self.assertIsNone(cand.utc)
+        self.assertTrue(cand.remote)
+        self.assertFalse(cand.relocation)

@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.5.0-blue)
+![Version](https://img.shields.io/badge/version-2.6.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -101,10 +101,33 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--location` | Keep locations containing any keyword. `remote` also matches postings flagged remote. |
 | `--since DAYS` | Only postings published in the last DAYS days. |
 | `--with-text` | Also fetch each posting's full description, its ID and the salary where the board publishes it (included in `--format json`). |
+| `--profile FILE` | Check every posting against your location, work authorization, time zone and what you're open to (reads the Basics in `profile.md`; implies `--with-text`). Postings not open to you are hidden and counted. |
+| `--show-ineligible` | With `--profile`, also list the postings not open to you, with the reason. |
 | `--format table\|csv\|json` | Output format (default `table`). |
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
 
 A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
+
+## Eligibility check: can you actually get this job?
+
+Most "remote" roles are remote within one country, and a lot of applications go to postings that never could have worked out. `eligibility.py` reads a posting's location and full text and answers that before you spend time on it: ✓ open to you, ✗ not open to you, or ? unclear. It quotes the sentence each verdict rests on, so you can check it.
+
+```text
+$ python skills/job-outreach/scripts/eligibility.py --profile profile.md --location "Remote" --remote --text posting.txt
+✗ Not open to you
+  time zones UTC-8 to UTC-6; you are UTC+3
+  evidence  “We're looking for people (in the US/Canada - GMT -8 to GMT -6) that like deep ownership.”
+```
+
+It understands:
+
+- country and region lists ("Remote, Poland", "EMEA", "open to candidates based in North America")
+- work authorization and US-person or clearance requirements
+- visa sponsorship, including "not for every role" hedges
+- time-zone windows and required overlap ("4 hours of overlap with EST")
+- hybrid and on-site roles
+
+Pay-range sentences ("this range is for residents of the US") are not read as hiring limits. Use `fetch_boards.py --profile` to run it on every posting from your boards, or pass `--postings` with that script's JSON. Without a profile, use `--country`, `--utc`, `--authorized` and `--open-to`. Keyword rules miss things, so read a ? yourself, and a ✗ when the stakes are high.
 
 ## HN "Who is hiring" helper
 
@@ -288,6 +311,9 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── workflows/            # init, today, find, apply, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
+│   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
+│   ├── scripts/geo.py           # countries, regions and aliases for the eligibility check
+│   ├── scripts/ui.py            # shared terminal tables, markers and colour
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs

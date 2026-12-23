@@ -82,3 +82,19 @@ class TableTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShrinkAndRestyleTest(unittest.TestCase):
+    def test_shrink_order_and_floors(self):
+        ui = ui_mod.Ui(io.StringIO(), color=False)
+        rows = [["a" * 30, "b" * 30, "c" * 30]]
+        with mock.patch.dict(os.environ, {"COLUMNS": "70"}):
+            lines = ui.table(["A", "B", "C"], rows, shrink=[(2, 20), (0, 10)]).splitlines()
+        # 94 wide in 70: C gives up 10 (down to its floor of 20), then A gives up the other 14.
+        self.assertEqual(lines[1], "a" * 15 + "…  " + "b" * 30 + "  " + "c" * 19 + "…")
+
+    def test_truncated_cell_keeps_its_style(self):
+        ui = ui_mod.Ui(io.StringIO(), color=True)
+        cell = ("long title here", ui.style("long title here", "bold"), lambda t: ui.style(t, "bold"))
+        out = ui.table(["Role"], [[cell]], max_widths={0: 8})
+        self.assertIn(ui.style("long ti…", "bold"), out)

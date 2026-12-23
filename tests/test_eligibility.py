@@ -113,6 +113,8 @@ class GeoTest(unittest.TestCase):
         self.assertEqual(geo.find_places("Toronto, CA; San Francisco, CA"), {"Canada", "United States"})
         self.assertEqual(geo.find_places("Wilmington, DE"), {"United States"})
         self.assertEqual(geo.find_places("Fresno, CA"), {"United States"})
+        self.assertEqual(geo.find_places("Tirana, AL, Albania"), {"Albania"})
+        self.assertEqual(geo.find_places("Fresno, CA, Toronto"), {"Canada", "United States"})
 
     def test_state_or_province_decides_which_city_is_meant(self):
         for text, country in {
@@ -129,11 +131,44 @@ class GeoTest(unittest.TestCase):
         for text, country in {
             "Eindhoven, NL": "Netherlands", "Den Haag, Zuid-Holland, NL": "Netherlands", "Remote, NL": "Netherlands",
             "Kosice, SK": "Slovakia", "Arequipa, PE": "Peru", "St. John's, NL": "Canada", "Saskatoon, SK": "Canada",
-            "Charlottetown, PE": "Canada", "Gander, NL, Canada": "Canada", "Gander, NL, CA": "Canada",
+            "Charlottetown, PE": "Canada", "Twillingate, NL, Canada": "Canada", "Twillingate, NL, CA": "Canada",
+            "St. John’s, NL": "Canada", "NB, NL, PE": "Canada",
         }.items():
             with self.subTest(text):
                 self.assertEqual(geo.find_places(text), {country})
         self.assertEqual(geo.find_places("Toronto, ON; Eindhoven, NL"), {"Canada", "Netherlands"})
+
+    def test_de_means_germany_unless_delaware_is_meant(self):
+        for text, country in {
+            "Stuttgart, DE": "Germany", "Stuttgart, Baden-Württemberg, DE": "Germany", "Remote, DE": "Germany",
+            "Dover, DE": "United States", "Lewes, DE 19958": "United States", "Smyrna, DE, USA": "United States",
+            "residents of CO, DE, FL": "United States", "Smyrna, Delaware": "United States",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(geo.find_places(text), {country})
+        self.assertEqual(geo.find_places("Austin, TX, Stuttgart, DE"), {"United States", "Germany"})
+        self.assertEqual(geo.find_places("remote in DE, NL"), {"Netherlands"})
+
+    def test_unknown_city_with_in_or_il_is_unsure(self):
+        us, india = {"United States"}, {"India"}
+        for text, expected in {
+            "Kochi, IN": (set(), india | us), "Haifa, IL": (set(), {"Israel"} | us), "Austin, TX; Kochi, IN": (us, india | us),
+            "Chicago, IL": (us, set()), "Indianapolis, IN": (us, set()), "Zionsville, IN 46077": (us, set()),
+            "Zionsville, IN, USA": (us, set()), "OH, IN, IL": (us, set()), "Pune, IN": (india, set()),
+            "Kochi, IN, India": (india, set()), "Tel Aviv, IL": ({"Israel"}, set()),
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(geo.read_location(text), expected)
+
+    def test_unsure_location_is_never_cleared_and_only_unclear_when_it_matters(self):
+        for country, location, verdict in (
+            ("India", "Kochi, IN", UNCLEAR), ("United States", "Kochi, IN", UNCLEAR), ("Kenya", "Kochi, IN", NO),
+            ("India", "Remote - Kochi, IN", UNCLEAR), ("United States", "Austin, TX; Kochi, IN", OK),
+        ):
+            with self.subTest(country=country, location=location):
+                self.assertEqual(el.check(el.Candidate(country=country), location).verdict, verdict)
+        reason = el.check(el.Candidate(country="India"), "Kochi, IN").reason
+        self.assertEqual(reason, "location could be India or US")
 
     def test_both_places_count_in_a_list(self):
         both = {"United Kingdom", "United States"}

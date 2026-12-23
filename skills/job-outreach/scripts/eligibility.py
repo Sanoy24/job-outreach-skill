@@ -92,8 +92,8 @@ def requirement_blocker(candidate: Candidate, sentence: str) -> Verdict | None:
 def check(candidate: Candidate, location: str, text: str = "", remote: bool | None = None) -> Verdict:
     """Decide eligibility for one posting. The first sentence that rules the candidate out decides."""
     location = location or ""
-    places = geo.find_places(location)
-    facts = PostingFacts(location_names_country=bool(places - {"Worldwide"}),
+    places, unsure = geo.read_location(location)
+    facts = PostingFacts(location_names_country=bool((places | unsure) - {"Worldwide"}),
                          worldwide_quote=location if WORLDWIDE.search(location) else "")
     checks: list[str] = []
     time_zone_quote = ""
@@ -113,6 +113,10 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
     is_remote = (bool(remote) or bool(REMOTE_WORD.search(location))) and not HYBRID.search(location)
     if facts.allowed and "Worldwide" not in facts.allowed:
         return _decide_stated_places(candidate, facts, is_remote, checks)
+    if unsure and not candidate.can_work_in(places):
+        if candidate.can_work_in(unsure):
+            return Verdict(UNCLEAR, f"location could be {' or '.join(sorted(map(geo.short, unsure)))}", quote(location))
+        places |= unsure  # neither meaning suits the candidate, so which one it is does not matter
     if is_remote:
         return _decide_remote(candidate, location, places, facts, checks, time_zone_quote)
     return _decide_on_site(candidate, location, places, facts, checks)

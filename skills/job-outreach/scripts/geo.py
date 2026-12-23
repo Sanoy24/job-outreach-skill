@@ -93,9 +93,7 @@ CITIES = {
         "Atlanta, Washington DC, Washington D.C., Miami, Palo Alto, Mountain View, San Jose, San Diego, Portland, "
         "Philadelphia, Dallas, Houston, Salt Lake City, Pittsburgh, Raleigh, Nashville, Minneapolis, Phoenix, "
         "Bay Area, Silicon Valley, Menlo Park, Sunnyvale, Redmond, Brooklyn"),
-    "Canada": _names(
-        "Toronto, Vancouver, Montreal, Ottawa, Calgary, Waterloo, St. John's, St John's, St. John’s, St John’s, "
-        "Mount Pearl, Corner Brook, Saskatoon, Regina, Moose Jaw, Charlottetown, Summerside"),
+    "Canada": _names("Toronto, Vancouver, Montreal, Ottawa, Calgary, Waterloo"),
     "United Kingdom": _names("London, Manchester, Edinburgh, Cambridge, Oxford, Bristol, Belfast, Glasgow"),
     "Ireland": _names("Dublin, Cork"), "Germany": _names("Berlin, Munich, Hamburg, Frankfurt, Cologne"),
     "France": _names("Paris, Lyon"), "Netherlands": _names("Amsterdam, Rotterdam, Utrecht"),
@@ -117,7 +115,7 @@ CITIES = {
 }
 
 US_STATES = _names(
-    "AL, AK, AZ, AR, CA, CO, CT, DE, FL, GA, HI, ID, IL, IN, IA, KS, KY, LA, ME, MD, MA, MI, MN, MS, MO, MT, NE, "
+    "AL, AK, AZ, AR, CA, CO, CT, FL, GA, HI, ID, IL, IN, IA, KS, KY, LA, ME, MD, MA, MI, MN, MS, MO, MT, NE, "
     "NV, NH, NJ, NM, NY, NC, ND, OH, OK, OR, PA, RI, SC, SD, TN, TX, UT, VT, VA, WA, WV, WI, WY, DC")
 US_STATE_NAMES = _names(
     "Alabama, Alaska, Arizona, Arkansas, California, Colorado, Connecticut, Delaware, Florida, Hawaii, Idaho, "
@@ -125,15 +123,29 @@ US_STATE_NAMES = _names(
     "Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, North Carolina, "
     "North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, "
     "Texas, Utah, Vermont, Virginia, West Virginia, Wisconsin, Wyoming")
-# US state codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
+# US state codes that are also the country code job boards print after a city: "Toronto, CA", "Pune, IN".
 COUNTRY_CODES = {
-    "AL": "Albania", "AR": "Argentina", "AZ": "Azerbaijan", "CA": "Canada", "CO": "Colombia", "DE": "Germany",
-    "GA": "Gabon", "ID": "Indonesia", "IL": "Israel", "IN": "India", "LA": "Laos", "MA": "Morocco", "MD": "Moldova",
+    "AL": "Albania", "AR": "Argentina", "AZ": "Azerbaijan", "CA": "Canada", "CO": "Colombia", "GA": "Gabon", "ID": "Indonesia", "IL": "Israel", "IN": "India", "LA": "Laos", "MA": "Morocco", "MD": "Moldova",
     "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "PA": "Panama", "SC": "Seychelles",
     "SD": "Sudan", "TN": "Tunisia",
 }
-# Codes that mean the country unless Canada is named too: these provinces have few cities, the main ones in CITIES.
-COUNTRY_FIRST_CODES = {"NL": "Netherlands", "PE": "Peru", "SK": "Slovakia"}
+# Codes that mean the country unless the text points to the state or province, which has few cities.
+COUNTRY_FIRST_CODES = {
+    "DE": ("Germany", "United States"), "NL": ("Netherlands", "Canada"), "PE": ("Peru", "Canada"),
+    "SK": ("Slovakia", "Canada"),
+}
+# Codes too common both ways to guess when the city is unknown: India or Indiana, Israel or Illinois.
+UNSURE_CODES = {"IN", "IL"}
+# Cities that settle a code above as the state or province. Alone they prove nothing: Dover is also in the UK.
+STATE_CITIES = {
+    "DE": _names("Wilmington, Dover, Newark, New Castle, Lewes, Middletown, Georgetown, Claymont, Hockessin"),
+    "IN": _names("Indianapolis, Carmel, Fishers, Fort Wayne, Bloomington, South Bend, Evansville, Lafayette"),
+    "IL": _names("Evanston, Naperville, Schaumburg, Oak Brook, Peoria, Springfield, Champaign, Urbana, Deerfield, "
+                 "Lake Forest, Rosemont, Northbrook, Aurora, Bloomington, Joliet, Rockford, Moline"),
+    "NL": _names("St. John's, St John's, Mount Pearl, Corner Brook, Gander"),
+    "PE": _names("Charlottetown, Summerside"),
+    "SK": _names("Saskatoon, Regina, Moose Jaw, Prince Albert"),
+}
 # Cities whose own region code looks like a US state: Western Australia, Tamil Nadu, Milano, Distrito Capital.
 LOCAL_CODES = {"perth": "WA", "chennai": "TN", "milan": "MI", "bogota": "DC", "bogotá": "DC"}
 # Codes also written alone for a city, so "London, NY" may be a list of two offices.
@@ -168,7 +180,14 @@ _PROVINCE_RE = re.compile(r",\s*(" + "|".join(CA_PROVINCES) + r")\b")
 _REGION_NAME_RE = re.compile(r",\s*(?:" + "|".join(US_STATE_NAMES + CA_PROVINCE_NAMES) + r")\b", re.IGNORECASE)
 _CITY_KEYS = {city.lower() for cities in CITIES.values() for city in cities} - {c.lower() for c in COUNTRIES}
 _COUNTRY_FIRST_RE = re.compile(r",\s*(" + "|".join(COUNTRY_FIRST_CODES) + r")\b")
-_CANADIAN_CODE_RE = re.compile(r",\s*(?:" + "|".join(COUNTRY_FIRST_CODES) + r")\s*,\s*(?:Canada|CAN|CA)\b")
+_UNSURE_RE = re.compile(r",\s*(" + "|".join(sorted(UNSURE_CODES)) + r")\b")
+# The country or a zip code right after the code: "Gander, NL, Canada", "Lewes, DE 19958".
+_CANADA_AFTER_RE = re.compile(r",\s*(?:NL|PE|SK)\s*,\s*(?:Canada|CAN|CA)\b")
+_US_AFTER_RE = re.compile(r",\s*(?:DE(?:\s+19[7-9]\d\d\b|\s*,\s*(?:USA?|United States)\b)|(?:IN|IL)\s+\d{5}\b)")
+_STATE_CODE_END_RE = {
+    "United States": re.compile(r"\b(?:" + "|".join([*US_STATES, "DE"]) + r")$"),
+    "Canada": re.compile(r"\b(?:" + "|".join([*CA_PROVINCES, "NL", "PE", "SK"]) + r")$"),
+}
 _CAN_RE = re.compile(r"[,(]\s*CAN\b")  # "Ontario, CAN"; a bare "CAN" is too often just the word
 
 
@@ -180,9 +199,20 @@ def _names_region(text: str, code_re: re.Pattern[str]) -> bool:
             if any(code == local and before.lower().endswith(city) for city, local in LOCAL_CODES.items()):
                 continue
             country = COUNTRY_CODES.get(code)
-            if country is None or country not in find_places(before):
+            if country is None:
+                return True
+            named_next = part[m.end():].lstrip(" ,").startswith(country)  # "Kochi, IN, India"
+            if not named_next and country not in find_places(before):
                 return True
     return False
+
+
+def _is_state(code: str, before: str, home: str) -> bool:
+    """True if the words just before a code show it is a state or province of home: "Dover, DE", "CO, DE"."""
+    last = before.rsplit(",", 1)[-1].strip().replace("’", "'")
+    if any(last.lower().endswith(city.lower()) for city in STATE_CITIES[code]):
+        return True
+    return bool(_STATE_CODE_END_RE[home].search(last)) or home in find_places(last)
 
 
 def _is_namesake(city: str, after: str) -> bool:
@@ -198,7 +228,7 @@ def _is_namesake(city: str, after: str) -> bool:
 
 def find_places(text: str) -> set[str]:
     """Canonical countries and regions named in text."""
-    text = _CANADIAN_CODE_RE.sub(", Canada", text or "")
+    text = _US_AFTER_RE.sub(", United States", _CANADA_AFTER_RE.sub(", Canada", text or ""))
     places = set()
     for m in _NAME_RE.finditer(text):
         word = m.group(1)
@@ -218,9 +248,27 @@ def find_places(text: str) -> set[str]:
         places.add("Canada")
     for part in _PART_RE.split(text):
         for m in _COUNTRY_FIRST_RE.finditer(part):
-            if "Canada" not in find_places(part[:m.start()]):
-                places.add(COUNTRY_FIRST_CODES[m.group(1)])
+            country, home = COUNTRY_FIRST_CODES[m.group(1)]
+            places.add(home if _is_state(m.group(1), part[:m.start()], home) else country)
     return places
+
+
+def read_location(text: str) -> tuple[set[str], set[str]]:
+    """Places a location field names for certain, and the possible meanings of an unclear code ("Kochi, IN")."""
+    text = _US_AFTER_RE.sub(", United States", text or "")
+    unsure: set[str] = set()
+    clear = []
+    for part in _PART_RE.split(text):
+        rest = part
+        for m in _UNSURE_RE.finditer(part):
+            code, before = m.group(1), part[:m.start()]
+            meanings = {COUNTRY_CODES[code], "United States"}
+            if find_places(before) or _is_state(code, before, "United States") or meanings & find_places(part[m.end():]):
+                continue
+            unsure |= meanings
+            rest = rest.replace(m.group(0), "", 1)
+        clear.append(rest)
+    return find_places("; ".join(clear)), unsure
 
 
 def canonical_country(name: str) -> str | None:
@@ -242,7 +290,11 @@ def covers(places: set[str], country: str) -> bool:
 SHORT = {"United States": "US", "United Kingdom": "UK", "United Arab Emirates": "UAE"}
 
 
+def short(place: str) -> str:
+    return SHORT.get(place, place)
+
+
 def describe(places: set[str]) -> str:
     """Short, readable list for a verdict reason: regions first, common short names."""
     order = sorted(places, key=lambda p: (p not in REGIONS, p))
-    return ", ".join(SHORT.get(p, p) for p in order) if order else "not stated"
+    return ", ".join(map(short, order)) if order else "not stated"

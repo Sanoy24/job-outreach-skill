@@ -21,6 +21,9 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ui import utf8_output  # noqa: E402
+
 
 @dataclass(frozen=True)
 class Channel:
@@ -260,9 +263,7 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
                     help="master CV, profile or posting; any number not found in these is an error (repeatable)")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+    utf8_output()
 
     try:
         if args.file == "-" and stdin is not None:

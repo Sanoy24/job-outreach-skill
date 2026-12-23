@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_message import (BANNED, FILLER, FILLER_SOFT, HEDGED_YEARS, TEMPLATE, YEARS,  # noqa: E402
                           profile_years, unsourced_numbers)
+from ui import utf8_output  # noqa: E402
 
 STANDARD_HEADINGS = {
     "summary", "profile", "professional summary", "experience", "work experience",
@@ -223,9 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pages", type=float, help="page limit (default: 2; use 1 under 5 years of experience)")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+    utf8_output()
     try:
         cv = Path(args.cv).read_text(encoding="utf-8")
         master = Path(args.master).read_text(encoding="utf-8") if args.master else None

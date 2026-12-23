@@ -9,6 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
 import fetch_boards as fb  # noqa: E402
+import boards  # noqa: E402
+import leads  # noqa: E402
 import ghost_radar as gr  # noqa: E402
 
 TODAY = date(2027, 3, 1)
@@ -223,9 +225,9 @@ class FetchBoardsSnapshotTest(unittest.TestCase):
 
     def test_table_has_the_column_and_counts(self):
         from ui import Ui
-        posts = [fb.Posting("Acme", "Backend Engineer", "Remote", True, "2027-02-20", "https://x/1", "ashby", id="1")]
-        ghosts = {id(posts[0]): gr.Verdict(gr.AGING, "open 4 months", [], 120)}
-        out = fb.render_table(posts, Ui(io.StringIO(), color=False), ghosts=ghosts, hidden_ghosts=2)
+        post = boards.Posting("Acme", "Backend Engineer", "Remote", True, "2027-02-20", "https://x/1", "ashby", id="1")
+        found = [leads.Lead(post, ghost=gr.Verdict(gr.AGING, "open 4 months", [], 120))]
+        out = leads.render_table(found, Ui(io.StringIO(), color=False), hidden_ghosts=2)
         self.assertIn("Is it real?", out)
         self.assertIn("! open 4 months", out)
         self.assertIn("2 likely ghost (2 hidden)", out)

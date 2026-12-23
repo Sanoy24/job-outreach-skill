@@ -4,12 +4,15 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
 import hn_hiring as hn  # noqa: E402
+import tracker  # noqa: E402
 
 THREADS = {"hits": [
     {"objectID": "300", "title": "Ask HN: Who wants to be hired? (December 2026)", "created_at": "2026-12-01T16:00:00Z"},
@@ -94,7 +97,7 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(self.ids(require=["remote", "visa"]), ["2"])
 
     def test_tracked_link_skipped_and_company_flagged(self):
-        tracked = ({hn._norm_url("https://news.ycombinator.com/item?id=2")}, {("gamma", "some other role")})
+        tracked = ({tracker.normalize_url("https://news.ycombinator.com/item?id=2")}, {("gamma", "some other role")})
         posts = hn.collect(fake_api, self.thread, ["remote worldwide", "visa sponsorship"], tracked=tracked)
         self.assertEqual([p.id for p in posts], ["1", "3"])
         self.assertTrue(posts[1].tracked_company)
@@ -128,6 +131,23 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Who is hiring? (December 2026)", out)
         self.assertIn("| Visa sponsorship available.", out)
+
+    def test_csv(self):
+        code, out, _ = self.run_main(["--query", "visa sponsorship", "--format", "csv"])
+        header, first = out.splitlines()[:2]
+        self.assertEqual(header, "company,headline,posted,url,queries,tracked_company,author,id")
+        self.assertTrue(first.startswith("Beta Labs,"))
+
+    def test_api_errors_exit_1(self):
+        failures = [(urllib.error.HTTPError("u", 500, "x", {}, None), "HTTP 500 from"),
+                    (urllib.error.URLError("dns"), "could not reach"),
+                    (json.JSONDecodeError("m", "d", 0), "unexpected non-JSON response")]
+        for failure, message in failures:
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = hn.main(["--query", "a"], unittest.mock.Mock(side_effect=failure))
+            self.assertEqual(code, 1)
+            self.assertIn(message, err.getvalue())
 
     def test_no_queries(self):
         code, _, err = self.run_main([])

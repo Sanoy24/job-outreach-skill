@@ -12,6 +12,8 @@ import re
 import shutil
 import sys
 import unicodedata
+from collections.abc import Callable
+from typing import TextIO
 
 RESET = "\033[0m"
 CODES = {
@@ -40,7 +42,14 @@ def clean_record(record: dict) -> dict:
     return {k: strip_control_chars(v) if isinstance(v, str) else v for k, v in record.items()}
 
 
-def _enable_windows_vt(stream) -> bool:
+def utf8_output() -> None:
+    """Postings contain any Unicode; don't crash on consoles with a narrow default encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _enable_windows_vt(stream: TextIO) -> bool:
     """Turn on ANSI escape handling in the Windows console. Returns False if it can't."""
     if os.name != "nt":
         return True
@@ -58,8 +67,12 @@ def _enable_windows_vt(stream) -> bool:
         return False
 
 
+# Plain text, or (plain, styled), or (plain, styled, restyle): restyle(shortened) styles a cut-off cell.
+Cell = str | tuple[str, str] | tuple[str, str, Callable[[str], str]]
+
+
 class Ui:
-    def __init__(self, stream=None, color: bool | None = None):
+    def __init__(self, stream: TextIO | None = None, color: bool | None = None):
         self.stream = stream or sys.stdout
         if color is None:
             color = self._detect()
@@ -104,6 +117,17 @@ class Ui:
     def marker(self, status: str) -> str:
         return self.style(self.symbol(status), MARKERS[status][2], "bold")
 
+    def status_cell(self, status: str, text: str) -> Cell:
+        """A table cell led by a marker, which survives truncation."""
+        return (f"{self.symbol(status)} {text}", f"{self.marker(status)} {text}",
+                lambda short: self.marker(status) + short[1:])
+
+    def link_cell(self, title: str, url: str) -> Cell:
+        """A table cell with a bold title that links to url, also when truncated."""
+        def styled(text: str) -> str:
+            return self.link(self.style(text, "bold"), url)
+        return title, styled(title), styled
+
     @property
     def width(self) -> int:
         return shutil.get_terminal_size((100, 24)).columns
@@ -121,13 +145,10 @@ class Ui:
     def hint(self, text: str) -> str:
         return self.style(("→ " if self.unicode else "-> ") + text, "grey")
 
-    def table(self, headers: list[str], rows: list[list], max_widths: dict[int, int] | None = None,
+    def table(self, headers: list[str], rows: list[list[Cell]], max_widths: dict[int, int] | None = None,
               shrink: int | list[tuple[int, int]] | None = None, overflow_last: bool = False) -> str:
         """Aligned table.
 
-        Cells are plain strings, (plain, styled) pairs, or (plain, styled, restyle) where
-        restyle(shortened_plain) gives the styled text again after truncation, so a cut-off
-        cell keeps its colour, marker and link.
         shrink: when the table is too wide, the columns that give up width, in order, as
         (index, minimum width) pairs; a bare index means (index, 8).
         overflow_last: the last column (e.g. URLs) is never truncated and does not count

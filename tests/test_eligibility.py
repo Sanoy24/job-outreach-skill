@@ -135,6 +135,23 @@ class ProfileTest(unittest.TestCase):
 
 
 class CliTest(unittest.TestCase):
+    def run_cli(self, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = el.main(list(argv))
+        return code, out.getvalue()
+
+    def test_card_for_one_posting(self):
+        code, out = self.run_cli("--country", "Ethiopia", "--location", "Remote, Poland")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "✗ Not open to you\n  remote, but only within Poland\n  evidence  “Remote, Poland”\n")
+        self.assertIn("ask the recruiter", self.run_cli("--country", "Ethiopia", "--location", "Remote")[1])
+
+    def test_first_deciding_sentence_wins(self):
+        text = "GMT -8 to GMT -6 only. Must be authorized to work in the US."
+        self.assertIn("time zones", el.check(ADDIS, "Remote", text, True).reason)
+        self.assertIn("authorized", el.check(ADDIS, "Remote", ". ".join(reversed(text.rstrip(".").split(". "))), True).reason)
+
     def test_postings_json(self):
         postings = [{"company": "Acme", "title": "Backend", "location": "Remote (US)", "remote": True, "description": "",
                      "url": "https://x.dev/1"},

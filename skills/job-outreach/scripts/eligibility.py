@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import geo  # noqa: E402
-from ui import Ui, clean_record  # noqa: E402
+from ui import Ui, clean_record, utf8_output  # noqa: E402
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
 
@@ -351,6 +351,7 @@ def time_zone_check(candidate: Candidate, s: str) -> tuple[bool, str] | None:
 # ---------- CLI ----------
 
 MARK = {ELIGIBLE: "ok", NOT_ELIGIBLE: "no", UNCLEAR: "unclear"}
+ORDER = {ELIGIBLE: 0, UNCLEAR: 1, NOT_ELIGIBLE: 2}
 HEADLINE = {ELIGIBLE: "Open to you", NOT_ELIGIBLE: "Not open to you", UNCLEAR: "Unclear: read the posting"}
 
 
@@ -371,17 +372,10 @@ def render_card(v: Verdict, ui: Ui) -> str:
 
 
 def render_table(rows: list[tuple[dict, Verdict]], ui: Ui) -> str:
-    order = {ELIGIBLE: 0, UNCLEAR: 1, NOT_ELIGIBLE: 2}
-    rows = sorted(rows, key=lambda r: order[r[1].verdict])
-    table_rows = []
-    for posting, v in rows:
-        title, url, status = posting.get("title", ""), posting.get("url", ""), MARK[v.verdict]
-        table_rows.append([
-            (f"{ui.symbol(status)} {v.reason}", f"{ui.marker(status)} {v.reason}",
-             lambda t, s=status: ui.marker(s) + t[1:]),
-            (title, ui.link(ui.style(title, "bold"), url), lambda t, u=url: ui.link(ui.style(t, "bold"), u)),
-            posting.get("company", ""),
-        ])
+    table_rows = [[ui.status_cell(MARK[v.verdict], v.reason),
+                   ui.link_cell(posting.get("title", ""), posting.get("url", "")),
+                   posting.get("company", "")]
+                  for posting, v in sorted(rows, key=lambda r: ORDER[r[1].verdict])]
     out = [ui.table(["Can you get it?", "Role", "Company"], table_rows, max_widths={0: 56, 1: 46, 2: 20},
                     shrink=[(1, 32), (2, 12), (0, 32), (1, 24), (0, 22)])]
     counts = {k: sum(1 for _, v in rows if v.verdict == k) for k in (ELIGIBLE, NOT_ELIGIBLE, UNCLEAR)}
@@ -406,9 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show", choices=["all", "eligible", "not", "unclear"], default="all")
     ap.add_argument("--format", choices=["table", "json"], default="table")
     args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+    utf8_output()
     try:
         cand = candidate_from_profile(args.profile) if args.profile else None
         if args.country:

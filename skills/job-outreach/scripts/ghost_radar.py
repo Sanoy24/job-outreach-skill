@@ -25,11 +25,11 @@ import json
 import re
 import sys
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import Ui, clean_record  # noqa: E402
+from ui import Ui, clean_record, utf8_output  # noqa: E402
 
 FRESH, AGING, GHOST, UNKNOWN = "fresh", "aging", "likely ghost", "unknown"
 SNAPSHOT_FIELDS = ["company", "ats", "id", "title", "location", "posted", "url"]
@@ -268,10 +268,10 @@ def summary_parts(verdicts: list[Verdict]) -> list[tuple[str, str]]:
 def render_table(results: list[tuple[dict, Verdict]], ui: Ui, history: History) -> str:
     rows = []
     for p, v in sorted(results, key=lambda r: (ORDER[r[1].verdict], r[1].age_days or 0)):
-        status, title, url = MARK[v.verdict], p.get("title", ""), p.get("url", "")
+        url = p.get("url", "")
         rows.append([
-            (f"{ui.symbol(status)} {v.reason}", f"{ui.marker(status)} {v.reason}", lambda t, s=status: ui.marker(s) + t[1:]),
-            (title, ui.link(ui.style(title, "bold"), url), lambda t, u=url: ui.link(ui.style(t, "bold"), u)),
+            ui.status_cell(MARK[v.verdict], v.reason),
+            ui.link_cell(p.get("title", ""), url),
             p.get("company", ""),
             (p.get("posted") or "-", ui.style(p.get("posted") or "-", "grey")),
         ] + ([] if ui.color else [url]))
@@ -293,9 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--today", help=argparse.SUPPRESS)  # YYYY-MM-DD, for tests
     ap.add_argument("--format", choices=["table", "json"], default="table")
     args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+    utf8_output()
     try:
         today = date.fromisoformat(args.today) if args.today else date.today()
         history = load_history(args.history)

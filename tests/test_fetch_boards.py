@@ -11,6 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
 import fetch_boards as fb  # noqa: E402
+import boards  # noqa: E402
+import leads  # noqa: E402
+import tracker  # noqa: E402
 
 ASHBY = {
     "jobs": [
@@ -59,36 +62,36 @@ class ParseBoardTest(unittest.TestCase):
             "https://jobs.eu.lever.co/delta/": ("lever-eu", "delta"),
         }
         for url, (ats, slug) in cases.items():
-            board = fb.parse_board(url)
+            board = boards.parse_board(url)
             self.assertEqual((board.ats, board.slug), (ats, slug), url)
 
     def test_short_form_and_company_name(self):
-        board = fb.parse_board("Lever:gamma", "Gamma Inc")
-        self.assertEqual(board, fb.Board("Gamma Inc", "lever", "gamma"))
-        self.assertEqual(fb.parse_board("ashby:acme").company, "acme")
+        board = boards.parse_board("Lever:gamma", "Gamma Inc")
+        self.assertEqual(board, boards.Board("Gamma Inc", "lever", "gamma"))
+        self.assertEqual(boards.parse_board("ashby:acme").company, "acme")
 
     def test_rejects_unsupported(self):
         for spec in ["https://example.com/careers", "workday:acme", "acme", "ashby:"]:
             with self.assertRaises(ValueError, msg=spec):
-                fb.parse_board(spec)
+                boards.parse_board(spec)
 
 
 class ParserTest(unittest.TestCase):
     def test_ashby(self):
-        posts = fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
+        posts = boards.parse_ashby(ASHBY, boards.Board("Acme", "ashby", "acme"))
         self.assertEqual([p.title for p in posts], ["Backend Engineer", "Senior Backend Engineer"])
         self.assertEqual(posts[0].location, "Remote - EMEA; Berlin")
         self.assertTrue(posts[0].remote)
         self.assertEqual(posts[0].posted, "2026-12-10")
 
     def test_greenhouse(self):
-        posts = fb.parse_greenhouse(GREENHOUSE, fb.Board("Beta", "greenhouse", "beta"))
+        posts = boards.parse_greenhouse(GREENHOUSE, boards.Board("Beta", "greenhouse", "beta"))
         self.assertTrue(posts[0].remote)
         self.assertEqual(posts[0].posted, "2026-11-01")
         self.assertEqual(posts[1].posted, "2026-12-15")  # falls back to updated_at
 
     def test_lever(self):
-        (post,) = fb.parse_lever(LEVER, fb.Board("Gamma", "lever", "gamma"))
+        (post,) = boards.parse_lever(LEVER, boards.Board("Gamma", "lever", "gamma"))
         self.assertEqual(post.title, "Platform Engineer")
         self.assertEqual(post.location, "Lisbon; Remote")
         self.assertTrue(post.remote)
@@ -97,8 +100,8 @@ class ParserTest(unittest.TestCase):
 
 class SelectTest(unittest.TestCase):
     def setUp(self):
-        self.posts = (fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
-                      + fb.parse_greenhouse(GREENHOUSE, fb.Board("Beta", "greenhouse", "beta")))
+        self.posts = (boards.parse_ashby(ASHBY, boards.Board("Acme", "ashby", "acme"))
+                      + boards.parse_greenhouse(GREENHOUSE, boards.Board("Beta", "greenhouse", "beta")))
 
     def titles(self, **kw):
         return [p.title for p in fb.select(self.posts, **kw)]
@@ -115,7 +118,7 @@ class SelectTest(unittest.TestCase):
         self.assertEqual(self.titles(since=date(2026, 12, 5)), ["Designer", "Backend Engineer"])
 
     def test_skips_tracked_by_link_or_company_role(self):
-        tracked = ({fb._norm_url("https://jobs.ashbyhq.com/acme/1/?utm=x")}, {("beta", "designer")})
+        tracked = ({tracker.normalize_url("https://jobs.ashbyhq.com/acme/1/?utm=x")}, {("beta", "designer")})
         self.assertEqual(self.titles(tracked=tracked), ["Senior Backend Engineer", "Python Developer"])
 
     def test_sorted_newest_first(self):
@@ -127,7 +130,7 @@ class FetchTest(unittest.TestCase):
     def test_404_message(self):
         err = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
         with self.assertRaisesRegex(RuntimeError, "check the slug"):
-            fb.fetch_board(fb.Board("X", "ashby", "nope"), fake_get_json({"nope": err}))
+            boards.fetch_board(boards.Board("X", "ashby", "nope"), fake_get_json({"nope": err}))
 
 
 class MainTest(unittest.TestCase):
@@ -198,29 +201,29 @@ class TextAndSalaryTest(unittest.TestCase):
         "salaryRange": {"min": 60000, "max": 80000, "currency": "EUR", "interval": "per-year-salary"}}]
 
     def test_ashby(self):
-        (p,) = fb.parse_ashby(self.ASHBY_FULL, fb.Board("Acme", "ashby", "acme"))
+        (p,) = boards.parse_ashby(self.ASHBY_FULL, boards.Board("Acme", "ashby", "acme"))
         self.assertEqual((p.id, p.salary), ("a-1", "$150K - $200K"))
         self.assertIn("Must be based in the US.", p.description)
 
     def test_greenhouse_double_escaped_html_and_pay(self):
-        (p,) = fb.parse_greenhouse(self.GREENHOUSE_FULL, fb.Board("Beta", "greenhouse", "beta"))
+        (p,) = boards.parse_greenhouse(self.GREENHOUSE_FULL, boards.Board("Beta", "greenhouse", "beta"))
         self.assertEqual(p.id, "42")
         self.assertEqual(p.description, "We & you\n\n- Python\n- Go")
         self.assertEqual(p.salary, "EUR 90,000-120,000 (Annual Salary)")
 
     def test_lever_sections_and_pay(self):
-        (p,) = fb.parse_lever(self.LEVER_FULL, fb.Board("Gamma", "lever", "gamma"))
+        (p,) = boards.parse_lever(self.LEVER_FULL, boards.Board("Gamma", "lever", "gamma"))
         self.assertEqual(p.id, "l-9")
         self.assertEqual(p.salary, "EUR 60,000-80,000 per year")
         self.assertIn("Requirements\n- SQL\n- Python", p.description)
         self.assertIn("Visa sponsorship available.", p.description)
 
     def test_api_urls(self):
-        b = fb.Board("Beta", "greenhouse", "beta")
-        self.assertNotIn("content=true", fb.api_url(b))
-        self.assertTrue(fb.api_url(b, with_text=True).endswith("/jobs?content=true&pay_transparency=true"))
-        self.assertTrue(fb.api_url(fb.Board("A", "ashby", "a"), True).endswith("?includeCompensation=true"))
-        self.assertTrue(fb.api_url(fb.Board("G", "lever", "g"), True).endswith("?mode=json"))
+        b = boards.Board("Beta", "greenhouse", "beta")
+        self.assertNotIn("content=true", boards.api_url(b))
+        self.assertTrue(boards.api_url(b, with_text=True).endswith("/jobs?content=true&pay_transparency=true"))
+        self.assertTrue(boards.api_url(boards.Board("A", "ashby", "a"), True).endswith("?includeCompensation=true"))
+        self.assertTrue(boards.api_url(boards.Board("G", "lever", "g"), True).endswith("?mode=json"))
 
     def test_output_includes_text_only_when_asked(self):
         calls = []
@@ -259,28 +262,28 @@ class TableLayoutTest(unittest.TestCase):
         import eligibility as el
         from ui import Ui
 
-        posts = fb.parse_ashby(ASHBY, fb.Board("Acme", "ashby", "acme"))
-        verdicts = {id(p): el.Verdict("unclear", "remote, but where they hire is not stated", "", []) for p in posts}
+        posts = boards.parse_ashby(ASHBY, boards.Board("Acme", "ashby", "acme"))
+        found = [leads.Lead(p, el.Verdict("unclear", "remote, but where they hire is not stated")) for p in posts]
         with mock.patch.dict(os.environ, {"COLUMNS": "100"}):
-            out = fb.render_table(posts, Ui(io.StringIO(), color=False), verdicts=verdicts)
+            out = leads.render_table(found, Ui(io.StringIO(), color=False))
         for p in posts:
             if p.posted:
                 self.assertIn(p.posted, out)
 
     def test_short_pay(self):
-        self.assertEqual(fb.short_pay("USD 405,000-485,000 (Annual Salary)"), "USD 405K-485K")
-        self.assertEqual(fb.short_pay("EUR 60,000-80,000 per year"), "EUR 60K-80K")
-        self.assertEqual(fb.short_pay("$174K - $240K \u2022 Offers Equity"), "$174K-$240K")
-        self.assertEqual(fb.short_pay(""), "")
+        self.assertEqual(leads.short_pay("USD 405,000-485,000 (Annual Salary)"), "USD 405K-485K")
+        self.assertEqual(leads.short_pay("EUR 60,000-80,000 per year"), "EUR 60K-80K")
+        self.assertEqual(leads.short_pay("$174K - $240K \u2022 Offers Equity"), "$174K-$240K")
+        self.assertEqual(leads.short_pay(""), "")
 
     def test_short_pay_keeps_the_pay_period(self):
-        self.assertEqual(fb.short_pay("USD 5,000-7,000 (Monthly)"), "USD 5K-7K/mo")
-        self.assertEqual(fb.short_pay("EUR 5,000-6,000 per month"), "EUR 5K-6K/mo")
-        self.assertEqual(fb.short_pay("USD 40-60 per hour"), "USD 40-60/hr")
-        self.assertEqual(fb.short_pay("USD 40-60 (Hourly rate)"), "USD 40-60/hr")
+        self.assertEqual(leads.short_pay("USD 5,000-7,000 (Monthly)"), "USD 5K-7K/mo")
+        self.assertEqual(leads.short_pay("EUR 5,000-6,000 per month"), "EUR 5K-6K/mo")
+        self.assertEqual(leads.short_pay("USD 40-60 per hour"), "USD 40-60/hr")
+        self.assertEqual(leads.short_pay("USD 40-60 (Hourly rate)"), "USD 40-60/hr")
 
     def test_control_codes_are_removed_from_postings(self):
         job = {"id": "1", "title": "Dev\x1b[2J\x1b]0;x\x07", "location": "Remote", "jobUrl": "https://x/1", "descriptionPlain": "a\nb"}
-        [post] = fb.fetch_board(fb.Board("Acme", "ashby", "acme"), lambda url: {"jobs": [job]})
+        [post] = boards.fetch_board(boards.Board("Acme", "ashby", "acme"), lambda url: {"jobs": [job]})
         self.assertEqual(post.title, "Dev[2J]0;x")
         self.assertEqual(post.description, "a\nb")

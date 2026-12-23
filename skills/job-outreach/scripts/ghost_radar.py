@@ -29,7 +29,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import Ui  # noqa: E402
+from ui import Ui, clean_record  # noqa: E402
 
 FRESH, AGING, GHOST, UNKNOWN = "fresh", "aging", "likely ghost", "unknown"
 SNAPSHOT_FIELDS = ["company", "ats", "id", "title", "location", "posted", "url"]
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    results = [(p, check(p, history, today)) for p in postings]
+    results = [(p, check(p, history, today)) for p in map(clean_record, postings)]
     wanted = {"all": None, "fresh": FRESH, "aging": AGING, "ghost": GHOST}[args.show]
     if wanted:
         results = [r for r in results if r[1].verdict == wanted]

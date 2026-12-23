@@ -272,3 +272,15 @@ class TableLayoutTest(unittest.TestCase):
         self.assertEqual(fb.short_pay("EUR 60,000-80,000 per year"), "EUR 60K-80K")
         self.assertEqual(fb.short_pay("$174K - $240K \u2022 Offers Equity"), "$174K-$240K")
         self.assertEqual(fb.short_pay(""), "")
+
+    def test_short_pay_keeps_the_pay_period(self):
+        self.assertEqual(fb.short_pay("USD 5,000-7,000 (Monthly)"), "USD 5K-7K/mo")
+        self.assertEqual(fb.short_pay("EUR 5,000-6,000 per month"), "EUR 5K-6K/mo")
+        self.assertEqual(fb.short_pay("USD 40-60 per hour"), "USD 40-60/hr")
+        self.assertEqual(fb.short_pay("USD 40-60 (Hourly rate)"), "USD 40-60/hr")
+
+    def test_control_codes_are_removed_from_postings(self):
+        job = {"id": "1", "title": "Dev\x1b[2J\x1b]0;x\x07", "location": "Remote", "jobUrl": "https://x/1", "descriptionPlain": "a\nb"}
+        [post] = fb.fetch_board(fb.Board("Acme", "ashby", "acme"), lambda url: {"jobs": [job]})
+        self.assertEqual(post.title, "Dev[2J]0;x")
+        self.assertEqual(post.description, "a\nb")

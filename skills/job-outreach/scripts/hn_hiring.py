@@ -35,6 +35,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_boards import _norm, _norm_url, read_tracked, utf8_output  # noqa: E402
+from ui import strip_control_chars  # noqa: E402
 
 API = "https://hn.algolia.com/api/v1"
 USER_AGENT = "job-outreach-hn-helper"
@@ -169,7 +170,7 @@ def collect(get_json, thread: Thread, queries: list[str], *, require=(), exclude
             if post_id in posts:
                 posts[post_id].queries.append(query)
                 continue
-            text = html_to_text(hit.get("comment_text", ""))
+            text = strip_control_chars(html_to_text(hit.get("comment_text", "")))
             low = _norm(text)
             if any(_norm(k) not in low for k in require) or any(_norm(k) in low for k in exclude):
                 continue

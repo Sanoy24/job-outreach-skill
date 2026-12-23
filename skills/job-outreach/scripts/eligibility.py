@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import geo  # noqa: E402
-from ui import Ui  # noqa: E402
+from ui import Ui, clean_record  # noqa: E402
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
 
@@ -116,12 +116,16 @@ AUTHORIZATION = [
 ]
 US_PERSON = re.compile(r"\b(?:U\.?S\.?|United States)\s+(?:citizen(?:ship)?|person|national)s?\b|\bsecurity clearance\b|"
                        r"\b(?:secret|top secret|TS/SCI)\s+clearance\b|\bgreen card\b|\bITAR\b", re.I)
+# Wording that names citizenship or green cards without requiring them.
+US_PERSON_WELCOME = re.compile(r"\bgreen\s+cards?\s+(?:sponsorship|support|applications?|process(?:ing)?)\b|"
+                               r"\bsponsor\w*\b[^.\n]{0,40}\bgreen\s+cards?\b|"
+                               r"\b(?:U\.?S\.?\s+)?citizens?\s+(?:and|or)\s+non[- ]?citizens?\b", re.I)
 NO_SPONSOR = re.compile(r"\b(?:unable|not able|cannot|can't|can not|do not|don't|does not|doesn't|will not|won't|not)\s+"
                         r"(?:to\s+)?(?:currently\s+)?(?:be\s+able\s+to\s+)?(?:provide|offer|sponsor|support)\b[^.\n]{0,50}"
                         r"\b(?:visa|sponsorship|work permits?|immigration)|\bno\s+(?:visa\s+)?sponsorship\b|"
                         r"\bwithout\s+(?:the\s+need\s+for\s+)?(?:current\s+or\s+future\s+|future\s+)?(?:visa\s+|employment\s+)?"
                         r"sponsorship\b|\bsponsorship\s+(?:is\s+)?not\s+(?:available|provided|offered)\b", re.I)
-SPONSOR = re.compile(r"\bvisa\s+sponsorship\b|\bsponsor(?:ship)?\s+(?:is\s+)?(?:available|provided|offered|possible)\b|"
+SPONSOR = re.compile(r"\b(?:visa|green\s+card)\s+sponsorship\b|\bsponsor(?:ship)?\s+(?:is\s+)?(?:available|provided|offered|possible)\b|"
                      r"\bwe\s+(?:will\s+|can\s+|do\s+)?sponsor\b|\bsponsor\s+(?:your\s+|work\s+)?visas?\b|"
                      r"\brelocation\s+(?:support|assistance|package|help|bonus|stipend)\b|\bhelp\s+(?:you\s+)?relocate\b", re.I)
 NEGATION = re.compile(r"\b(?:no|not|unable|cannot|without)\b|\b\w+n['’]t\b", re.I)
@@ -129,6 +133,8 @@ NEGATION = re.compile(r"\b(?:no|not|unable|cannot|without)\b|\b\w+n['’]t\b", r
 HEDGE = re.compile(r"\bevery\s+(?:role|position|candidate)\b|\ball\s+(?:roles|positions|candidates)\b|"
                    r"\bcase[- ]by[- ]case\b|\bin\s+some\s+cases\b|\bcertain\s+(?:roles|positions)\b|"
                    r"\bnot\s+(?:always|guaranteed)\b|\bmay\s+not\s+be\s+able\b", re.I)
+# "Unable to sponsor for all roles" can mean none of them or not every one.
+ALL_ROLES = re.compile(r"\ball\s+(?:roles|positions|candidates)\b", re.I)
 PAY_SENTENCE = re.compile(r"\b(?:salary|compensation|pay\s+range|base\s+pay|pay\s+transparency|OTE)\b", re.I)
 HYBRID = re.compile(r"\bhybrid\b|\bin[- ]office\b|\bon[- ]?site\b", re.I)
 # Only phrases about where they hire. "Globally distributed team" describes the team, not hiring.
@@ -143,10 +149,10 @@ TZ_ABBR = {"est": -5, "edt": -4, "et": -5, "eastern": -5, "cst": -6, "cdt": -5, 
            "mst": -7, "mdt": -6, "mt": -7, "pst": -8, "pdt": -7, "pt": -8, "pacific": -8, "gmt": 0, "utc": 0,
            "bst": 1, "cet": 1, "cest": 2, "eet": 2, "eest": 3, "wat": 1, "cat": 2, "eat": 3, "sast": 2,
            "ist": 5.5, "sgt": 8, "jst": 9, "aest": 10, "aedt": 11}
-TZ_TOKEN = r"(?:(?:UTC|GMT)\s*[+-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT)|" + "|".join(sorted(
+TZ_TOKEN = r"(?:(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT)|" + "|".join(sorted(
     (k.upper() for k in TZ_ABBR if len(k) <= 4), key=len, reverse=True)) + r")"
-TZ_RANGE = re.compile(r"(?P<a>(?:UTC|GMT)\s*[+-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))\s*(?:to|-|–|—|and|through)\s*"
-                      r"(?P<b>(?:UTC|GMT)?\s*[+-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))", re.I)
+TZ_RANGE = re.compile(r"(?P<a>(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))\s*(?:to|-|–|—|and|through)\s*"
+                      r"(?P<b>(?:UTC|GMT)?\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))", re.I)
 TZ_WITHIN = re.compile(r"(?:within|\+/-|±|plus or minus)\s*(?P<n>\d{1,2})\s*hours?\s*(?:of|from)\s*(?P<z>" + TZ_TOKEN + r")\b")
 TZ_OVERLAP = re.compile(r"(?:overlap|work|available|working)\b[^.\n]{0,60}?\b(?P<z>" + TZ_TOKEN +
                         r"|U\.?S\.?|US East Coast|US West Coast|European|Europe(?:an)?)\b[^.\n]{0,25}?\b(?:hours|time\s*zone|business hours|working hours)", re.I)
@@ -157,13 +163,7 @@ TZ_OVERLAP_WITH = re.compile(r"\boverlap\b[^.\n]{0,20}?\b(?:with|in)\s+(?:the\s+
 
 def zone_offset(token: str) -> float | None:
     t = token.strip().lower().replace("−", "-")
-    m = re.match(r"(?:utc|gmt)\s*([+-]\s*\d{1,2})(?::(\d{2}))?$", t)
-    if m:
-        h = int(m.group(1).replace(" ", ""))
-        return h + (int(m.group(2) or 0) / 60) * (1 if h >= 0 else -1)
-    if t in ("utc", "gmt"):
-        return 0.0
-    if re.match(r"^[+-]\s*\d{1,2}", t):
+    if re.match(r"(?:utc|gmt)?\s*[+-]\s*\d{1,2}", t):
         return parse_utc(t)
     named = {"us east coast": -5, "u.s.": -6.5, "us": -6.5, "u.s": -6.5, "us west coast": -8, "european": 1, "europe": 1}
     return TZ_ABBR.get(t, named.get(t))
@@ -221,6 +221,7 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
     allowed_quote = ""
     sponsor: bool | None = None
     sponsor_quote = ""
+    unsure_quote = ""
     hedged = False
     tz_quote = ""
 
@@ -232,7 +233,9 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
                 places = {p for p in place_list(s, m) if p != "Worldwide"}
                 if places and not candidate.can_work_in(places):
                     return Verdict(NOT_ELIGIBLE, f"must be authorized to work in {geo.describe(places)}", quote(s))
-        if US_PERSON.search(s) and not NEGATION.search(s[:US_PERSON.search(s).start()][-25:]):
+        required = US_PERSON_WELCOME.sub(" ", s)
+        m = US_PERSON.search(required)
+        if m and not NEGATION.search(required[:m.start()][-25:]):
             if not candidate.can_work_in({"United States"}):
                 return Verdict(NOT_ELIGIBLE, "requires US citizenship, clearance or US-person status", quote(s))
         # Where the candidate must be (pay-range sentences say who the pay applies to, not who can apply).
@@ -246,7 +249,9 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
         if WORLDWIDE.search(s) and not NEGATION.search(s) and not loc_specific:
             worldwide_quote = worldwide_quote or s
         # Sponsorship.
-        if HEDGE.search(s) and re.search(r"sponsor|visa", s, re.I):
+        if sponsor is None and NO_SPONSOR.search(s) and ALL_ROLES.search(s):
+            unsure_quote = s
+        elif HEDGE.search(s) and re.search(r"sponsor|visa", s, re.I):
             hedged = True
             if sponsor is not False:  # quote the hedge: it is the part the candidate needs to see
                 sponsor, sponsor_quote = True, s
@@ -303,6 +308,8 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
                        if hedged else f"on-site in {geo.describe(loc_places)}; {how}", quote(sponsor_quote), checks)
     if sponsor is False:
         return Verdict(NOT_ELIGIBLE, f"on-site in {geo.describe(loc_places)} without visa sponsorship", quote(sponsor_quote))
+    if unsure_quote:
+        return Verdict(UNCLEAR, f"on-site in {geo.describe(loc_places)}; may not sponsor visas", quote(unsure_quote))
     return Verdict(UNCLEAR, f"on-site in {geo.describe(loc_places)}; visa sponsorship not mentioned", quote(location))
 
 
@@ -424,12 +431,12 @@ def main(argv: list[str] | None = None) -> int:
             cand.relocation = "reloc" in args.open_to.lower()
         if args.postings:
             raw = sys.stdin.read() if args.postings == "-" else Path(args.postings).read_text(encoding="utf-8")
-            postings = json.loads(raw)
+            postings = [clean_record(p) for p in json.loads(raw)]
         elif args.location is not None or args.text:
             text = (sys.stdin.read() if args.text == "-" else Path(args.text).read_text(encoding="utf-8")) \
                 if args.text else ""
-            postings = [{"company": "", "title": "(this posting)", "location": args.location or "", "remote": args.remote,
-                         "description": text, "url": ""}]
+            postings = [clean_record({"company": "", "title": "(this posting)", "location": args.location or "",
+                                      "remote": args.remote, "description": text, "url": ""})]
         else:
             raise ValueError("give --postings, or --location/--text for one posting")
     except (OSError, ValueError, json.JSONDecodeError) as exc:

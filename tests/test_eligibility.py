@@ -42,6 +42,12 @@ CASES = [
     ("Remote", "We can only hire in the following countries: UK, Germany, Netherlands, Portugal.", True, NO),
     ("Remote", "Open to applicants from Africa and Europe.", True, OK),
     ("Addis Ababa, Ethiopia", "", False, OK),
+    ("San Francisco, CA", "We offer visa and green card sponsorship.", False, OK),
+    ("San Francisco, CA", "A green card is required.", False, NO),
+    ("Remote", "We hire anywhere in the world. US citizens and non-citizens are welcome.", True, OK),
+    ("Remote", "Must be a US citizen.", True, NO),
+    ("San Francisco, CA", "We are unable to sponsor visas for all roles.", False, UNCLEAR),
+    ("San Francisco, CA", "We sponsor visas. We are unable to sponsor visas for all roles.", False, OK),
     # Found in a live run against real boards:
     ("Remote, Canada", "Remote-Global", True, NO),                       # location field beats a generic tag
     ("Remote", "We're a globally distributed group of engineers.", True, UNCLEAR),  # describes the team
@@ -100,6 +106,13 @@ class GeoTest(unittest.TestCase):
         self.assertEqual(geo.find_places("tell us about you"), set())
         self.assertEqual(geo.find_places("Remote, LATAM"), {"Latin America"})
 
+    def test_country_code_after_a_city_is_not_a_us_state(self):
+        self.assertEqual(geo.find_places("Berlin, DE"), {"Germany"})
+        self.assertEqual(geo.find_places("Bangalore, Karnataka, IN"), {"India"})
+        self.assertEqual(geo.find_places("Toronto, CA; San Francisco, CA"), {"Canada", "United States"})
+        self.assertEqual(geo.find_places("Wilmington, DE"), {"United States"})
+        self.assertEqual(geo.find_places("Fresno, CA"), {"United States"})
+
     def test_regions(self):
         self.assertTrue(geo.covers({"EMEA"}, "Ethiopia"))
         self.assertTrue(geo.covers({"Africa"}, "Ethiopia"))
@@ -152,6 +165,21 @@ class ParseUtcTest(unittest.TestCase):
         for text, want in [("UTC+3", 3), ("GMT-5:30", -5.5), ("+3", 3), ("3", 3), ("-0:30", -0.5), ("UTC", 0),
                            ("East Africa Time (UTC+3)", 3), ("+5:45", 5.75), ("nonsense", None)]:
             self.assertEqual(el.parse_utc(text), want, text)
+
+    def test_zone_offset_keeps_the_sign_of_half_hours(self):
+        self.assertEqual(el.zone_offset("UTC-0:30"), -0.5)
+        self.assertEqual(el.zone_offset("GMT+5:30"), 5.5)
+        self.assertEqual(el.zone_offset("UTC"), 0)
+
+    def test_range_needs_a_sign(self):
+        self.assertIsNone(el.TZ_RANGE.search("UTC 9 10 to UTC 12"))
+        self.assertIsNotNone(el.TZ_RANGE.search("UTC\u22125 to UTC+2"))
+
+    def test_control_codes_never_reach_the_terminal(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            el.main(["--country", "Kenya", "--location", "Remote\x1b[2J"])
+        self.assertNotIn("\x1b", out.getvalue())
 
     def test_cli_rejects_unreadable_offset(self):
         err = io.StringIO()

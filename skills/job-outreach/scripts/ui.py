@@ -8,6 +8,7 @@ FORCE_COLOR turns them on. Standard library only.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 import unicodedata
@@ -24,6 +25,19 @@ MARKERS = {  # status: (symbol, plain fallback, color)
     "unclear": ("?", "?", "yellow"),
     "info": ("•", "-", "cyan"),
 }
+
+
+CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def strip_control_chars(text: str) -> str:
+    """Drop terminal control codes (a job title could otherwise move the cursor or rewrite the screen)."""
+    return CONTROL_CHARS.sub("", text.replace("\r\n", "\n"))
+
+
+def clean_record(record: dict) -> dict:
+    """The record with control codes removed from its text values."""
+    return {k: strip_control_chars(v) if isinstance(v, str) else v for k, v in record.items()}
 
 
 def _enable_windows_vt(stream) -> bool:

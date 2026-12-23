@@ -42,7 +42,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import Ui  # noqa: E402
+from ui import Ui, clean_record  # noqa: E402
 
 USER_AGENT = "job-outreach-board-fetch"
 TIMEOUT = 60  # Ashby sends full descriptions; large boards can take 30s+
@@ -273,7 +273,7 @@ def fetch_board(board: Board, get_json: Callable[[str], object] = http_get_json,
         raise RuntimeError(f"could not reach {url}: {getattr(exc, 'reason', exc)}") from None
     except json.JSONDecodeError:
         raise RuntimeError(f"unexpected non-JSON response from {url}") from None
-    return PARSERS[board.ats](data, board)
+    return [Posting(**clean_record(asdict(p))) for p in PARSERS[board.ats](data, board)]
 
 
 # ---------- filtering ----------
@@ -373,11 +373,22 @@ VERDICT_MARK = {"eligible": "ok", "not eligible": "no", "unclear": "unclear"}
 GHOST_MARK = {"fresh": "ok", "aging": "warn", "likely ghost": "no", "unknown": "unclear"}
 
 
+PAY_PERIODS = {"month": "/mo", "week": "/wk", "day": "/day", "dai": "/day", "hour": "/hr"}
+PAY_PERIOD = re.compile(r"\b(month|week|day|dai|hour)(?:ly)?\b", re.IGNORECASE)
+
+
+def _pay_note(match: re.Match) -> str:
+    """Keep only the pay period from a note such as '(Monthly Salary)'; yearly is the default and is dropped."""
+    period = PAY_PERIOD.search(match.group(0))
+    return PAY_PERIODS[period.group(1).lower()] if period else ""
+
+
 def short_pay(salary: str) -> str:
     """'USD 405,000-485,000 (Annual Salary)' -> 'USD 405K-485K' for the table; JSON keeps the full text."""
     if not salary:
         return ""
-    text = re.sub(r"\s*\([^)]*\)|\s+per\s+year\b|\s*[•·|].*$", "", salary, flags=re.IGNORECASE)
+    text = re.sub(r"\s*[•·|].*$", "", salary)
+    text = re.sub(r"\s*\([^)]*\)|\s+per\s+(?:year|month|week|day|hour)\b(?:\s+wage)?", _pay_note, text, flags=re.IGNORECASE)
     text = re.sub(r"(\d{1,3}(?:,\d{3})+)(?:\.\d+)?",
                   lambda m: (f"{int(m.group(1).replace(',', '')) / 1000:g}K"), text)
     return re.sub(r"\s*[-–]\s*", "-", text).strip()

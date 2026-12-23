@@ -123,14 +123,20 @@ US_STATE_NAMES = _names(
     "Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, North Carolina, "
     "North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, "
     "Texas, Utah, Vermont, Virginia, West Virginia, Wisconsin, Wyoming")
-# US state codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
+# State and province codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
 COUNTRY_CODES = {
     "AL": "Albania", "AR": "Argentina", "AZ": "Azerbaijan", "CA": "Canada", "CO": "Colombia", "DE": "Germany",
     "GA": "Gabon", "ID": "Indonesia", "IL": "Israel", "IN": "India", "LA": "Laos", "MA": "Morocco", "MD": "Moldova",
-    "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "PA": "Panama", "SC": "Seychelles",
-    "SD": "Sudan", "TN": "Tunisia",
+    "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "NL": "Netherlands", "PA": "Panama", "PE": "Peru",
+    "SC": "Seychelles", "SD": "Sudan", "SK": "Slovakia", "TN": "Tunisia",
 }
+# Cities whose own region code looks like a US state: Western Australia, Tamil Nadu, Milano, Distrito Capital.
+LOCAL_CODES = {"perth": "WA", "chennai": "TN", "milan": "MI", "bogota": "DC", "bogotá": "DC"}
+# Codes also written alone for a city, so "London, NY" may be a list of two offices.
+CITY_CODES = {"NY", "LA", "DC"}
 CA_PROVINCES = _names("ON, BC, QC, AB, MB, NS, NB, NL, PE, SK")
+CA_PROVINCE_NAMES = _names(
+    "Ontario, British Columbia, Quebec, Alberta, Manitoba, Nova Scotia, New Brunswick, Saskatchewan")
 
 
 def _build_lookup() -> dict[str, str]:
@@ -142,6 +148,8 @@ def _build_lookup() -> dict[str, str]:
             lookup.setdefault(city.lower(), country)
     for state in US_STATE_NAMES:
         lookup.setdefault(state.lower(), "United States")
+    for province in CA_PROVINCE_NAMES:
+        lookup.setdefault(province.lower(), "Canada")
     return lookup
 
 
@@ -152,17 +160,33 @@ _NAME_RE = re.compile(r"(?<![\w.])(" + "|".join(re.escape(n) for n in _NAMES_BY_
 _CASE_SENSITIVE = {"us", "u.s", "uk", "uae", "ksa", "eu", "drc", "anz", "apac", "emea", "mena", "latam", "dach", "usa"}
 _STATE_RE = re.compile(r",\s*(" + "|".join(US_STATES) + r")\b")
 _PROVINCE_RE = re.compile(r",\s*(" + "|".join(CA_PROVINCES) + r")\b")
+_REGION_NAME_RE = re.compile(r",\s*(?:" + "|".join(US_STATE_NAMES + CA_PROVINCE_NAMES) + r")\b", re.IGNORECASE)
+_CITY_KEYS = {city.lower() for cities in CITIES.values() for city in cities} - {c.lower() for c in COUNTRIES}
 _CAN_RE = re.compile(r"[,(]\s*CAN\b")  # "Ontario, CAN"; a bare "CAN" is too often just the word
 
 
-def _names_us_state(text: str) -> bool:
-    """True if a ", XX" code is a US state rather than the code of a country already named beside it."""
+def _names_region(text: str, code_re: re.Pattern[str]) -> bool:
+    """True if a ", XX" code is a state or province, not the code of a place already named beside it."""
     for part in re.split(r"[;|/\n]", text):
-        for m in _STATE_RE.finditer(part):
-            country = COUNTRY_CODES.get(m.group(1))
-            if country is None or country not in find_places(part[:m.start()]):
+        for m in code_re.finditer(part):
+            code, before = m.group(1), part[:m.start()]
+            if any(code == local and before.lower().endswith(city) for city, local in LOCAL_CODES.items()):
+                continue
+            country = COUNTRY_CODES.get(code)
+            if country is None or country not in find_places(before):
                 return True
     return False
+
+
+def _is_namesake(city: str, after: str) -> bool:
+    """True if the state or province after a city puts it in another country: "Cambridge, MA", "London, Ontario"."""
+    if _REGION_NAME_RE.match(after):
+        return True
+    m = _STATE_RE.match(after) or _PROVINCE_RE.match(after)
+    if not m:
+        return False
+    code = m.group(1)
+    return code not in CITY_CODES and LOCAL_CODES.get(city) != code and COUNTRY_CODES.get(code) != LOOKUP[city]
 
 
 def find_places(text: str) -> set[str]:
@@ -175,12 +199,14 @@ def find_places(text: str) -> set[str]:
             continue
         if key == "america" and re.search(r"\b(?:north|south|latin|central)\s+$", text[:m.start()], re.IGNORECASE):
             continue
+        if key in _CITY_KEYS and _is_namesake(key, text[m.end():]):
+            continue  # the state or province is counted below
         places.add(LOOKUP[key])
     if _CAN_RE.search(text or ""):
         places.add("Canada")
-    if _names_us_state(text or ""):
+    if _names_region(text or "", _STATE_RE):
         places.add("United States")
-    if _PROVINCE_RE.search(text or ""):
+    if _names_region(text or "", _PROVINCE_RE):
         places.add("Canada")
     return places
 

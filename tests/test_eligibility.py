@@ -114,6 +114,28 @@ class GeoTest(unittest.TestCase):
         self.assertEqual(geo.find_places("Wilmington, DE"), {"United States"})
         self.assertEqual(geo.find_places("Fresno, CA"), {"United States"})
 
+    def test_state_or_province_decides_which_city_is_meant(self):
+        for text, country in {
+            "Cambridge, MA": "United States", "Cambridge, Massachusetts": "United States", "Dublin, OH": "United States",
+            "Dublin, CA": "United States", "Vancouver, WA": "United States", "Boston, MA": "United States",
+            "London, ON": "Canada", "London, Ontario": "Canada", "London, ON, CA": "Canada", "Vancouver, BC": "Canada",
+            "Cambridge, UK": "United Kingdom", "London": "United Kingdom", "Amsterdam, NL": "Netherlands",
+            "Perth, WA": "Australia", "Chennai, TN": "India", "Milan, MI": "Italy", "Singapore": "Singapore",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(geo.find_places(text), {country})
+
+    def test_both_places_count_in_a_list(self):
+        both = {"United Kingdom", "United States"}
+        for text in ("London, NY", "London, New York", "London; Cambridge, MA", "Cambridge, UK / Cambridge, MA"):
+            with self.subTest(text):
+                self.assertEqual(geo.find_places(text), both)
+
+    def test_uk_candidate_is_not_cleared_for_cambridge_massachusetts(self):
+        candidate = el.Candidate(country="United Kingdom")
+        self.assertEqual(el.check(candidate, "Cambridge, MA").verdict, NO)
+        self.assertEqual(el.check(candidate, "Cambridge, UK").verdict, OK)
+
     def test_regions(self):
         self.assertTrue(geo.covers({"EMEA"}, "Ethiopia"))
         self.assertTrue(geo.covers({"Africa"}, "Ethiopia"))

@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 - Eligibility check: "Berlin, DE", "Bangalore, IN" and "Toronto, CA" no longer also count as the United States.
+- Eligibility check: "Cambridge, MA" and "London, ON" no longer also count as the UK, and "Amsterdam, NL" no longer also counts as Canada.
 - Eligibility check: offering green card sponsorship, or welcoming "US citizens and non-citizens", no longer counts as requiring US status. "Unable to sponsor visas for all roles" is now unclear (?) instead of open to you (✓). Half-hour offsets such as UTC-0:30 keep their sign.
 - Board fetcher: monthly, weekly, daily and hourly pay is marked in the table ("USD 5K-7K/mo") instead of looking yearly.
 - Text from job boards can no longer send control codes to your terminal.

@@ -10,6 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "job-outreach"
 sys.path.insert(0, str(SKILL / "scripts"))
+import cv_markdown  # noqa: E402
+import font_metrics  # noqa: E402
+import pdf_writer  # noqa: E402
 import render  # noqa: E402
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -62,20 +65,20 @@ class PdfTest(unittest.TestCase):
 
     def test_lines_fit_the_margins(self):
         for look in render.STYLES.values():
-            width = render.PDF_PAPER["a4"][0] - 2 * look["margin"] - render.BULLET_INDENT
-            for line in render.wrap(render.inline(CV.replace("\n", " ")), 10, width, look["family"]):
-                used = sum(render.text_width(t, 10, look["family"], v) for t, v in line)
+            width = pdf_writer.PDF_PAPER["a4"][0] - 2 * look.margin - pdf_writer.BULLET_INDENT
+            for line in pdf_writer.wrap(cv_markdown.inline(CV.replace("\n", " ")), 10, width, look.family):
+                used = sum(font_metrics.text_width(t, 10, look.family, v) for t, v in line)
                 self.assertLessEqual(used, width + 0.01)
 
     def test_letter_detection_and_paper(self):
-        self.assertTrue(render.is_letter(render.parse(LETTER)[0]))
-        self.assertFalse(render.is_letter(render.parse(CV)[0]))
+        self.assertTrue(cv_markdown.is_letter(cv_markdown.parse(LETTER)[0]))
+        self.assertFalse(cv_markdown.is_letter(cv_markdown.parse(CV)[0]))
         self.assertIn(b"/MediaBox [0 0 612.00 792.00]", build(LETTER, ".pdf", paper="letter"))
 
     def test_fonts_have_unicode_map(self):
         data = build("# Zoë\n\nZürich · “quoted” – café’s €40k • ok", ".pdf")
         self.assertEqual(data.count(b"/ToUnicode"), 3)  # regular, bold, italic
-        cmap = render.to_unicode_cmap()
+        cmap = pdf_writer.to_unicode_cmap()
         for code, char in [(0xB7, "·"), (0x95, "•"), (0x92, "’"), (0x80, "€"), (0xEB, "ë")]:
             self.assertIn(b"<%02X> <%04X>" % (code, ord(char)), cmap)
 
@@ -86,9 +89,9 @@ class PdfTest(unittest.TestCase):
 
     def test_link_detection(self):
         for word in ["Node.js", "99.9%", "ASP.NET", "e.g.", "40,000", "FastAPI"]:
-            self.assertIsNone(render.link_target(word), word)
-        self.assertEqual(render.link_target("github.com/me."), "https://github.com/me")
-        self.assertEqual(render.link_target("https://x.dev"), "https://x.dev")
+            self.assertIsNone(pdf_writer.link_target(word), word)
+        self.assertEqual(pdf_writer.link_target("github.com/me."), "https://github.com/me")
+        self.assertEqual(pdf_writer.link_target("https://x.dev"), "https://x.dev")
 
     def test_escaping(self):
         self.assertIn("(parens)", pdf_text(build("Uses (parens) and a back\\slash.", ".pdf")))
@@ -96,7 +99,7 @@ class PdfTest(unittest.TestCase):
 
 class ParseTest(unittest.TestCase):
     def test_blocks(self):
-        blocks, title = render.parse(CV)
+        blocks, title = cv_markdown.parse(CV)
         self.assertEqual(title, "Sam Rivera")
         self.assertEqual([s for s, _ in blocks][:5], ["Title", "Header", "Header", "Header", "Header"])
         self.assertIn(("Entry", "Backend Engineer · Paylane\tJan 2024 – Present"), blocks)
@@ -105,14 +108,14 @@ class ParseTest(unittest.TestCase):
         self.assertIn(("Normal", "**Frameworks:** FastAPI, Django"), blocks)
 
     def test_letter_header_ends_at_blank_line(self):
-        styles = [s for s, _ in render.parse(LETTER)[0]]
+        styles = [s for s, _ in cv_markdown.parse(LETTER)[0]]
         self.assertEqual(styles[:3], ["Title", "Header", "Header"])
         self.assertTrue(all(s == "Normal" for s in styles[3:]))
 
     def test_header_line_kinds(self):
-        self.assertEqual(render.header_line("**Backend Engineer**")[1], "bold")
-        self.assertEqual(render.header_line("Nairobi · sam@example.com")[1], "grey")
-        self.assertEqual(render.header_line("github.com/example")[1], "plain")
+        self.assertEqual(cv_markdown.header_line("**Backend Engineer**")[1], "bold")
+        self.assertEqual(cv_markdown.header_line("Nairobi · sam@example.com")[1], "grey")
+        self.assertEqual(cv_markdown.header_line("github.com/example")[1], "plain")
 
 
 class StyleTest(unittest.TestCase):
@@ -127,8 +130,8 @@ class StyleTest(unittest.TestCase):
         date = "Jan 2024 – Present".encode("cp1252")
         m = re.search(rb"BT ([0-9.]+) ([0-9.]+) Td\s+[0-9. ]+rg\s+/F1 ([0-9.]+) Tf \(" + re.escape(date) + rb"\) Tj", data)
         self.assertIsNotNone(m)
-        right_edge = render.PDF_PAPER["a4"][0] - render.STYLES["classic"]["margin"]
-        width = render.text_width("Jan 2024 – Present", float(m.group(3)), "times")
+        right_edge = pdf_writer.PDF_PAPER["a4"][0] - render.STYLES["classic"].margin
+        width = font_metrics.text_width("Jan 2024 – Present", float(m.group(3)), "times")
         self.assertAlmostEqual(float(m.group(1)) + width, right_edge, delta=1.0)
 
 
@@ -184,7 +187,7 @@ class InputTest(unittest.TestCase):
     def test_rejects_tables_images_and_unknown_formats(self):
         for bad in ["| a | b |", "![me](me.png)"]:
             with self.assertRaises(ValueError):
-                render.parse(bad)
+                cv_markdown.parse(bad)
         with self.assertRaises(ValueError):
             build("# A", ".txt")
 

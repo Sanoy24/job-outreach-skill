@@ -1,21 +1,4 @@
-"""Ghost-job radar: is this posting likely to lead to a hire, or is it stale, reposted or a talent pool?
-
-Signals, all of them hints rather than proof:
-- Age: how long the role has been open. The posted date, or how long it has been in your own
-  board history if that is longer (companies reset posted dates when they repost).
-- Reposts: the same role (company, title, location) coming back under a new ID, or its
-  posted date moving forward while it stayed open.
-- Talent-pool wording: "general application", "talent community", "always looking".
-- A shrinking company: its open roles down sharply over recent weeks.
-
-History comes from `fetch_boards.py --snapshot DIR`, which saves each run as DIR/YYYY-MM-DD.csv.
-With no history, only age and wording are used, and the output says so.
-
-    python ghost_radar.py --history board-history --postings postings.json
-    python ghost_radar.py --history board-history            # judge the latest snapshot
-
-Standard library only. Python 3.10+.
-"""
+"""Flag postings that are stale, reposted or talent pools, using saved board history."""
 
 from __future__ import annotations
 
@@ -24,6 +7,7 @@ import csv
 import json
 import re
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -157,7 +141,7 @@ def say_age(days: int) -> str:
     return "1 year" if years == 1 else f"{years:g} years"
 
 
-def shrinking(history: History, company: str, today: date) -> str:
+def shrinking(history: History, company: str) -> str:
     """'open roles down 45% in 6 weeks' when the company's board shrank sharply, else ''."""
     counts = history.counts.get(company) or {}
     if len(counts) < 2:
@@ -175,68 +159,65 @@ def shrinking(history: History, company: str, today: date) -> str:
     return ""
 
 
+def _repost_signal(posting: dict, sightings: dict[str, Sighting], age: int | None, tracked: int | None,
+                   today: date) -> tuple[int, str]:
+    """How often the role was reposted, and the signal text."""
+    mine = sightings.get(posting_key(posting))
+    my_first = mine.first_seen if mine else today.isoformat()
+    earlier = sum(1 for key, s in sightings.items() if key != posting_key(posting) and s.last_seen < my_first)
+    if earlier:
+        return earlier, "reposted " + {1: "once", 2: "twice"}.get(earlier, f"{earlier} times") + " under a new ID"
+    if mine and len(mine.posted) > 1:
+        return 1, f"date reset from {mine.posted[0]}"
+    if age is not None and tracked is not None and tracked > age + 14:
+        # Seen before the date it claims: the date was reset before our first look.
+        return 1, f"listed {say_age(tracked)}, dated {say_age(age)}"
+    return 0, ""
+
+
+def _age_signal(age: int | None) -> tuple[float, str]:
+    """Tech roles often take one to three months to fill, so age counts only after 90 days.
+
+    Past two years a listing is evergreen, not a vacancy someone is filling now.
+    """
+    if age is None or age <= 90:
+        return 0, ""
+    if age > 730:
+        return GHOST_AT, f"open {say_age(age)}: evergreen"
+    return (2 if age > 180 else 1), f"open {say_age(age)}"
+
+
+def _wording_signal(title: str, text: str) -> tuple[float, str]:
+    if TITLE_POOL.search(title):
+        return 3, "talent-pool title"
+    m = TEXT_POOL.search(text)
+    return (1, f"talent-pool wording: \u201c{m.group(0)}\u201d") if m else (0, "")
+
+
 def check(posting: dict, history: History, today: date | None = None) -> Verdict:
     today = today or date.today()
-    title, text = posting.get("title", ""), posting.get("description", "") or ""
-    score, signals = 0.0, []
-
-    # How long it has really been open: the posted date, or our own history if that goes further back.
+    company, title = posting.get("company", ""), posting.get("title", "")
+    sightings = history.roles.get(role_key(company, title, posting.get("location", "")), {})
     age = _days(posting.get("posted") or "", today)
-    reposts = 0
-    sightings = history.roles.get(role_key(posting.get("company", ""), title, posting.get("location", ""))) or {}
-    mine = sightings.get(posting_key(posting))
     first_seen = min((s.first_seen for s in sightings.values()), default="")
     tracked = _days(first_seen, today) if first_seen else None
-    my_first = mine.first_seen if mine else today.isoformat()
-    earlier = [s for k, s in sightings.items() if k != posting_key(posting) and s.last_seen < my_first]
-    if earlier:
-        reposts = len(earlier)
-        signals.append("reposted " + {1: "once", 2: "twice"}.get(reposts, f"{reposts} times") + " under a new ID")
-    elif mine is not None and len(mine.posted) > 1:
-        reposts = 1
-        signals.append(f"date reset from {mine.posted[0]}")
-    elif age is not None and tracked is not None and tracked > age + 14:
-        reposts = 1  # we saw it before the date it claims: the date was reset before our first look
-        signals.append(f"listed {say_age(tracked)}, dated {say_age(age)}")
+
+    reposts, repost_text = _repost_signal(posting, sightings, age, tracked, today)
     if tracked is not None and (age is None or tracked > age):
-        age = tracked
-    score += min(reposts, 2)
-
-    if age is not None:
-        # Tech roles often take one to three months to fill, so age counts only after 90 days.
-        # Past two years a listing is evergreen, not a vacancy someone is filling now.
-        if age > 730:
-            score += GHOST_AT
-            signals.insert(0, f"open {say_age(age)}: evergreen")
-        elif age > 90:
-            score += 2 if age > 180 else 1
-            signals.insert(0, f"open {say_age(age)}")
-
-    if TITLE_POOL.search(title):
-        score += 3
-        signals.append("talent-pool title")
-    elif (m := TEXT_POOL.search(text)):
-        score += 1
-        signals.append(f"talent-pool wording: \u201c{m.group(0)}\u201d")
-
-    shrink = shrinking(history, posting.get("company", ""), today)
-    if shrink:
-        score += 0.5
-        signals.append(shrink)
+        age = tracked  # our own history goes back further than the posted date
+    shrink_text = shrinking(history, company)
+    found = [_age_signal(age), (min(reposts, 2), repost_text),
+             _wording_signal(title, posting.get("description") or ""), (0.5 if shrink_text else 0, shrink_text)]
+    score = sum(points for points, _ in found)
+    signals = [text for _, text in found if text]
 
     if score >= GHOST_AT:
-        verdict = GHOST
-    elif score >= AGING_AT:
-        verdict = AGING
-    elif age is None:
+        return Verdict(GHOST, "; ".join(signals[:2]), signals, age, reposts)
+    if score >= AGING_AT:
+        return Verdict(AGING, "; ".join(signals[:2]), signals, age, reposts)
+    if age is None:
         return Verdict(UNKNOWN, "no posting date and not in your history yet", signals, None, reposts)
-    else:
-        verdict = FRESH
-    if verdict == FRESH:
-        reason = f"posted {say_age(age)} ago" if age else "posted today"
-    else:
-        reason = "; ".join(signals[:2])
-    return Verdict(verdict, reason, signals, age, reposts)
+    return Verdict(FRESH, f"posted {say_age(age)} ago" if age else "posted today", signals, age, reposts)
 
 
 # ---------- output ----------
@@ -258,7 +239,7 @@ def history_note(history: History, short: bool = False) -> str:
 
 
 def summary_parts(verdicts: list[Verdict]) -> list[tuple[str, str]]:
-    n = {k: sum(1 for v in verdicts if v.verdict == k) for k in MARK}
+    n = Counter(v.verdict for v in verdicts)
     parts = [("ok", f"{n[FRESH]} fresh"), ("warn", f"{n[AGING]} aging"), ("no", f"{n[GHOST]} likely ghost")]
     if n[UNKNOWN]:
         parts.append(("unclear", f"{n[UNKNOWN]} no date"))
@@ -284,7 +265,7 @@ def render_table(results: list[tuple[dict, Verdict]], ui: Ui, history: History) 
     return "\n".join(out)
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Flag postings that are stale, reposted or talent pools.")
     ap.add_argument("--history", help="folder of snapshots from fetch_boards.py --snapshot")
     ap.add_argument("--postings", help="JSON from fetch_boards.py --format json ('-' for stdin); "
@@ -292,20 +273,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show", choices=["all", "fresh", "aging", "ghost"], default="all")
     ap.add_argument("--today", help=argparse.SUPPRESS)  # YYYY-MM-DD, for tests
     ap.add_argument("--format", choices=["table", "json"], default="table")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def read_postings(source: str | None, directory: str | None, history: History) -> list[dict]:
+    """Postings from a JSON file or stdin, or else from the latest snapshot."""
+    if source:
+        return json.loads(sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8"))
+    if history.empty or not directory:
+        raise ValueError("give --postings, or --history with at least one snapshot")
+    with (Path(directory) / f"{history.days[-1]}.csv").open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     utf8_output()
     try:
         today = date.fromisoformat(args.today) if args.today else date.today()
         history = load_history(args.history)
-        if args.postings:
-            raw = sys.stdin.read() if args.postings == "-" else Path(args.postings).read_text(encoding="utf-8")
-            postings = json.loads(raw)
-        elif not history.empty:
-            with (Path(args.history) / f"{history.days[-1]}.csv").open(encoding="utf-8", newline="") as fh:
-                postings = list(csv.DictReader(fh))
-        else:
-            raise ValueError("give --postings, or --history with at least one snapshot")
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        postings = read_postings(args.postings, args.history, history)
+    except (OSError, ValueError) as exc:  # a JSON error is a ValueError
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

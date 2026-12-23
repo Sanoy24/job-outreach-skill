@@ -152,7 +152,7 @@ class ShrinkTest(HistoryCase):
     def test_small_boards_are_ignored(self):
         self.write(42, [job(str(i), title=f"Role {i}") for i in range(3)])
         self.write(0, [job("1", title="Role 1")])
-        self.assertEqual(gr.shrinking(gr.load_history(self.dir), "Acme", TODAY), "")
+        self.assertEqual(gr.shrinking(gr.load_history(self.dir), "Acme"), "")
 
 
 class SnapshotTest(HistoryCase):

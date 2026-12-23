@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
 import eligibility as el  # noqa: E402
 import geo  # noqa: E402
+import time_zones  # noqa: E402
 
 ADDIS = el.Candidate(country="Ethiopia", utc=3, authorized={"Ethiopia"}, remote=True, relocation=True)
 OK, NO, UNCLEAR = el.ELIGIBLE, el.NOT_ELIGIBLE, el.UNCLEAR
@@ -181,16 +182,16 @@ class ParseUtcTest(unittest.TestCase):
     def test_forms(self):
         for text, want in [("UTC+3", 3), ("GMT-5:30", -5.5), ("+3", 3), ("3", 3), ("-0:30", -0.5), ("UTC", 0),
                            ("East Africa Time (UTC+3)", 3), ("+5:45", 5.75), ("nonsense", None)]:
-            self.assertEqual(el.parse_utc(text), want, text)
+            self.assertEqual(time_zones.parse_utc(text), want, text)
 
     def test_zone_offset_keeps_the_sign_of_half_hours(self):
-        self.assertEqual(el.zone_offset("UTC-0:30"), -0.5)
-        self.assertEqual(el.zone_offset("GMT+5:30"), 5.5)
-        self.assertEqual(el.zone_offset("UTC"), 0)
+        self.assertEqual(time_zones.zone_offset("UTC-0:30"), -0.5)
+        self.assertEqual(time_zones.zone_offset("GMT+5:30"), 5.5)
+        self.assertEqual(time_zones.zone_offset("UTC"), 0)
 
     def test_range_needs_a_sign(self):
-        self.assertIsNone(el.TZ_RANGE.search("UTC 9 10 to UTC 12"))
-        self.assertIsNotNone(el.TZ_RANGE.search("UTC\u22125 to UTC+2"))
+        self.assertIsNone(time_zones.TZ_RANGE.search("UTC 9 10 to UTC 12"))
+        self.assertIsNotNone(time_zones.TZ_RANGE.search("UTC\u22125 to UTC+2"))
 
     def test_control_codes_never_reach_the_terminal(self):
         out = io.StringIO()

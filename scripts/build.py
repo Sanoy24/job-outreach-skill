@@ -1,8 +1,4 @@
-"""Build the uploadable skill zip at dist/job-outreach-<version>.zip.
-
-The zip holds one folder, job-outreach/, with SKILL.md inside it. That is the
-layout the Claude app expects when you upload a skill.
-"""
+"""Build the uploadable skill zip at dist/job-outreach-<version>.zip."""
 
 from __future__ import annotations
 

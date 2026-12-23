@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "job-outreach"
 sys.path.insert(0, str(SKILL / "scripts"))
-import cv_check  # noqa: E402
+import cv_check
 
 EXAMPLE = (SKILL / "examples" / "example-cv.md").read_text(encoding="utf-8")
 

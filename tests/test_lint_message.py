@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
-import lint_message as lm  # noqa: E402
-import writing_rules  # noqa: E402
+import lint_message as lm
+import writing_rules
 
 GOOD_EMAIL = """Subject: Backend Engineer (Python)
 
@@ -200,7 +200,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(data["findings"][0]["rule"], "questions")
 
     def test_stdin_is_read_as_utf8(self):
-        fake_stdin = io.TextIOWrapper(io.BytesIO("Hi — there.".encode("utf-8")), encoding="cp1252")
+        fake_stdin = io.TextIOWrapper(io.BytesIO("Hi — there.".encode()), encoding="cp1252")
         out = io.StringIO()
         with unittest.mock.patch.object(sys, "stdin", fake_stdin), redirect_stdout(out):
             code = lm.main(["--channel", "dm"])

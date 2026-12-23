@@ -10,10 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "job-outreach"
 sys.path.insert(0, str(SKILL / "scripts"))
-import cv_markdown  # noqa: E402
-import font_metrics  # noqa: E402
-import pdf_writer  # noqa: E402
-import render  # noqa: E402
+import cv_markdown
+import font_metrics
+import pdf_writer
+import render
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 CV = (SKILL / "examples" / "example-cv.md").read_text(encoding="utf-8")

@@ -9,13 +9,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import eligibility  # noqa: E402
-import ghost_radar  # noqa: E402
-from boards import Board, Posting, fetch_board, parse_board, read_companies  # noqa: E402
-from leads import Lead, as_dict, render_csv, render_json, render_table  # noqa: E402
-from tracker import Tracked, normalize, normalize_url, read_tracked  # noqa: E402
-from ui import Ui, utf8_output  # noqa: E402
-from web import FetchError, GetJson, http_get_json  # noqa: E402
+import eligibility
+import ghost_radar
+from boards import Board, Posting, fetch_board, parse_board, read_companies
+from leads import Lead, as_dict, render_csv, render_json, render_table
+from tracker import Tracked, normalize, normalize_url, read_tracked
+from ui import Ui, utf8_output
+from web import FetchError, GetJson, http_get_json
 
 USER_AGENT = "job-outreach-board-fetch"
 TIMEOUT = 60  # Ashby sends full descriptions; large boards can take 30s+

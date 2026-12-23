@@ -10,8 +10,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import geo  # noqa: E402
-from posting_facts import (  # noqa: E402
+import geo
+from posting_facts import (
     HYBRID,
     REMOTE_WORD,
     WORLDWIDE,
@@ -20,8 +20,8 @@ from posting_facts import (  # noqa: E402
     requires_us_person,
     sentences,
 )
-from time_zones import parse_utc, time_zone_check  # noqa: E402
-from ui import Ui, clean_record, utf8_output  # noqa: E402
+from time_zones import parse_utc, time_zone_check
+from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
 

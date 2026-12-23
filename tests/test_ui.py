@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
-import ui as ui_mod  # noqa: E402
+import ui as ui_mod
 
 
 class FakeTty(io.StringIO):

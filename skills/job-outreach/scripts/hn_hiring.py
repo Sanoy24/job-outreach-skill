@@ -16,9 +16,9 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tracker import Tracked, normalize, normalize_url, read_tracked  # noqa: E402
-from ui import strip_control_chars, utf8_output  # noqa: E402
-from web import FetchError, GetJson, fetch_json, http_get_json  # noqa: E402
+from tracker import Tracked, normalize, normalize_url, read_tracked
+from ui import strip_control_chars, utf8_output
+from web import FetchError, GetJson, fetch_json, http_get_json
 
 API = "https://hn.algolia.com/api/v1"
 USER_AGENT = "job-outreach-hn-helper"

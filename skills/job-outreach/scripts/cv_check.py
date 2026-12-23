@@ -11,8 +11,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import utf8_output  # noqa: E402
-from writing_rules import (  # noqa: E402
+from ui import utf8_output
+from writing_rules import (
     TEMPLATE,
     Finding,
     banned_findings,

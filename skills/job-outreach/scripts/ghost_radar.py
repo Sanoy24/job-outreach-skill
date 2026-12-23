@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import Ui, clean_record, utf8_output  # noqa: E402
+from ui import Ui, clean_record, utf8_output
 
 FRESH, AGING, GHOST, UNKNOWN = "fresh", "aging", "likely ghost", "unknown"
 SNAPSHOT_FIELDS = ["company", "ats", "id", "title", "location", "posted", "url"]
@@ -27,12 +27,12 @@ TITLE_POOL = re.compile(
     r"\btalent\s+(?:pool|community|network|pipeline)\b|\bgeneral\s+(?:application|interest)\b|"
     r"\bfuture\s+(?:opportunit|opening|role)|\bexpression\s+of\s+interest\b|\bopen\s+application\b|"
     r"\bevergreen\b|\bspeculative\b|\bdon['’]t\s+see\s+(?:a|the|your)\s+role\b",
-    re.I)
+    re.IGNORECASE)
 TEXT_POOL = re.compile(
     r"\btalent\s+(?:pool|community|pipeline)\b|\balways\s+(?:looking|on\s+the\s+lookout)\b|"
     r"\bevergreen\s+(?:role|position|requisition|posting|opening)\b|\bno\s+(?:current|immediate)\s+(?:opening|vacanc)|"
     r"\bbuild(?:ing)?\s+(?:a|our)\s+(?:talent\s+)?pipeline\b|\bnot\s+(?:an?\s+)?(?:active|current)\s+(?:opening|vacancy|role)\b",
-    re.I)
+    re.IGNORECASE)
 
 
 @dataclass

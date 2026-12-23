@@ -1,9 +1,4 @@
-"""Countries, regions and place names as job postings use them. Standard library only.
-
-find_places(text) returns the countries and regions a piece of text names, for example
-"San Francisco, CA | London" -> {"United States", "United Kingdom"} and "Remote (EMEA)" -> {"EMEA"}.
-covers(places, country) says whether a country is inside any of those places.
-"""
+"""Countries, regions and place names as job postings use them."""
 
 from __future__ import annotations
 

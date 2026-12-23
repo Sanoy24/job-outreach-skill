@@ -10,10 +10,10 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
-import fetch_boards as fb  # noqa: E402
-import boards  # noqa: E402
-import leads  # noqa: E402
-import tracker  # noqa: E402
+import boards
+import fetch_boards as fb
+import leads
+import tracker
 
 ASHBY = {
     "jobs": [

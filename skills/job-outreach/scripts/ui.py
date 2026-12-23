@@ -1,9 +1,4 @@
-"""Shared terminal output for the job-outreach scripts: tables, status markers, color, links.
-
-Color and clickable links are used only on an interactive terminal. They are off when
-output is piped or redirected, when NO_COLOR is set, or when TERM is "dumb";
-FORCE_COLOR turns them on. Standard library only.
-"""
+"""Terminal output shared by the scripts: tables, status markers, color and links."""
 
 from __future__ import annotations
 

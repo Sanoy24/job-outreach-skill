@@ -101,9 +101,10 @@ class PdfPage:
     links: list[bytes] = field(default_factory=list)
 
 
-class PdfWriter:
-    FONT_KEYS = {"regular": b"F1", "bold": b"F2", "italic": b"F3"}
+FONT_KEYS = {"regular": b"F1", "bold": b"F2", "italic": b"F3"}
 
+
+class PdfWriter:
     def __init__(self, paper: str, look: Look, margin_x: float) -> None:
         self.w, self.h = PDF_PAPER[paper]
         self.look = look
@@ -137,7 +138,7 @@ class PdfWriter:
             if want != current:
                 ops.append(b" %.3f %.3f %.3f rg" % want)
                 current = want
-            ops.append(b" /%s %.2f Tf " % (self.FONT_KEYS[variant], size) + pdf_string(word) + b" Tj")
+            ops.append(b" /%s %.2f Tf " % (FONT_KEYS[variant], size) + pdf_string(word) + b" Tj")
             if target:
                 shown = text_width(word.rstrip(".,;:)"), size, self.family, variant)
                 page.links.append(
@@ -229,7 +230,7 @@ class PdfWriter:
         to_unicode = add(b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream")
         fonts = {v: add(b"<< /Type /Font /Subtype /Type1 /BaseFont /%s /Encoding /WinAnsiEncoding /ToUnicode %d 0 R >>"
                         % (base.encode(), to_unicode)) for v, base in FAMILIES[self.family].items()}
-        font_res = b" ".join(b"/%s %d 0 R" % (self.FONT_KEYS[v], i) for v, i in fonts.items())
+        font_res = b" ".join(b"/%s %d 0 R" % (FONT_KEYS[v], i) for v, i in fonts.items())
         pages_id = len(objects) + 1 + 2 * len(self.pages)
         page_ids = []
         for page in self.pages:

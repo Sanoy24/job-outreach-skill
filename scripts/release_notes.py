@@ -1,13 +1,8 @@
-"""Print one version's section of CHANGELOG.md, for the GitHub release notes.
-
-    python scripts/release_notes.py 2.5.0 > notes.md
-
-Exits with code 1 if the version has no section, so a release never goes out
-without notes.
-"""
+"""Print one version's section of CHANGELOG.md, for the GitHub release notes."""
 
 from __future__ import annotations
 
+import io
 import re
 import sys
 from pathlib import Path
@@ -33,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     if notes is None:
         print(f"error: CHANGELOG.md has no entry for {version}", file=sys.stderr)
         return 1
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     print(notes)
     return 0
 

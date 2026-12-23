@@ -5,10 +5,11 @@ from __future__ import annotations
 import csv
 import html
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from ui import clean_record
@@ -205,7 +206,9 @@ def parse_lever(data: list, board: Board) -> list[Posting]:
     return postings
 
 
-PARSERS = {"ashby": parse_ashby, "greenhouse": parse_greenhouse, "lever": parse_lever, "lever-eu": parse_lever}
+PARSERS: dict[str, Callable[[Any, Board], list[Posting]]] = {
+    "ashby": parse_ashby, "greenhouse": parse_greenhouse, "lever": parse_lever, "lever-eu": parse_lever,
+}
 
 
 def api_url(board: Board, with_text: bool = False) -> str:

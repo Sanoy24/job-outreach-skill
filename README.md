@@ -346,13 +346,12 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
-│   ├── scripts/geo.py           # countries, regions and aliases for the eligibility check
 │   ├── scripts/ghost_radar.py   # stale, reposted and talent-pool postings, from board history
-│   ├── scripts/ui.py            # shared terminal tables, markers and colour
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
 │   ├── scripts/render.py        # Markdown CV or cover letter to a text PDF or .docx
+│   │                            # the other files in scripts/ are shared modules, not commands
 │   └── examples/             # example output cards
 ├── scripts/
 │   ├── validate.py           # package checks (run in CI)

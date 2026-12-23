@@ -11,8 +11,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
-import hn_hiring as hn  # noqa: E402
-import tracker  # noqa: E402
+import hn_hiring as hn
+import tracker
 
 THREADS = {"hits": [
     {"objectID": "300", "title": "Ask HN: Who wants to be hired? (December 2026)", "created_at": "2026-12-01T16:00:00Z"},
@@ -133,7 +133,7 @@ class MainTest(unittest.TestCase):
         self.assertIn("| Visa sponsorship available.", out)
 
     def test_csv(self):
-        code, out, _ = self.run_main(["--query", "visa sponsorship", "--format", "csv"])
+        _, out, _ = self.run_main(["--query", "visa sponsorship", "--format", "csv"])
         header, first = out.splitlines()[:2]
         self.assertEqual(header, "company,headline,posted,url,queries,tracked_company,author,id")
         self.assertTrue(first.startswith("Beta Labs,"))

@@ -8,10 +8,10 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
-import fetch_boards as fb  # noqa: E402
-import boards  # noqa: E402
-import leads  # noqa: E402
-import ghost_radar as gr  # noqa: E402
+import boards
+import fetch_boards as fb
+import ghost_radar as gr
+import leads
 
 TODAY = date(2027, 3, 1)
 
@@ -191,7 +191,7 @@ class CliTest(HistoryCase):
 
     def test_table_and_show(self):
         self.write(0, [job("1", posted=ago(5)), job("2", title="General Application")])
-        code, out = self.run_cli("--history", str(self.dir), "--today", TODAY.isoformat(), "--show", "ghost")
+        _, out = self.run_cli("--history", str(self.dir), "--today", TODAY.isoformat(), "--show", "ghost")
         self.assertIn("General Application", out)
         self.assertNotIn("Backend Engineer", out)
         self.assertIn("1 likely ghost", out)

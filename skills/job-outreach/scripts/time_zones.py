@@ -11,23 +11,23 @@ TZ_ABBR = {"est": -5, "edt": -4, "et": -5, "eastern": -5, "cst": -6, "cdt": -5, 
 TZ_TOKEN = r"(?:(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT)|" + "|".join(sorted(
     (k.upper() for k in TZ_ABBR if len(k) <= 4), key=len, reverse=True)) + r")"
 TZ_RANGE = re.compile(r"(?P<a>(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))\s*(?:to|-|–|—|and|through)\s*"
-                      r"(?P<b>(?:UTC|GMT)?\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))", re.I)
+                      r"(?P<b>(?:UTC|GMT)?\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))", re.IGNORECASE)
 TZ_WITHIN = re.compile(r"(?:within|\+/-|±|plus or minus)\s*(?P<n>\d{1,2})\s*hours?\s*(?:of|from)\s*(?P<z>" + TZ_TOKEN + r")\b")
 TZ_OVERLAP = re.compile(r"(?:overlap|work|available|working)\b[^.\n]{0,60}?\b(?P<z>" + TZ_TOKEN +
-                        r"|U\.?S\.?|US East Coast|US West Coast|European|Europe(?:an)?)\b[^.\n]{0,25}?\b(?:hours|time\s*zone|business hours|working hours)", re.I)
+                        r"|U\.?S\.?|US East Coast|US West Coast|European|Europe(?:an)?)\b[^.\n]{0,25}?\b(?:hours|time\s*zone|business hours|working hours)", re.IGNORECASE)
 # "4 hours of overlap with EST." - no "hours" after the zone, so the pattern above misses it.
 TZ_OVERLAP_WITH = re.compile(r"\boverlap\b[^.\n]{0,20}?\b(?:with|in)\s+(?:the\s+)?(?P<z>" + TZ_TOKEN +
-                             r"|US East Coast|US West Coast)\b", re.I)
+                             r"|US East Coast|US West Coast)\b", re.IGNORECASE)
 
 
 def parse_utc(text: str) -> float | None:
     """'UTC+3', 'GMT-5:30', '+3', '3' or plain 'UTC' -> hours east of UTC."""
     text = (text or "").replace("\u2212", "-")
-    m = (re.search(r"(?:UTC|GMT)\s*([+-]\s*\d{1,2})(?::(\d{2}))?", text, re.I)
+    m = (re.search(r"(?:UTC|GMT)\s*([+-]\s*\d{1,2})(?::(\d{2}))?", text, re.IGNORECASE)
          or re.fullmatch(r"\s*([+-]?\d{1,2})(?::(\d{2}))?\s*", text)
          or re.search(r"\s*([+-]\s*\d{1,2})(?::(\d{2}))?", text))
     if not m:
-        return 0.0 if re.search(r"\b(?:UTC|GMT)\b", text, re.I) else None
+        return 0.0 if re.search(r"\b(?:UTC|GMT)\b", text, re.IGNORECASE) else None
     hours = int(m.group(1).replace(" ", ""))
     minutes = int(m.group(2) or 0)
     return hours + (minutes / 60 if not m.group(1).lstrip().startswith("-") else -minutes / 60)
@@ -89,7 +89,7 @@ def time_zone_check(utc: float | None, sentence: str) -> tuple[bool, str] | None
         if center is not None:
             need = 4.0
             stated = re.search(r"(\d{1,2})\s*(?:\+\s*)?hours?\s+(?:of\s+)?overlap|"
-                               r"overlap\s+(?:of\s+)?(?:at\s+least\s+)?(\d{1,2})", sentence, re.I)
+                               r"overlap\s+(?:of\s+)?(?:at\s+least\s+)?(\d{1,2})", sentence, re.IGNORECASE)
             if stated:
                 need = float(stated.group(1) or stated.group(2))
             if overlap_hours(utc, center) >= need:

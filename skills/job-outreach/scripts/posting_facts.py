@@ -12,53 +12,53 @@ PLACE = r"(?P<place>[^.;:!?\n]{2,90})"
 
 RESTRICT = [  # sentences that limit where the candidate must be
     re.compile(r"\b(?:must|need to|needs to|required to|should|have to)\s+(?:be\s+)?(?:currently\s+)?"
-               r"(?:based|located|living|reside|residing|live|be in)\s+(?:in|within|out of)\s+(?:the\s+)?" + PLACE, re.I),
+               r"(?:based|located|living|reside|residing|live|be in)\s+(?:in|within|out of)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\b(?:open|available|limited|restricted)\s+(?:only\s+)?to\s+(?:candidates|applicants|residents|people|"
                r"those|individuals|employees)?\s*(?:who\s+(?:are|live)\s+)?(?:currently\s+)?(?:based\s+|located\s+|residing\s+)?"
-               r"(?:in|from|of)\s+(?:the\s+)?" + PLACE, re.I),
+               r"(?:in|from|of)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\b(?:can|are able to|will)\s+only\s+(?:hire|employ|consider|accept)\s+(?:applications\s+|candidates\s+|"
-               r"people\s+|employees\s+|applicants\s+)?(?:from|in|who are based in|based in|located in)\s+(?:the\s+)?" + PLACE, re.I),
+               r"people\s+|employees\s+|applicants\s+)?(?:from|in|who are based in|based in|located in)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\bonly\s+(?:accepting|considering|hiring)\s+(?:applications\s+|candidates\s+|applicants\s+)?"
-               r"(?:from|in|based in|located in)\s+(?:the\s+)?" + PLACE, re.I),
+               r"(?:from|in|based in|located in)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\b(?:this|the)\s+(?:role|position|job|opportunity)\s+is\s+(?:a\s+)?(?:fully\s+)?(?:remote\s+)?"
-               r"(?:role\s+|position\s+)?(?:based\s+)?(?:in|within|for candidates in)\s+(?:the\s+)?" + PLACE, re.I),
+               r"(?:role\s+|position\s+)?(?:based\s+)?(?:in|within|for candidates in)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"(?P<place>\b(?:US|U\.S\.|USA|United States|Canada|UK|United Kingdom|EU|Europe|EMEA|North America|"
                r"LATAM|APAC|Americas)\b)[- ](?:only|based only|residents only)\b"),
 ]
 AUTHORIZATION = [
     re.compile(r"\b(?:must|need to|needs to|required to|should)\s+(?:be\s+)?(?:legally\s+)?(?:authori[sz]ed|eligible|"
-               r"permitted|able)\s+to\s+(?:legally\s+)?work\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.I),
-    re.compile(r"\b(?:work|employment)\s+authori[sz]ation\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.I),
-    re.compile(r"\b(?:legally\s+)?authori[sz]ed\s+to\s+work\s+in\s+(?:the\s+)?" + PLACE, re.I),
+               r"permitted|able)\s+to\s+(?:legally\s+)?work\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
+    re.compile(r"\b(?:work|employment)\s+authori[sz]ation\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
+    re.compile(r"\b(?:legally\s+)?authori[sz]ed\s+to\s+work\s+in\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
 ]
 US_PERSON = re.compile(r"\b(?:U\.?S\.?|United States)\s+(?:citizen(?:ship)?|person|national)s?\b|\bsecurity clearance\b|"
-                       r"\b(?:secret|top secret|TS/SCI)\s+clearance\b|\bgreen card\b|\bITAR\b", re.I)
+                       r"\b(?:secret|top secret|TS/SCI)\s+clearance\b|\bgreen card\b|\bITAR\b", re.IGNORECASE)
 # Wording that names citizenship or green cards without requiring them.
 US_PERSON_WELCOME = re.compile(r"\bgreen\s+cards?\s+(?:sponsorship|support|applications?|process(?:ing)?)\b|"
                                r"\bsponsor\w*\b[^.\n]{0,40}\bgreen\s+cards?\b|"
-                               r"\b(?:U\.?S\.?\s+)?citizens?\s+(?:and|or)\s+non[- ]?citizens?\b", re.I)
+                               r"\b(?:U\.?S\.?\s+)?citizens?\s+(?:and|or)\s+non[- ]?citizens?\b", re.IGNORECASE)
 NO_SPONSOR = re.compile(r"\b(?:unable|not able|cannot|can't|can not|do not|don't|does not|doesn't|will not|won't|not)\s+"
                         r"(?:to\s+)?(?:currently\s+)?(?:be\s+able\s+to\s+)?(?:provide|offer|sponsor|support)\b[^.\n]{0,50}"
                         r"\b(?:visa|sponsorship|work permits?|immigration)|\bno\s+(?:visa\s+)?sponsorship\b|"
                         r"\bwithout\s+(?:the\s+need\s+for\s+)?(?:current\s+or\s+future\s+|future\s+)?(?:visa\s+|employment\s+)?"
-                        r"sponsorship\b|\bsponsorship\s+(?:is\s+)?not\s+(?:available|provided|offered)\b", re.I)
+                        r"sponsorship\b|\bsponsorship\s+(?:is\s+)?not\s+(?:available|provided|offered)\b", re.IGNORECASE)
 SPONSOR = re.compile(r"\b(?:visa|green\s+card)\s+sponsorship\b|\bsponsor(?:ship)?\s+(?:is\s+)?(?:available|provided|offered|possible)\b|"
                      r"\bwe\s+(?:will\s+|can\s+|do\s+)?sponsor\b|\bsponsor\s+(?:your\s+|work\s+)?visas?\b|"
-                     r"\brelocation\s+(?:support|assistance|package|help|bonus|stipend)\b|\bhelp\s+(?:you\s+)?relocate\b", re.I)
-NEGATION = re.compile(r"\b(?:no|not|unable|cannot|without)\b|\b\w+n['’]t\b", re.I)
+                     r"\brelocation\s+(?:support|assistance|package|help|bonus|stipend)\b|\bhelp\s+(?:you\s+)?relocate\b", re.IGNORECASE)
+NEGATION = re.compile(r"\b(?:no|not|unable|cannot|without)\b|\b\w+n['’]t\b", re.IGNORECASE)
 # "we sponsor, but not for every role": sponsorship is possible, not guaranteed.
 HEDGE = re.compile(r"\bevery\s+(?:role|position|candidate)\b|\ball\s+(?:roles|positions|candidates)\b|"
                    r"\bcase[- ]by[- ]case\b|\bin\s+some\s+cases\b|\bcertain\s+(?:roles|positions)\b|"
-                   r"\bnot\s+(?:always|guaranteed)\b|\bmay\s+not\s+be\s+able\b", re.I)
+                   r"\bnot\s+(?:always|guaranteed)\b|\bmay\s+not\s+be\s+able\b", re.IGNORECASE)
 # "Unable to sponsor for all roles" can mean none of them or not every one.
-ALL_ROLES = re.compile(r"\ball\s+(?:roles|positions|candidates)\b", re.I)
-PAY_SENTENCE = re.compile(r"\b(?:salary|compensation|pay\s+range|base\s+pay|pay\s+transparency|OTE)\b", re.I)
-HYBRID = re.compile(r"\bhybrid\b|\bin[- ]office\b|\bon[- ]?site\b", re.I)
+ALL_ROLES = re.compile(r"\ball\s+(?:roles|positions|candidates)\b", re.IGNORECASE)
+PAY_SENTENCE = re.compile(r"\b(?:salary|compensation|pay\s+range|base\s+pay|pay\s+transparency|OTE)\b", re.IGNORECASE)
+HYBRID = re.compile(r"\bhybrid\b|\bin[- ]office\b|\bon[- ]?site\b", re.IGNORECASE)
 # Only phrases about where they hire. "Globally distributed team" describes the team, not hiring.
 WORLDWIDE = re.compile(r"\bwork\s+from\s+anywhere\b|\banywhere\s+in\s+the\s+world\b|\bremote[- ]?\(?\s*(?:worldwide|global|"
                        r"anywhere)\b|\b(?:hire|hiring|employ|candidates?|applicants?)\b[^.\n]{0,30}\b(?:worldwide|globally|"
-                       r"anywhere)\b|\bfrom\s+any\s+country\b|\bopen\s+(?:worldwide|globally)\b", re.I)
-REMOTE_WORD = re.compile(r"\bremote\b|\bdistributed\b|\bwork from home\b", re.I)
+                       r"anywhere)\b|\bfrom\s+any\s+country\b|\bopen\s+(?:worldwide|globally)\b", re.IGNORECASE)
+REMOTE_WORD = re.compile(r"\bremote\b|\bdistributed\b|\bwork from home\b", re.IGNORECASE)
 
 
 def place_list(sentence: str, m: re.Match[str]) -> set[str]:
@@ -114,7 +114,7 @@ class PostingFacts:
         refused = NO_SPONSOR.search(sentence)
         if self.sponsors is None and refused and ALL_ROLES.search(sentence):
             self.may_not_sponsor_quote = sentence
-        elif HEDGE.search(sentence) and re.search(r"sponsor|visa", sentence, re.I):
+        elif HEDGE.search(sentence) and re.search(r"sponsor|visa", sentence, re.IGNORECASE):
             self.case_by_case = True
             if self.sponsors is not False:  # quote the hedge: it is the part the candidate needs to see
                 self.sponsors, self.sponsor_quote = True, sentence

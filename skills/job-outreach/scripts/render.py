@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cv_markdown import parse  # noqa: E402
-from docx_writer import render_docx  # noqa: E402
-from looks import STYLES  # noqa: E402
-from pdf_writer import render_pdf  # noqa: E402
+from cv_markdown import parse
+from docx_writer import render_docx
+from looks import STYLES
+from pdf_writer import render_pdf
 
 
 def render(markdown: str, out: Path, paper: str = "a4", style: str = "modern") -> None:

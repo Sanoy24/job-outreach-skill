@@ -8,9 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
-import eligibility as el  # noqa: E402
-import geo  # noqa: E402
-import time_zones  # noqa: E402
+import eligibility as el
+import geo
+import time_zones
 
 ADDIS = el.Candidate(country="Ethiopia", utc=3, authorized={"Ethiopia"}, remote=True, relocation=True)
 OK, NO, UNCLEAR = el.ELIGIBLE, el.NOT_ELIGIBLE, el.UNCLEAR

@@ -1,13 +1,4 @@
-"""Validate the skill package. Exit code 1 on any error.
-
-Checks:
-- SKILL.md frontmatter (name, description) follows the Agent Skills rules and Claude app limits
-- every file path SKILL.md mentions exists in the skill folder
-- every workflow is listed in SKILL.md and wrapped by a Claude Code command
-- the portable skill has no Claude Code specific references
-- CSV template headers match the tables in TRACKER.md
-- versions agree across plugin.json, marketplace.json, CHANGELOG.md and the README badge
-"""
+"""Validate the skill package. Exit code 1 on any error."""
 
 import csv
 import json

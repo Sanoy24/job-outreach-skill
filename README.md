@@ -9,7 +9,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.6.0-blue)
+![Version](https://img.shields.io/badge/version-2.7.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -103,6 +103,8 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--with-text` | Also fetch each posting's full description, its ID and the salary where the board publishes it (included in `--format json`). |
 | `--profile FILE` | Check every posting against your location, work authorization, time zone and what you're open to (reads the Basics in `profile.md`; implies `--with-text`). Postings not open to you are hidden and counted. |
 | `--show-ineligible` | With `--profile`, also list the postings not open to you, with the reason. |
+| `--snapshot DIR` | Save every fetched posting to `DIR/YYYY-MM-DD.csv` and run the ghost-job radar on the results, using that history (implies `--with-text`). Likely ghosts are hidden and counted. |
+| `--show-ghosts` | With `--snapshot`, also list the likely ghosts, with the reason. |
 | `--format table\|csv\|json` | Output format (default `table`). |
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
 
@@ -128,6 +130,38 @@ It understands:
 - hybrid and on-site roles
 
 Pay-range sentences ("this range is for residents of the US") are not read as hiring limits. Use `fetch_boards.py --profile` to run it on every posting from your boards, or pass `--postings` with that script's JSON. Without a profile, use `--country`, `--utc`, `--authorized` and `--open-to`. Keyword rules miss things, so read a ? yourself, and a ✗ when the stakes are high.
+
+## Ghost-job radar: is this job real?
+
+Some postings stay up for months after the role is filled or frozen. Some are reposted to look new, and some are talent pools that no one is hiring from. `ghost_radar.py` marks each posting ✓ fresh, ! aging or ✗ likely ghost, and gives the reason. An example with made-up companies:
+
+```text
+$ python skills/job-outreach/scripts/ghost_radar.py --history board-history --postings found.json
+Is it real?                              Role                           Company         Posted
+✓ posted 4 days ago                      Data Engineer                  Quillstone      2026-12-19
+! Brightloom roles down 40% in 11 weeks  Platform Engineer              Brightloom      2026-12-03
+! reposted once under a new ID           Backend Engineer               Ferncroft       2026-12-17
+✗ open 1.1 years; talent-pool title      Talent Community: Engineering  Ferncroft       2025-11-18
+✗ open 3.6 years: evergreen              Senior Fullstack Engineer      Northwind Labs  2023-05-23
+
+✓ 1 fresh  ! 2 aging  ✗ 2 likely ghost  (history of 2 snapshots over 2 months)
+→ signals, not proof: before tailoring a CV for a ! or ✗, check the role is still being filled
+```
+
+Signals:
+
+| Signal | What counts |
+|---|---|
+| Age | Open more than 90 days, or 180 days. Past two years, a listing is treated as evergreen rather than a role being filled now. |
+| Reposts | The same company, title and location coming back under a new ID, or a posted date that moved forward while the role stayed open. |
+| Talent-pool wording | "General application", "talent community" or "expression of interest" in the title; "always looking" or "evergreen role" in the text. |
+| A shrinking board | The company's open roles down 30% or more within 90 days. |
+
+Age is measured from the posted date or from your own history, whichever goes further back, because a reset date can hide an old role. Up to two years, age alone only gives a !. A ✗ needs a second signal.
+
+No job board shows how a role's listing changed over time, so the radar builds its own history. Run `fetch_boards.py --snapshot <tracker>/board-history/` each time you search. Each run saves every posting it fetched, not only the ones that matched. Reposts and shrinking boards show from the second run on another day. Before that, only age and wording are used, and the output says so.
+
+These are signals, not proof. Before tailoring a CV for a ! or ✗, check the role is still being filled.
 
 ## HN "Who is hiring" helper
 
@@ -313,6 +347,7 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
 │   ├── scripts/geo.py           # countries, regions and aliases for the eligibility check
+│   ├── scripts/ghost_radar.py   # stale, reposted and talent-pool postings, from board history
 │   ├── scripts/ui.py            # shared terminal tables, markers and colour
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules

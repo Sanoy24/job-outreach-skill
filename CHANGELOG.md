@@ -4,6 +4,18 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-23
+
+### Added
+- Ghost-job radar (`scripts/ghost_radar.py`): marks each posting fresh (✓), aging (!) or likely ghost (✗), with the reason. Signals:
+  - age past 90 or 180 days, or past two years (an evergreen listing)
+  - reposts under a new ID, and posted dates reset while the role stayed open
+  - talent-pool wording
+  - a company's board shrinking
+
+  Up to two years, age alone gives only a !; a ✗ needs a second signal.
+- Board fetcher `--snapshot DIR` saves every fetched posting to `DIR/YYYY-MM-DD.csv` and runs the radar using that history. Likely ghosts are hidden and counted; `--show-ghosts` lists them. JSON output gains a `ghost` object.
+
 ## [2.6.0] - 2026-12-23
 
 ### Added

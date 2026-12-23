@@ -208,6 +208,14 @@ It prints only postings not already in the Targets table, newest first. Add `--f
 
 Add `--profile <tracker>/profile.md` to run the eligibility checker on every posting's full text. Postings open to the user come first, then unclear ones; the ones not open to them are hidden and counted (`--show-ineligible` lists them with the reason). With `--format json`, each posting carries an `eligibility` object with `verdict`, `reason` and the quoted `evidence`. The results are still leads: every one goes through the rest of the eligibility gate.
 
+With a local tracker, also add `--snapshot <tracker>/board-history/`. It saves every fetched posting as a dated CSV and runs the ghost-job radar using that history. Each posting gets ✓ fresh, ! aging or ✗ likely ghost, with the reason:
+- age past 90 days, or past two years (an evergreen listing)
+- reposted under a new ID, or a reset posted date
+- talent-pool wording
+- the company's board shrinking
+
+Likely ghosts are hidden and counted (`--show-ghosts` lists them). JSON gains a `ghost` object. For postings from other sources, run `python scripts/ghost_radar.py --history <tracker>/board-history --postings <file.json>`. These are signals, not proof. Mention a ! in the reason column, and never call a role fake.
+
 Sources that work well:
 - ATS job board APIs, filtered by title and location (the script covers these):
   - Ashby: `api.ashbyhq.com/posting-api/job-board/<slug>`

@@ -4,7 +4,7 @@ The tracker is the skill's memory and the only place your personal data lives. E
 
 Pick one of two forms:
 
-- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, either in the folder you work in or in your home folder (`~/job-outreach-tracker/`). The home folder works from anywhere. It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, copied from this folder's templates.
+- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, either in the folder you work in or in your home folder (`~/job-outreach-tracker/`). The home folder works from anywhere. It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, copied from this folder's templates. The board fetch script adds `board-history/`, one CSV per search day, which the ghost-job radar reads.
 - **Online** (the Claude app, or if you prefer a spreadsheet): a spreadsheet or database named exactly **Job outreach tracker** in Google Sheets, Claude Sheets, Notion or Airtable, with one tab per table below. The agent needs a connector that can read and write it.
 
 Keep a local tracker out of git repositories. It holds personal data.

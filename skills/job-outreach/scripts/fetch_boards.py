@@ -348,13 +348,16 @@ def as_dict(p: Posting, with_text: bool) -> dict:
 
 
 def render(postings: list[Posting], fmt: str, with_text: bool = False, stats: str = "",
-           verdicts: dict | None = None, hidden: int = 0) -> str:
+           verdicts: dict | None = None, hidden: int = 0, ghosts: dict | None = None,
+           hidden_ghosts: int = 0) -> str:
     if fmt == "json":
         rows = []
         for p in postings:
             d = as_dict(p, with_text)
             if verdicts is not None:
                 d["eligibility"] = asdict(verdicts[id(p)])
+            if ghosts is not None:
+                d["ghost"] = asdict(ghosts[id(p)])
             rows.append(d)
         return json.dumps(rows, indent=2, ensure_ascii=False)
     if fmt == "csv":
@@ -363,10 +366,11 @@ def render(postings: list[Posting], fmt: str, with_text: bool = False, stats: st
         writer.writeheader()
         writer.writerows(as_dict(p, False) for p in postings)
         return buf.getvalue().rstrip("\n")
-    return render_table(postings, Ui(), stats, verdicts, hidden)
+    return render_table(postings, Ui(), stats, verdicts, hidden, ghosts, hidden_ghosts)
 
 
 VERDICT_MARK = {"eligible": "ok", "not eligible": "no", "unclear": "unclear"}
+GHOST_MARK = {"fresh": "ok", "aging": "warn", "likely ghost": "no", "unknown": "unclear"}
 
 
 def short_pay(salary: str) -> str:
@@ -380,16 +384,20 @@ def short_pay(salary: str) -> str:
 
 
 def render_table(postings: list[Posting], ui: Ui, stats: str = "", verdicts: dict | None = None,
-                 hidden: int = 0) -> str:
+                 hidden: int = 0, ghosts: dict | None = None, hidden_ghosts: int = 0) -> str:
     detail = ui.style(f"  ({stats})", "grey") if stats else ""
     if not postings:
         return f"{ui.marker('info')} No new matching roles{detail}" + "\n" + ui.hint(
             "widen the search: fewer --title words, drop --since, or add boards to companies.csv")
-    def verdict(p):
-        status = VERDICT_MARK[verdicts[id(p)].verdict]
-        reason = verdicts[id(p)].reason
+    def marked(status: str, reason: str):
         return (f"{ui.symbol(status)} {reason}", f"{ui.marker(status)} {reason}",
                 lambda t: ui.marker(status) + t[1:])
+
+    def verdict(p):
+        return marked(VERDICT_MARK[verdicts[id(p)].verdict], verdicts[id(p)].reason)
+
+    def real(p):
+        return marked(GHOST_MARK[ghosts[id(p)].verdict], ghosts[id(p)].reason)
 
     def role(p):
         return (p.title, ui.link(ui.style(p.title, "bold"), p.url), lambda t: ui.link(ui.style(t, "bold"), p.url))
@@ -402,12 +410,14 @@ def render_table(postings: list[Posting], ui: Ui, stats: str = "", verdicts: dic
     # (header, cell, widest). With a verdict, Location is left out: the reason already says where.
     columns = [
         ("Can you get it?", verdict, 48) if verdicts is not None else None,
+        ("Is it real?", real, 34) if ghosts is not None else None,
         ("Role", role, 46),
         ("Company", lambda p: p.company, 20),
         ("Location", lambda p: p.location or ("Remote" if p.remote else "not listed"), 30)
         if verdicts is None else None,
         ("Pay", pay, 16) if any(p.salary for p in postings) else None,
-        ("Posted", lambda p: (p.posted or "-", ui.style(p.posted or "-", "grey")), 10),
+        ("Posted", lambda p: (p.posted or "-", ui.style(p.posted or "-", "grey")), 10)
+        if ghosts is None else None,  # the radar's reason already says how old it is
     ]
     columns = [c for c in columns if c]
     headers = [c[0] for c in columns]
@@ -420,23 +430,41 @@ def render_table(postings: list[Posting], ui: Ui, stats: str = "", verdicts: dic
     # Narrow terminal: who gives up width, in turn, and down to what. The reason is read
     # first, so it stays whole longest; dates are never cut.
     at = {h: i for i, h in enumerate(headers)}
-    stages = [("Pay", 14), ("Location", 16), ("Role", 32), ("Company", 12), ("Can you get it?", 32),
-              ("Role", 24), ("Can you get it?", 22), ("Location", 10), ("Company", 8)]
+    stages = [("Pay", 14), ("Location", 16), ("Role", 32), ("Company", 12), ("Is it real?", 24),
+              ("Can you get it?", 32), ("Role", 24), ("Can you get it?", 22), ("Is it real?", 16),
+              ("Location", 10), ("Company", 8)]
     shrink = [(at[h], floor) for h, floor in stages if h in at]
     table = ui.table(headers, rows, max_widths=caps, shrink=shrink, overflow_last=not ui.color)
-    if verdicts is None:
-        summary = ui.summary([("ok", f"{len(postings)} new matching role{'s' if len(postings) != 1 else ''}")]) + detail
-    else:
+    lines = [table, ""]
+    if verdicts is None and ghosts is None:
+        lines.append(ui.summary([("ok", f"{len(postings)} new matching role{'s' if len(postings) != 1 else ''}")])
+                     + detail)
+    hints = []
+    if verdicts is not None:
         counts = {k: sum(1 for p in postings if verdicts[id(p)].verdict == k) for k in VERDICT_MARK}
         parts = [("ok", f"{counts['eligible']} open to you"), ("unclear", f"{counts['unclear']} unclear")]
         if counts["not eligible"] or hidden:
             parts.append(("no", f"{counts['not eligible'] + hidden} not open to you"
                                 + (f" ({hidden} hidden)" if hidden else "")))
-        summary = ui.summary(parts) + detail
+        lines.append(ui.summary(parts) + ("" if ghosts is not None else detail))
         if hidden:
-            return "\n".join([table, "", summary, ui.hint("--show-ineligible lists them with the reason")])
-    tip = ui.hint("role titles are links" if ui.color else "add --format json --with-text for full postings")
-    return "\n".join([table, "", summary, tip])
+            hints.append("--show-ineligible lists the roles not open to you, with the reason")
+    if ghosts is not None:
+        counts = {k: sum(1 for p in postings if ghosts[id(p)].verdict == k) for k in GHOST_MARK}
+        parts = [("ok", f"{counts['fresh']} fresh"), ("warn", f"{counts['aging']} aging")]
+        if counts["likely ghost"] or hidden_ghosts:
+            parts.append(("no", f"{counts['likely ghost'] + hidden_ghosts} likely ghost"
+                                + (f" ({hidden_ghosts} hidden)" if hidden_ghosts else "")))
+        if counts["unknown"]:
+            parts.append(("unclear", f"{counts['unknown']} no date"))
+        lines.append(ui.summary(parts) + detail)
+        if hidden_ghosts:
+            hints.append("--show-ghosts lists the likely ghosts, with the reason")
+        elif counts["aging"]:
+            hints.append("a ! is a signal, not proof: check the role is still being filled before tailoring a CV")
+    if not hints:
+        hints.append("role titles are links" if ui.color else "add --format json --with-text for full postings")
+    return "\n".join(lines + [ui.hint(h) for h in hints])
 
 
 # ---------- CLI ----------
@@ -464,6 +492,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--profile", help="profile.md: check each posting against the candidate's location and visa "
                                       "situation (implies --with-text)")
     ap.add_argument("--show-ineligible", action="store_true", help="with --profile, also list postings you cannot get")
+    ap.add_argument("--snapshot", metavar="DIR", help="save every fetched posting to DIR/YYYY-MM-DD.csv and flag "
+                                                     "stale, reposted and talent-pool postings using that history")
+    ap.add_argument("--show-ghosts", action="store_true", help="with --snapshot, also list likely ghost jobs")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per board (default {TIMEOUT})")
     return ap
 
@@ -479,6 +510,8 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
             import eligibility
             candidate = eligibility.candidate_from_profile(args.profile)
             args.with_text = True
+        if args.snapshot:
+            args.with_text = True  # talent-pool wording is in the posting text
         boards = read_companies(args.companies) if args.companies else []
         boards += [parse_board(spec) for spec in args.board]
         tracked = read_tracked(args.targets) if args.targets else (set(), set())
@@ -501,16 +534,30 @@ def main(argv: list[str] | None = None, get_json: Callable[[str], object] | None
     selected = select(postings, title=args.title, exclude=args.exclude, location=args.location,
                       since=since, tracked=tracked)
     stats = f"checked {len(boards) - failures} of {len(boards)} boards, {len(postings)} open roles"
-    verdicts, hidden = None, 0
+    verdicts, hidden, ghosts, hidden_ghosts = None, 0, None, 0
     if candidate is not None:
         verdicts = {id(p): eligibility.check(candidate, p.location, p.description, p.remote) for p in selected}
-        order = {"eligible": 0, "unclear": 1, "not eligible": 2}
-        selected.sort(key=lambda p: order[verdicts[id(p)].verdict])
         if not args.show_ineligible:
             keep = [p for p in selected if verdicts[id(p)].verdict != "not eligible"]
-            hidden = len(selected) - len(keep)
-            selected = keep
-    print(render(selected, args.format, with_text=args.with_text, stats=stats, verdicts=verdicts, hidden=hidden))
+            hidden, selected = len(selected) - len(keep), keep
+    if args.snapshot:
+        import ghost_radar
+        try:  # every posting fetched, not only the ones shown: reposts and shrinking boards need the lot
+            ghost_radar.save_snapshot(args.snapshot, [as_dict(p, False) for p in postings])
+        except OSError as exc:
+            print(f"warning: could not save the snapshot: {exc}", file=sys.stderr)
+        history = ghost_radar.load_history(args.snapshot)
+        ghosts = {id(p): ghost_radar.check(as_dict(p, True), history) for p in selected}
+        if not args.show_ghosts:
+            keep = [p for p in selected if ghosts[id(p)].verdict != ghost_radar.GHOST]
+            hidden_ghosts, selected = len(selected) - len(keep), keep
+        stats += "; " + ghost_radar.history_note(history, short=True)
+    # Open to you first, then unclear; within each, fresh first. Stable, so newest first inside that.
+    elig_order = {"eligible": 0, "unclear": 1, "not eligible": 2}
+    selected.sort(key=lambda p: (elig_order[verdicts[id(p)].verdict] if verdicts else 0,
+                                 ghost_radar.ORDER[ghosts[id(p)].verdict] if ghosts else 0))
+    print(render(selected, args.format, with_text=args.with_text, stats=stats, verdicts=verdicts, hidden=hidden,
+                 ghosts=ghosts, hidden_ghosts=hidden_ghosts))
     if args.format != "table":
         print(stats[0].upper() + stats[1:] + ".", file=sys.stderr)
     return 1 if failures == len(boards) else 0

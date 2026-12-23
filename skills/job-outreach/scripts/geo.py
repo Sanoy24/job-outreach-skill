@@ -128,6 +128,13 @@ US_STATE_NAMES = _names(
     "Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, North Carolina, "
     "North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, "
     "Texas, Utah, Vermont, Virginia, West Virginia, Wisconsin, Wyoming")
+# US state codes that are also the country code job boards print after a city: "Berlin, DE", "Toronto, CA".
+COUNTRY_CODES = {
+    "AL": "Albania", "AR": "Argentina", "AZ": "Azerbaijan", "CA": "Canada", "CO": "Colombia", "DE": "Germany",
+    "GA": "Gabon", "ID": "Indonesia", "IL": "Israel", "IN": "India", "LA": "Laos", "MA": "Morocco", "MD": "Moldova",
+    "ME": "Montenegro", "MN": "Mongolia", "MT": "Malta", "NE": "Niger", "PA": "Panama", "SC": "Seychelles",
+    "SD": "Sudan", "TN": "Tunisia",
+}
 CA_PROVINCES = _names("ON, BC, QC, AB, MB, NS, NB, NL, PE, SK")
 
 
@@ -153,6 +160,16 @@ _PROVINCE_RE = re.compile(r",\s*(" + "|".join(CA_PROVINCES) + r")\b")
 _CAN_RE = re.compile(r"[,(]\s*CAN\b")  # "Ontario, CAN"; a bare "CAN" is too often just the word
 
 
+def _names_us_state(text: str) -> bool:
+    """True if a ", XX" code is a US state rather than the code of a country already named beside it."""
+    for part in re.split(r"[;|/\n]", text):
+        for m in _STATE_RE.finditer(part):
+            country = COUNTRY_CODES.get(m.group(1))
+            if country is None or country not in find_places(part[:m.start()]):
+                return True
+    return False
+
+
 def find_places(text: str) -> set[str]:
     """Canonical countries and regions named in text."""
     places = set()
@@ -166,7 +183,7 @@ def find_places(text: str) -> set[str]:
         places.add(LOOKUP[key])
     if _CAN_RE.search(text or ""):
         places.add("Canada")
-    if _STATE_RE.search(text or ""):
+    if _names_us_state(text or ""):
         places.add("United States")
     if _PROVINCE_RE.search(text or ""):
         places.add("Canada")

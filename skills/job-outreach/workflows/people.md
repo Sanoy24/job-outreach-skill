@@ -9,7 +9,7 @@ Input: a company, and the role if there is one. If the company is missing, ask f
    - **The lead**: runs the team the role is in (engineering manager, head of engineering). At a company of up to about 30 people, the technical founder or CTO.
    - **A teammate**: does the same job on that team. Often the most likely to answer, and can refer.
    - **The recruiter**: hires for that function.
-3. Search, and stop once each kind has a good match or these run out:
+3. Search. This should take a minute or two: run the first searches at the same time, use at most 8 searches and page loads in total, and stop as soon as each kind has a good match. Two good people now beat three perfect ones later.
    - The posting itself. Some name the hiring manager or recruiter.
    - The company's team, about or handbook page.
    - Web search limited to linkedin.com, one search per kind: `<company> engineering manager`, `<company> backend engineer`, `<company> technical recruiter`. Add the team, product or country from the posting to narrow it.

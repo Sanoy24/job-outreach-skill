@@ -20,7 +20,7 @@ For these requests, read the matching file and follow it exactly:
 | see what's due, what's next, today's status | `workflows/today.md` |
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
-| tailor a CV or resume, write a cover letter, make a receipts page | `workflows/apply.md` |
+| tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
 | prepare for an interview | `workflows/interview.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
 
@@ -38,7 +38,7 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv` and `cv.md`.
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
 2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log and optionally Companies. The Profile tab has two columns, Field and Value.
 
 Never ask the user for a link when a search can find it. If two trackers turn up, ask which one to use. If none exists, or an older setup does (a `profile.md` with its own Tracker section, or a tracker without a Profile table), run `workflows/init.md` before doing anything else.
@@ -64,7 +64,7 @@ If something is not in the tracker, treat it as not done.
 
 ## Facts allowed in messages
 
-Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Ask the user.
+Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Look in all of those first, then write around it. Ask the user only when the draft cannot be finished truthfully without it, and only once: save the answer in the tracker.
 - Never inflate years of experience. Use the exact number in the profile, with no "about", "around", "almost" or "nearly" in front of it.
 - Check any number the public can verify (downloads, stars, users, traffic) before using it. If the live figure is lower than the profile, leave the number out and tell the user to update the profile.
 - Never claim leadership, titles or results the profile does not state.
@@ -92,7 +92,7 @@ If it fails, set the row to Closed with the reason and move on. Do not draft any
 
 ## Step 2: Application route
 
-Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. List the form's questions if they are visible.
+Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the form's questions if they are visible: write the answers with `workflows/apply.md`, step 6.
 
 ## Step 3: Contact route (verify, never guess)
 
@@ -111,7 +111,7 @@ When saying why this person, state only what was verified: their title, where th
 - Email: subject line naming the role, body under 120 words.
 - LinkedIn DM: no subject, under 100 words.
 - Connection note: under 200 characters (the limit on free LinkedIn accounts; premium allows 300), no ask beyond connecting.
-- Application form: answer each question that is asked, nothing more.
+- Application form: write finished, paste-ready answers, following `workflows/apply.md` step 6. Ask the user only what nothing on file can answer.
 - If the user has not applied yet, the message must not say they have.
 
 Writing rules:
@@ -174,6 +174,9 @@ Eligibility: pass / fail (reason)
 
 **Message** ([channel], [N] words, linter passed)
   (the draft, in a code block)
+
+**Form answers** (only if the form has questions)
+  (each question in bold, its finished answer in a code block)
 
 Tracker: [what was updated]. Follow up: [date, or "5 days after you send it"].
 ```

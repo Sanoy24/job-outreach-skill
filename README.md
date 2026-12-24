@@ -10,7 +10,7 @@ Then it helps you reach the right person, with a CV that's true to you.
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.9.0-blue)
+![Version](https://img.shields.io/badge/version-2.10.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -75,7 +75,7 @@ The skill has seven built-in workflows (in [`workflows/`](skills/job-outreach/wo
 |---|---|---|
 | "set up my job search" | `/job-outreach:init` | Builds your profile, master CV and tracker from the CVs you give it, one or several. Moves an older setup over without overwriting anything. |
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, the few targets worth working on this week with the next step for each, and next actions from the last session. Read only. |
-| "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
+| "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. Application form questions get finished answers to paste. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "who should I contact at Ferncroft?" | `/job-outreach:people [company]` | Up to three people there (the team lead, a teammate, the recruiter) with their LinkedIn links, who to contact first and why, and a ready connection note. |
 | "help me prepare for the Ferncroft interview" | `/job-outreach:interview [company]` | A 5-minute brief: what they care about, your evidence for each point, likely questions, questions to ask, and a practice round. |

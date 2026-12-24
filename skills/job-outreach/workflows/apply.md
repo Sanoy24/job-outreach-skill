@@ -1,6 +1,6 @@
-# Workflow: apply (tailored CV and cover letter)
+# Workflow: apply (tailored CV, cover letter and form answers)
 
-Run when the user asks for a CV, resume or cover letter for a role, or when a target's application form asks for a CV upload or a cover letter.
+Run when the user asks for a CV, resume or cover letter for a role, or when a target's application form asks for a CV upload, a cover letter or answers to questions.
 
 The aim is a CV that parses cleanly in any ATS, matches the posting's terms where they are true, and reads well to the person who opens it next. No tool can promise an ATS "pass"; every company configures its own. Never claim a score.
 
@@ -21,7 +21,7 @@ List, in the posting's exact spelling:
 
 For each must-have, find the master CV bullet that proves it. Show the map in one short table: term, evidence bullet (or "gap").
 
-For every gap, ask the user once: "The posting asks for X. Have you used it? Where?" Add it only with a real answer, and add it to the master CV too. A gap stays a gap otherwise. Never add a skill, tool or number to make a match.
+Do not stop to ask about gaps. Finish the application without them, then list them in one line at the end ("Not on your CV: Kafka, on-call. Tell me if you have done either"). Add one only with a real answer, and add it to the master CV too. Never add a skill, tool or number to make a match.
 
 ## 3. Write the tailored CV
 
@@ -65,7 +65,51 @@ Do not raise gaps (a missing must-have) in the letter unless the user asks to. T
 
 Address the person found in the contact route by name. Otherwise use "Hello [Company] team". Sign with the user's name only.
 
-## 6. Render and hand over
+## 6. Form answers
+
+Write a finished answer to every question that anything on file can answer, ready to paste. The user should only have to copy, not write. Never hand back a question with "only you can answer this", a fill-in template or a list of prompts.
+
+**Look before asking.** For each question check, in this order: saved answers (`answers.md` in the tracker), the master CV, the Profile, the posting, the user's public repos. Read the whole master, projects and education included, not only the tailored CV.
+
+**Then write it:**
+
+| Question | What to do |
+|---|---|
+| Fact (years, stack, location, visa, links, start date) | Answer from the Profile or CV |
+| Why us, why you, what interests you | Join one specific thing in the posting to one thing the user built. Do not claim a feeling or a long interest in the company |
+| Tell us about a time, a project, something hard, a team | Pick the closest true episode in the master CV and tell it. If it fits only partly, use it anyway and answer the part it does fit |
+| Odd or playful | Use the closest true thing the user did, told straight. Do not explain that it is a stretch |
+| Yes or no (on-call, a tool, willing to travel) | Start with yes or no when a source settles it. If none does, ask: never write an answer that hides the missing yes or no |
+| Asks for a fact no source has, and a truthful answer still satisfies the question | Write around it truthfully. "How old were you when you started?" becomes "I started in 2019, with a software engineering degree." |
+| Salary | Look up pay for that role, level and city, check any visa minimum, and write one figure in their currency. Show the range and source under it |
+| Legal, demographic, criminal record, consent, references | Never answer for the user. List it as theirs to fill in |
+
+**Never write a dodge.** If a reader would notice that the answer avoids the question, it is worse than no answer. When nothing on file is even close (hobbies, a conflict with a colleague, a failure the CV does not mention), do not stretch an unrelated fact or make a joke of it. Put it in the one ask below, as a question the user can answer in a few rough words.
+
+Never invent an event, person, number, date, motive or feeling to fill a hole. The user has to repeat these answers in an interview.
+
+**Ask at most once, at the end, and never hold the answers back for it.** Show all the answers first. Then list, in one short message, only: the salary figure to confirm, the questions nothing on file could answer (one plain question each), and at most one finished answer that a story from the user would clearly improve (say in one line that it can be sent as it is). When they reply, write those answers and finish. If nothing is needed, ask nothing.
+
+**Make it sound like a person:**
+
+- The first sentence answers the question. No restating it, no warm-up.
+- One concrete thing per answer: what it was, what the user did, what happened. 2 to 4 sentences unless the form sets a length.
+- Stop when the answer is done. No lesson, moral or link back to the company at the end.
+- No groups of three for rhythm, no "not just X but Y", no "at the intersection of", no words like seamless, robust, delve, thrive or resonate.
+- Do not open two answers the same way or use the same project for every answer.
+- Swap test: if another candidate could paste it unchanged, it is too vague. Rewrite it.
+
+Save the questions as `## ` headings with each answer under its heading in `form-answers.md`, next to the CV, and lint them together (headings are skipped):
+
+```
+python scripts/lint_message.py --channel form --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> --source <tracker>/answers.md form-answers.md
+```
+
+Leave out `answers.md` if there is none. A salary figure is the one number that may have no source.
+
+**Save what the user tells you.** Any new fact (age they started, notice period, salary by country, a story) goes into `answers.md` in the tracker, or the Profile tab online, in the user's own meaning, with the date. Never ask for it again. Reuse the fact, but write the answer fresh for each company.
+
+## 7. Render and hand over
 
 Render both to PDF with this skill's renderer. It writes a real text PDF (selectable text in reading order, never an image), which every ATS can parse:
 
@@ -82,9 +126,9 @@ The default `modern` style is sans-serif with a colored accent; `--style classic
 
 Local tracker: save the Markdown and PDF files in `applications/<company>-<role>/` inside the tracker folder (for example `job-outreach-tracker/applications/ferncroft-platform-engineer/`), never next to it. Online: hand them over as files. Note the file names in the target's "Reply / notes" cell.
 
-Show: the keyword map (present, added, gaps), the cover letter text, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
+Show: the keyword map (present, added, gaps), the cover letter text, every form answer in its own code block under its question, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
 
-## 7. Receipts page (optional, for the 1 or 2 targets the user wants most)
+## 8. Receipts page (optional, for the 1 or 2 targets the user wants most)
 
 One page that proves the claims in the application: each one next to a link the reader can open. Offer it, never make it by default. It is only worth it when the user has at least two claims with public proof (a repo, a live product, a case study, a talk, a published metric).
 

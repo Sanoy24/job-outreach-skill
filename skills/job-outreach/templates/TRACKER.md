@@ -59,6 +59,13 @@ Every true bullet of your career, from `cv.template.md`. Tailored CVs only ever 
 - Local: `cv.md` in the tracker folder. Tailored versions go in `applications/<company>-<role>/` inside the tracker folder.
 - Online: a document named exactly **Job outreach CV**.
 
+## Saved answers (optional)
+
+Facts you gave for application forms that are not on your CV, such as a salary figure or when you started coding, so you are never asked twice.
+
+- Local: `answers.md` in the tracker folder.
+- Online: extra rows in the Profile tab.
+
 ## Companies (optional)
 
 Job boards to watch, for the board fetch script.

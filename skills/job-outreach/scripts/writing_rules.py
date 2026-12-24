@@ -32,6 +32,14 @@ FILLER = [
     r"\bthink(?:ing)? outside the box\b", r"\bseasoned\b", r"\bguru\b",
     r"\bexcellent communication skills\b", r"\bhit the ground running\b",
 ]
+# Phrases that read as machine-written. Warnings: each has an honest use.
+AI_TELLS = [
+    r"\bnot (?:just|only|merely)\b[^.?!\n]*\bbut\b", r"\bat the intersection of\b", r"\btestament to\b",
+    r"\b(?:deeply )?resonat(?:e|es|ed|ing)\b", r"\baligns? (?:perfectly |closely |well )?with my\b",
+    r"\bdelv(?:e|es|ed|ing)\b", r"\bseamless(?:ly)?\b", r"\bthriv(?:e|es|ed|ing)\b",
+    r"\bwhat (?:excites|draws|drew) me\b", r"\b(?:this|that|it|which) (?:experience )?taught me\b",
+    r"\bever-(?:evolving|changing)\b", r"\bfast-evolving\b",
+]
 # Overused verbs: allowed, but a plainer word usually reads better.
 FILLER_SOFT = [r"\bspearhead(?:ed|ing)?\b", r"\bleverag(?:e|ed|ing)\b", r"\butiliz(?:e|ed|ing)\b"]
 YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
@@ -104,6 +112,11 @@ def filler_findings(text: str) -> list[Finding]:
              for found in phrases(FILLER, text)]
             + [Finding("warning", "filler", f'"{found}": a plainer verb reads better')
                for found in phrases(FILLER_SOFT, text)])
+
+
+def ai_tell_findings(text: str) -> list[Finding]:
+    return [Finding("warning", "ai-tell", f'"{found}" reads as machine-written; say the plain fact')
+            for found in phrases(AI_TELLS, text)]
 
 
 def hedged_years_findings(text: str, advice: str) -> list[Finding]:

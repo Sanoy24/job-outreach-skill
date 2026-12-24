@@ -30,6 +30,27 @@ def rules(text, channel, **kw):
     return [(f.level, f.rule) for f in findings]
 
 
+class FormAnswersTest(unittest.TestCase):
+    def test_questions_as_headings_are_not_linted(self):
+        text = "## What are you passionate about after 9 years?\n\nI built a checkout service.\n"
+        self.assertEqual(rules(text, "form", sources=["checkout"], max_years=3), [])
+
+    def test_answers_under_headings_are_linted(self):
+        text = "## Why you?\n\nI am passionate about 77 things.\n"
+        found = rules(text, "form", sources=["checkout"])
+        self.assertIn(("error", "banned-phrase"), found)
+        self.assertIn(("error", "unsourced-number"), found)
+
+    def test_machine_written_phrases_warn(self):
+        for text in ("It is not just a queue but a platform.", "Your mission resonates with me.",
+                     "This experience taught me patience.", "What excites me is scale.", "I made it seamless."):
+            with self.subTest(text=text):
+                self.assertIn(("warning", "ai-tell"), rules(text, "form"))
+
+    def test_plain_negation_is_fine(self):
+        self.assertEqual(rules("I did not write the UI. I wrote the API.", "form"), [])
+
+
 class CleanDraftTest(unittest.TestCase):
     def test_good_email_passes(self):
         self.assertEqual(rules(GOOD_EMAIL, "email"), [])

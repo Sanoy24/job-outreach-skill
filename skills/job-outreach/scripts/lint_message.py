@@ -15,6 +15,7 @@ from ui import utf8_output
 from writing_rules import (
     TEMPLATE,
     Finding,
+    ai_tell_findings,
     banned_findings,
     excess_years_findings,
     filler_findings,
@@ -58,6 +59,7 @@ APPLIED = r"\bI(?:'|’)?ve applied\b|\bI have applied\b|\bI applied\b|\bI(?:'|�
 NOTE_ASKS = r"\?|\b(?:call|chat|meeting|refer(?:ral)?|opening|position|role|job|hiring|resume|CV)\b"
 BULLET = re.compile(r"^\s*(?:[-*•‣▪]|\d+[.)])\s+\S")
 LONG_SENTENCE = 30
+FORM_QUESTION = re.compile(r"^#{1,6} .*$", re.MULTILINE)  # the form's own words, not the user's
 
 
 def words(text: str) -> int:
@@ -137,6 +139,8 @@ def _long_sentence_findings(body: str) -> list[Finding]:
 def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = False,
          max_years: float | None = None, sources: list[str] | None = None) -> tuple[list[Finding], dict]:
     spec = CHANNELS[channel]
+    if channel == "form":
+        text = FORM_QUESTION.sub("", text)
     subject, body = split_subject(text)
     full = f"{subject or ''}\n{body}"
     max_chars = PREMIUM_NOTE_CHARS if channel == "note" and premium else spec.max_chars
@@ -148,6 +152,7 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
     findings += [Finding("warning", "template-phrase", f'sounds like a template: "{found}"')
                  for found in phrases(TEMPLATE, full)]
     findings += filler_findings(full)
+    findings += ai_tell_findings(full)
     if channel == "cover":
         findings += _cover_findings(full, body)
     if not_applied:

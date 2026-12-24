@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] - 2026-12-24
+
+### Changed
+- Application forms: you now get finished, paste-ready answers written from your CV, instead of the questions handed back to you. You are asked once, at the end, only for what nothing on file can answer, such as the salary figure to confirm.
+- What you do tell it is saved in `answers.md`, so you are not asked twice.
+- Missing skills no longer stop an application to ask you about them. They are listed at the end.
+
+### Added
+- The message linter warns about phrases that read as machine-written ("not just X but Y", "resonates with", "taught me") and skips the form's own questions.
+
 ## [2.9.0] - 2026-12-24
 
 ### Changed

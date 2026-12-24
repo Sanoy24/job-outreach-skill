@@ -19,6 +19,7 @@ For these requests, read the matching file and follow it exactly:
 | set up, start a job search, create a profile or tracker | `workflows/init.md` |
 | see what's due, what's next, today's status | `workflows/today.md` |
 | find roles, targets or companies | `workflows/find.md` |
+| find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | tailor a CV or resume, write a cover letter | `workflows/apply.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
 
@@ -94,11 +95,11 @@ Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google For
 
 ## Step 3: Contact route (verify, never guess)
 
-Find one person who can evaluate the work: a founder, CTO or engineering lead. In order of preference:
-1. Warm path: a mutual connection the user actually knows. Ask for an intro.
+Find one person who can evaluate the work: a founder, CTO or engineering lead. `workflows/people.md` says how to search for them and check they still work there. In order of preference:
+1. Warm path: someone there the user actually knows, or a mutual connection. Ask for an intro.
 2. Published email: an address actually seen published (job post, company site, personal site, GitHub). Never construct or guess an email address from a name pattern.
 3. LinkedIn: confirm the person and their current role. 2nd degree or an open Message button means a DM. 3rd degree or more means a connection note.
-4. Form only: if no person can be found, or the company says direct emails will not be considered, the application form is the only route. Say so.
+4. Form only: if no person can be confirmed, or the company says direct emails will not be considered, the application form is the only route. Say so.
 
 Record the channel and the profile URL or email in the tracker.
 

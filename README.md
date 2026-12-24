@@ -63,7 +63,7 @@ This creates your **Job outreach tracker**, the one place your data lives: your 
 
 ## Workflows
 
-The skill has five built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
+The skill has six built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
 
 | Ask | Claude Code | What it does |
 |---|---|---|
@@ -71,6 +71,7 @@ The skill has five built-in workflows (in [`workflows/`](skills/job-outreach/wor
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
 | "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
+| "who should I contact at Ferncroft?" | `/job-outreach:people [company]` | Up to three people there (the team lead, a teammate, the recruiter) with their LinkedIn links, who to contact first and why, and a ready connection note. |
 | "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
 ## Board fetch script
@@ -162,6 +163,22 @@ Age is measured from the posted date or from your own history, whichever goes fu
 No job board shows how a role's listing changed over time, so the radar builds its own history. Run `fetch_boards.py --snapshot <tracker>/board-history/` each time you search. Each run saves every posting it fetched, not only the ones that matched. Reposts and shrinking boards show from the second run on another day. Before that, only age and wording are used, and the output says so.
 
 These are signals, not proof. Before tailoring a CV for a ! or ✗, check the role is still being filled.
+
+## Who to contact
+
+Name a company and get people to reach out to. No LinkedIn export and no login needed: the agent searches the posting, the company's team page and public search results. An example with made-up people:
+
+> **who should I contact at Ferncroft about the Platform Engineer role?**
+>
+> | | Who | Role | Why them |
+> |---|---|---|---|
+> | ✓ | [Ada Okafor](https://www.linkedin.com/in/example) | Engineering Manager, Payments | Runs the team this role is in (company team page) |
+> | ✓ | [Lena Fischer](https://www.linkedin.com/in/example) | Platform Engineer | Does this job today; wrote about the checkout rebuild in October |
+> | ? | [Omar Haddad](https://www.linkedin.com/in/example) | Technical Recruiter | Hires engineers there, from one search result |
+>
+> Start with Ada: the role reports to that team.
+
+✓ means a second source confirms they work there. ? means only one search result does, so check the profile first. People who look like they've left are dropped, and links are never built from a name. If nobody can be confirmed, you get a LinkedIn search link instead of a guess. It needs an agent with web search.
 
 ## HN "Who is hiring" helper
 
@@ -339,10 +356,10 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :apply, :review
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :review
 ├── skills/job-outreach/      # the Agent Skill (what gets installed)
 │   ├── SKILL.md              # the pipeline
-│   ├── workflows/            # init, today, find, apply, review
+│   ├── workflows/            # init, today, find, people, apply, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence

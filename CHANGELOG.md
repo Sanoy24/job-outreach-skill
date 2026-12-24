@@ -6,6 +6,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 - People workflow (`/job-outreach:people`, or "who should I contact at Ferncroft?"): finds up to three people at a company with their LinkedIn links, says who to contact first and why, and writes the connection note. It checks that they still work there and never guesses a profile link.
+- Weekly shortlist (`scripts/shortlist.py`): the today workflow leads with up to 5 targets that are real, open to you and have a way in, with the next step for each, and says what it left out and why.
+- Reply rates (`scripts/reply_rates.py`): replies by segment, proof point and channel. No percentage under 10 sent.
+- Targets table: optional last column "Ghost check" for the radar's verdict. Older trackers work without it.
 
 ### Changed
 - Releases no longer wait for a macOS test run. CI tests every push on Linux and Windows.

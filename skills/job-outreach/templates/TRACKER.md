@@ -35,6 +35,7 @@ One row per company and role.
 | Sent | Date you applied or sent the message |
 | Follow-up | Date to follow up (Sent + 5 days by default) |
 | Reply / notes | Form questions, what happened, why it was closed |
+| Ghost check | Optional. The ghost-job radar's verdict and reason, for example "! reposted once under a new ID" |
 
 Tip: make Status a dropdown so you can filter by Ready and Sent.
 

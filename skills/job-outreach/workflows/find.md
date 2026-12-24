@@ -14,7 +14,7 @@ Input: an optional focus (a role, location or segment). If none is given, use th
 3. Run each new posting through Step 1, the eligibility gate. Postings from other sources go through `scripts/eligibility.py` too. Stop after 10 postings checked, counting the ones that turn out closed or failing. Say how many more leads are left, and how many the checker dropped as not open to the user.
    - If a source needs the user's login (for example YC's Work at a Startup), say so, give the link, and continue with public sources.
 4. Show the results as one table: Company, Role, Link, Eligibility (pass or fail with the reason), Real? (the radar's verdict and reason, when it ran), Segment. Passes first, fresh before aging.
-5. Add the rows to the Targets table: passes as To research, gate fails as Closed with the reason in notes, so later searches skip them. Likely ghosts go in as Closed with "likely ghost:" and the radar's reason, unless the user wants them. Do not add postings that were already gone (404 or closed). List those in one line. Say what was written.
-6. Ask which passing target to take through steps 2 to 4.
+5. Add the rows to the Targets table: passes as To research, gate fails as Closed with the reason in notes, so later searches skip them. Likely ghosts go in as Closed with "likely ghost:" and the radar's reason, unless the user wants them. Do not add postings that were already gone (404 or closed). List those in one line. Put the radar's verdict and reason in the Ghost check column. If an older tracker does not have that column, add it at the end, after asking. Say what was written.
+6. Name the best one or two passing targets and why, and ask which to take through steps 2 to 4. The aim is a few good applications, not many.
 
 Do not look up contacts or draft messages in this workflow.

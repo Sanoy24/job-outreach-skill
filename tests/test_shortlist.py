@@ -1,0 +1,143 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
+import reply_rates as rr
+import shortlist as sl
+import tracker
+
+TODAY = date(2026, 12, 24)
+HEADER = "Company,Role,Contact,Lead proof,Status,Eligibility,Segment,Hook,Link,Posted,Sent,Follow-up,Reply / notes,Ghost check\n"
+
+
+def row(company="Acme", role="Backend Engineer", status="To research", **cells) -> dict[str, str]:
+    base = {"Company": company, "Role": role, "Status": status, "Contact": "Ada, CTO, LinkedIn", "Lead proof": "Checkout",
+            "Eligibility": "pass", "Posted": "2026-12-20", "Segment": "Fintech"}
+    return {**base, **{k.replace("_", " "): v for k, v in cells.items()}}
+
+
+class ChecksTest(unittest.TestCase):
+    def test_open_to_you(self):
+        for text, status in {
+            "✓ remote worldwide": "ok", "Remote EMEA, pass": "ok", "pass: UTC+0": "ok", "✗ US only": "no", "Fail: 7+ years": "no",
+            "not eligible, US only": "no", "? time zone not stated": "unclear", "": "unclear", "3 years, UTC+3": "unclear",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(sl.check_open(text).status, status)
+
+    def test_real_uses_the_worse_of_saved_verdict_and_age(self):
+        for saved, posted, status in (
+            ("", "2026-12-20", "ok"), ("", "2026-08-01", "warn"), ("", "2023-01-01", "no"), ("", "", "unclear"),
+            ("✓ posted 4 days ago", "2026-08-01", "warn"), ("✓ fresh", "", "ok"), ("! reposted once", "2026-12-20", "warn"),
+            ("✗ likely ghost: open 1 year", "2026-12-20", "no"),
+        ):
+            with self.subTest(saved=saved, posted=posted):
+                self.assertEqual(sl.check_real(row(Posted=posted, Ghost_check=saved), TODAY).status, status)
+
+    def test_way_in_shows_the_person_not_the_address(self):
+        self.assertEqual(sl.check_way_in("Ada Okafor, CTO, ada@x.example"), sl.Check("ok", "Ada Okafor, CTO"))
+        self.assertEqual(sl.check_way_in("ada@x.example"), sl.Check("ok", "ada@x.example"))
+        self.assertEqual(sl.check_way_in("Form only"), sl.Check("warn", "form only"))
+        self.assertEqual(sl.check_way_in("").status, "unclear")
+
+    def test_next_step(self):
+        for cells, expected in (
+            ({}, "draft it"), ({"Lead_proof": ""}, "pick a proof point"), ({"Contact": ""}, "find who to contact"),
+            ({"Eligibility": ""}, "check it is open to you"), ({"Posted": "2026-08-01"}, "check it is still open"),
+            ({"status": "Ready"}, "apply, then send"), ({"status": "Ready", "Contact": "Form only"}, "apply"),
+        ):
+            with self.subTest(cells):
+                self.assertEqual(sl.judge(row(**cells), TODAY).next, expected)
+
+
+class ShortlistTest(unittest.TestCase):
+    def test_order_and_what_is_left_out(self):
+        rows = [row("Unknown", Contact="", Eligibility=""), row("Older", Posted="2026-12-01"), row("Newer"),
+                row("ReadyForm", status="Ready", Contact="Form only"), row("Us", Eligibility="fail: US only"),
+                row("Old", Posted="2022-01-01"), row("Done", status="Sent"), row("Shut", status="Closed")]
+        picks, left_out = sl.shortlist(rows, TODAY)
+        self.assertEqual([p.company for p in picks], ["ReadyForm", "Newer", "Older", "Unknown"])
+        self.assertEqual({p.company: p.left_out for p in left_out}, {"Us": "not open to you", "Old": "likely ghost"})
+
+
+class ReplyRatesTest(unittest.TestCase):
+    ROWS = [row("A", status="Sent", Sent="2026-12-15", **{"Follow-up": "2026-12-20"}),
+            row("B", status="Closed", Sent="2026-11-01", Contact="b@x.example", **{"Reply / notes": "rejected after interview"}),
+            row("C", status="Closed", Sent="2026-11-01", Contact="Form only", **{"Reply / notes": "form only, no reply"}),
+            row("D", status="Replied", Sent="2026-12-10", Segment="AI"), row("E", status="Closed", Eligibility="fail"),
+            row("F")]
+
+    def test_totals(self):
+        report = rr.build_report(self.ROWS, TODAY)
+        self.assertEqual((report.found, report.closed_before_sending, report.sent, report.replied, report.interviews,
+                          report.overdue), (6, 1, 4, 2, 1, 1))
+
+    def test_groups(self):
+        report = rr.build_report(self.ROWS, TODAY)
+        self.assertEqual([(r.name, r.replied, r.sent, r.waiting) for r in report.segments], [("Fintech", 1, 3, 1), ("AI", 1, 1, 0)])
+        self.assertEqual({r.name: r.sent for r in report.channels}, {"LinkedIn": 2, "email": 1, "form only": 1})
+
+    def test_period(self):
+        self.assertEqual(rr.build_report(self.ROWS, TODAY, since_days=14).sent, 2)
+
+    def test_percentage_only_with_enough_sent(self):
+        self.assertIn("too few", rr.render_text(rr.build_report(self.ROWS, TODAY), rr.Ui(io.StringIO()), None))
+        many = [row(str(i), status="Replied" if i < 3 else "Sent", Sent="2026-12-10") for i in range(12)]
+        text = rr.render_text(rr.build_report(many, TODAY), rr.Ui(io.StringIO()), None)
+        self.assertIn("25%", text)
+        self.assertNotIn("too few", text)
+
+
+class ChannelTest(unittest.TestCase):
+    def test_contact_channel(self):
+        for contact, channel in {
+            "": "", "Form only": "form only", "Ada, CTO, ada@x.example": "email", "Ada, LinkedIn DM": "LinkedIn",
+            "Lena, warm intro via LinkedIn": "warm intro", "Ada Okafor": "other",
+        }.items():
+            with self.subTest(contact):
+                self.assertEqual(tracker.contact_channel(contact), channel)
+
+
+class CliTest(unittest.TestCase):
+    def run_cli(self, module, text: str, *args: str) -> tuple[int, str, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "targets.csv"
+            path.write_text(text, encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = module.main(["--targets", str(path), "--today", TODAY.isoformat(), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_shortlist_text_and_json(self):
+        table = HEADER + "Acme,Dev,Form only,Checkout,Ready,pass,,,https://x.example/1,2026-12-20,,,,\nBeta,Ops,,,To research,✗ US only,,,,,,,,\n"
+        code, out, _ = self.run_cli(sl, table)
+        self.assertEqual(code, 0)
+        self.assertIn("1. Acme: Dev", out)
+        self.assertIn("Next: apply  https://x.example/1", out)
+        self.assertIn("left out, not open to you: Beta (US only)", out)
+        data = json.loads(self.run_cli(sl, table, "--format", "json")[1])
+        self.assertEqual((data["shortlist"][0]["next"], data["left_out"][0]["why"]), ("apply", "not open to you"))
+
+    def test_a_tracker_without_the_ghost_check_column_works(self):
+        old = "Company,Role,Contact,Status,Eligibility,Posted\nAcme,Dev,Form only,Ready,pass,2026-12-20\n"
+        self.assertIn("Next: apply", self.run_cli(sl, old)[1])
+
+    def test_empty_table(self):
+        self.assertIn("Nothing on the shortlist", self.run_cli(sl, HEADER)[1])
+        self.assertIn("no rates yet", self.run_cli(rr, HEADER)[1])
+
+    def test_wrong_file(self):
+        for module in (sl, rr):
+            code, _, err = self.run_cli(module, "a,b\n1,2\n")
+            self.assertEqual(code, 2)
+            self.assertIn("not a Targets table", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -68,7 +68,7 @@ The skill has six built-in workflows (in [`workflows/`](skills/job-outreach/work
 | Ask | Claude Code | What it does |
 |---|---|---|
 | "set up my job search" | `/job-outreach:init` | Creates the Job outreach tracker (or moves an older setup into it) without overwriting anything, and fills in your profile with you. |
-| "what's due today?" | `/job-outreach:today` | Follow-ups due, targets ready to send, and next actions from the last session. Read only. |
+| "what's due today?" | `/job-outreach:today` | Follow-ups due, the few targets worth working on this week with the next step for each, and next actions from the last session. Read only. |
 | "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "who should I contact at Ferncroft?" | `/job-outreach:people [company]` | Up to three people there (the team lead, a teammate, the recruiter) with their LinkedIn links, who to contact first and why, and a ready connection note. |
@@ -164,6 +164,36 @@ No job board shows how a role's listing changed over time, so the radar builds i
 
 These are signals, not proof. Before tailoring a CV for a ! or ✗, check the role is still being filled.
 
+## Weekly shortlist: apply to a few, well
+
+`shortlist.py` reads your Targets table and picks the few worth your time this week: real, open to you, and with a way in. It says what to do next for each, and what it left out and why. The today workflow runs it for you. An example with made-up companies:
+
+```text
+$ python skills/job-outreach/scripts/shortlist.py --targets targets.csv
+Work these 4 this week
+
+1. Ferncroft: Platform Engineer
+   ✓ Remote EMEA, pass   ✓ posted 7 days ago   ✓ Ada Okafor, CTO
+   Next: apply, then send  https://jobs.example.com/ferncroft/platform
+
+2. Larkfield Labs: Backend Engineer (Python)
+   ✓ UTC+0 to UTC+4   ✓ posted 2 weeks ago   ! form only
+   Next: apply  https://jobs.example.com/larkfield/backend
+
+3. Brightloom: Platform Engineer
+   ✓ remote worldwide   ✓ posted 4 days ago   ✓ Lena Fischer, LinkedIn note
+   Next: pick a proof point  https://jobs.example.com/brightloom/platform
+
+4. Quillstone: Data Engineer
+   ? time zone not stated   ! reposted once under a new ID   ? no one yet
+   Next: check it is open to you  https://jobs.example.com/quillstone/data
+
+left out, not open to you: Quayside AI (US only)
+left out, likely ghost: Northwind Labs (open 3.6 years: evergreen)
+```
+
+Targets marked Ready come first, since only the sending is left. Then come the ones with the fewest open questions, then the newest. A posting's age is worked out again on every run, so an old "fresh" verdict doesn't hide a role that has gone stale. Use `--limit N` to show more than 5, or `--format json`.
+
 ## Who to contact
 
 Name a company and get people to reach out to. No LinkedIn export and no login needed: the agent searches the posting, the company's team page and public search results. An example with made-up people:
@@ -238,6 +268,34 @@ python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pd
 ```
 
 See [`example-cv.md`](skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](skills/job-outreach/examples/example-cover-letter.md).
+
+## Reply rates: what is working?
+
+`reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.
+
+```text
+$ python skills/job-outreach/scripts/reply_rates.py --targets targets.csv
+Reply rates  all time
+
+9 targets, 0 closed before sending, 3 sent, 1 replied, 1 reached an interview
+! 1 follow-up due
+
+Segment  Replied  Waiting  Rate
+Fintech  1 of 3   1        too few
+
+Lead proof        Replied  Waiting  Rate
+Checkout service  0 of 2   1        too few
+Invoice importer  1 of 1   -        too few
+
+Channel    Replied  Waiting  Rate
+email      1 of 1   -        too few
+form only  0 of 1   -        too few
+LinkedIn   0 of 1   1        too few
+
+→ no percentage under 10 sent: one reply would swing it too far
+```
+
+Percentages only appear from 10 messages sent. Below that, one reply would swing the rate too far to mean anything. `--since DAYS` limits it to recent messages. For closed targets, the reply is read from your notes ("rejected after interview", "no reply").
 
 ## Message linter
 
@@ -364,6 +422,8 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
 │   ├── scripts/ghost_radar.py   # stale, reposted and talent-pool postings, from board history
+│   ├── scripts/shortlist.py     # the few targets worth working on this week
+│   ├── scripts/reply_rates.py   # replies by segment, proof point and channel
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs

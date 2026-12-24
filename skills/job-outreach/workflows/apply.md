@@ -83,3 +83,19 @@ The default `modern` style is sans-serif with a colored accent; `--style classic
 Local tracker: save the Markdown and PDF files in `applications/<company>-<role>/` inside the tracker folder (for example `job-outreach-tracker/applications/ferncroft-platform-engineer/`), never next to it. Online: hand them over as files. Note the file names in the target's "Reply / notes" cell.
 
 Show: the keyword map (present, added, gaps), the cover letter text, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
+
+## 7. Receipts page (optional, for the 1 or 2 targets the user wants most)
+
+One page that proves the claims in the application: each one next to a link the reader can open. Offer it, never make it by default. It is only worth it when the user has at least two claims with public proof (a repo, a live product, a case study, a talk, a published metric).
+
+1. Copy `templates/receipts.template.md`. Take 2 to 5 claims from the master CV, word for word, that answer the posting's biggest needs. Each gets a link to something that shows it. A claim with no public proof stays on the CV and off this page.
+2. "What I noticed" needs something the user saw themselves in the product. Ask what they tried and what happened. If they have not used it, suggest one thing to try, or drop the section. Never invent an observation, and keep it useful, not a list of faults.
+3. Check it:
+
+   ```
+   python scripts/check_receipts.py receipts.md
+   ```
+
+   Fix every ✗ (dead link, login wall, no link). For !, the number is not in the page's text: open the page and confirm it, or drop the number. ? means the site refuses scripts: have the user open it in a private window.
+4. Render it with `scripts/render.py` to `First-Last-Receipts-Company.pdf`, one page. The user attaches it, or hosts it themselves and links it. Never publish it for them: it holds their contact details.
+5. Mention it in one plain line in the message ("Links to the work behind this are on one page: ..."), never as the message itself.

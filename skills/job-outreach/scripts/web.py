@@ -35,3 +35,11 @@ def fetch_json(get_json: GetJson, url: str) -> Any:
         raise FetchError(f"could not reach {url}: {getattr(exc, 'reason', exc)}") from exc
     except json.JSONDecodeError as exc:
         raise FetchError(f"unexpected non-JSON response from {url}") from exc
+
+
+def http_get_page(url: str, user_agent: str, timeout: float, max_bytes: int = 3_000_000) -> tuple[str, str]:
+    """The address a page ended up at after redirects, and its text."""
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "text/html,*/*"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        charset = resp.headers.get_content_charset() or "utf-8"
+        return resp.geturl(), resp.read(max_bytes).decode(charset, errors="replace")

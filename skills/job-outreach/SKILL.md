@@ -20,7 +20,8 @@ For these requests, read the matching file and follow it exactly:
 | see what's due, what's next, today's status | `workflows/today.md` |
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
-| tailor a CV or resume, write a cover letter | `workflows/apply.md` |
+| tailor a CV or resume, write a cover letter, make a receipts page | `workflows/apply.md` |
+| prepare for an interview | `workflows/interview.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
 
 Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
@@ -141,7 +142,7 @@ Update the row when a step completes:
 - User says the follow-up was sent: Status = Followed up, Follow-up = today + 7 days.
 - Followed up and still no reply on the Follow-up date: Status = Closed, note "no reply". One follow-up per target, never more.
 - Sent through a form only and the Follow-up date has come: see "Form-only targets" under Follow-ups.
-- Any reply: Status = Replied (or Interview), and note what they said.
+- Any reply: Status = Replied (or Interview), and note what they said. For an interview, offer the prep brief (`workflows/interview.md`).
 
 Read the cells before writing. Never overwrite the user's own edits without asking.
 

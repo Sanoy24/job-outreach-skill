@@ -63,7 +63,7 @@ This creates your **Job outreach tracker**, the one place your data lives: your 
 
 ## Workflows
 
-The skill has six built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
+The skill has seven built-in workflows (in [`workflows/`](skills/job-outreach/workflows)). Any agent runs them when you ask in plain words. Claude Code also gets slash commands for them through the plugin.
 
 | Ask | Claude Code | What it does |
 |---|---|---|
@@ -72,6 +72,7 @@ The skill has six built-in workflows (in [`workflows/`](skills/job-outreach/work
 | "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
 | "who should I contact at Ferncroft?" | `/job-outreach:people [company]` | Up to three people there (the team lead, a teammate, the recruiter) with their LinkedIn links, who to contact first and why, and a ready connection note. |
+| "help me prepare for the Ferncroft interview" | `/job-outreach:interview [company]` | A 5-minute brief: what they care about, your evidence for each point, likely questions, questions to ask, and a practice round. |
 | "review my week" | `/job-outreach:review [period]` | Funnel, reply rates by segment, proof point and channel, gate failures and up to three recommendations. Logs the review. Defaults to the last 7 days. |
 
 ## Board fetch script
@@ -269,6 +270,24 @@ python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pd
 
 See [`example-cv.md`](skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](skills/job-outreach/examples/example-cover-letter.md).
 
+## Receipts page: proof for every claim
+
+For the one or two jobs you want most, the apply workflow can make a one-page PDF with each claim next to a link that proves it, plus one real thing you noticed in their product. `check_receipts.py` checks the page before you send it:
+
+```text
+$ python skills/job-outreach/scripts/check_receipts.py receipts.md
+✓ Checkout service: handles about 40,000 orders a month
+  opens, numbers found  https://example.com/paylane-case-study
+! Invoice importer: cut import time by 35%
+  opens, but 35% is not on the page  https://example.com/importer
+✗ Webhook tester: open source, used by 3 teams
+  does not open (HTTP 404)  https://example.com/webhook-tester
+
+✓ 1 proven  ! 1 to check by eye  ✗ 1 to fix
+```
+
+It opens each link signed out, as the reader would, so it also catches pages behind a login. It exits with code 1 if anything needs fixing.
+
 ## Reply rates: what is working?
 
 `reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.
@@ -414,10 +433,10 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :review
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :interview, :review
 ├── skills/job-outreach/      # the Agent Skill (what gets installed)
 │   ├── SKILL.md              # the pipeline
-│   ├── workflows/            # init, today, find, people, apply, review
+│   ├── workflows/            # init, today, find, people, apply, interview, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
@@ -427,6 +446,7 @@ The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, t
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
+│   ├── scripts/check_receipts.py # opens every link on a receipts page and looks for its numbers
 │   ├── scripts/render.py        # Markdown CV or cover letter to a text PDF or .docx
 │   │                            # the other files in scripts/ are shared modules, not commands
 │   └── examples/             # example output cards

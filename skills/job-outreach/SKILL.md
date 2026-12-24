@@ -38,8 +38,12 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
 2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log and optionally Companies. The Profile tab has two columns, Field and Value.
+
+**Say where files go.** When the tracker is not in the current folder, say so in one line at the start ("Using your tracker in D:\Jobs\job-outreach-tracker"). Whenever you save a file for the user, give its full path.
+
+**Keep the note right.** The note is what lets a session in any other folder find a local tracker. If a local tracker is in the current folder and there is no note, write one. If the user has the tracker moved, move the whole folder and update the note. If the note points to a folder that is gone, do not start a new setup: say which path is missing and ask where it went. If the note points to a different tracker than the one in the current folder, use the current folder's and leave the note alone. The note holds only the path, never personal data. If the home folder cannot be written to, skip the note and tell the user to open their sessions in the tracker's folder.
 
 Never ask the user for a link when a search can find it. If two trackers turn up, ask which one to use. If none exists, or an older setup does (a `profile.md` with its own Tracker section, or a tracker without a Profile table), run `workflows/init.md` before doing anything else.
 

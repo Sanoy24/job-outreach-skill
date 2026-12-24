@@ -10,7 +10,7 @@ Then it helps you reach the right person, with a CV that's true to you.
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.10.0-blue)
+![Version](https://img.shields.io/badge/version-2.10.1-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -58,7 +58,7 @@ It asks which agents you use and installs for each (Claude Code, Codex, Cursor, 
 
 One CV or several, it doesn't matter. It combines them into one master CV, removes the duplicates, asks you wherever they disagree, and fills in your profile. Then it asks the few things a CV can't say, like where you can work and what you want, in one message.
 
-Everything is saved in your **Job outreach tracker**: a local folder (`~/job-outreach-tracker/`), or a spreadsheet with that name in Google Sheets, Claude Sheets, Notion or Airtable. The skill finds it by name every session, so there's nothing to configure.
+Everything is saved in your **Job outreach tracker**: a `job-outreach-tracker` folder in the folder you're working in, or a spreadsheet with that name in Google Sheets, Claude Sheets, Notion or Airtable. The skill finds it again from any folder, so there's nothing to configure.
 
 **3. Start a session**
 
@@ -269,7 +269,7 @@ No tool can promise an ATS "pass", since every company configures its own. These
 </details>
 
 ```bash
-python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master ~/job-outreach-tracker/cv.md --years 3
+python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master job-outreach-tracker/cv.md --years 3
 python skills/job-outreach/scripts/lint_message.py --channel cover --years 3 cover-letter.md
 python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pdf     # or .docx, --style classic
 ```
@@ -427,7 +427,7 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
 | Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
 
-The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
+The skill looks for `./job-outreach-tracker/`, then the path in the note `~/.job-outreach-tracker` (written at setup), then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
 
 > [!IMPORTANT]
 > Keep a local tracker out of git repositories. It holds personal data. `job-outreach-tracker/` is ignored in this repo.

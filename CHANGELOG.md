@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.10.1] - 2026-12-24
+
+### Changed
+- Setup saves the tracker in the folder you opened, not your home folder, and tells you the full path. A one-line note in your home folder (`~/.job-outreach-tracker`) lets sessions in any other folder find it.
+- If the tracker folder has been moved or is missing, you are asked where it went instead of being taken through setup again.
+
 ## [2.10.0] - 2026-12-24
 
 ### Changed

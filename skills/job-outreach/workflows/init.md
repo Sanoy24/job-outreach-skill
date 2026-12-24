@@ -23,7 +23,9 @@ If the user already gave CVs (attached, pasted or as file paths), go straight to
 Otherwise send one message, and nothing else:
 
 > Send me your CV. If you have more than one version, send them all and I'll combine them. A LinkedIn PDF export works too.
-> I'll keep everything in `~/job-outreach-tracker/` on this computer. Say "online" if you'd rather use a spreadsheet.
+> I'll keep everything in this folder: `<full path>/job-outreach-tracker/`. Say "online" if you'd rather use a spreadsheet.
+
+Fill in the real path. Use the folder the session was opened in. Only if that is the home folder itself, a temporary or system folder, or a software project unrelated to the job search, use `~/job-outreach-tracker/` and say why in a few words.
 
 In the Claude app, say it will be a spreadsheet named "Job outreach tracker" instead, if a connected tool can create one. If none can, say which connector is needed. With no CV at all, ask for their jobs, dates and what they built, in one message, and use the answer as the CV.
 
@@ -63,7 +65,7 @@ Rules:
 
 Write everything after that reply, without asking again:
 
-- **Local:** create `~/job-outreach-tracker/` (or `./job-outreach-tracker/` if the user asked for the current folder) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv` and `companies.csv` copied from the templates.
+- **Local:** create `job-outreach-tracker/` in the folder chosen in step 2 (if step 2's message was skipped, choose by the same rule and say the full path in the step 4 message) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv` and `companies.csv` copied from the templates. Then write the tracker's full path to `~/.job-outreach-tracker`, so sessions in other folders find it.
 - **Online:** create a spreadsheet or database named exactly "Job outreach tracker" with tabs Profile (columns Field, Value), Targets, Log and Companies, using the columns in `templates/TRACKER.md`, plus a document named "Job outreach CV".
 
 The user's own CV files are never edited, moved or deleted.
@@ -89,4 +91,4 @@ For a local tracker inside a git repository, check `.gitignore` and offer to add
 
 Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow".
 
-Then say in a few lines: where the tracker and master CV are, that each job now gets its own CV picked from the master, and any `TODO` left. End with one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.
+Then say in a few lines: the full path of the tracker and master CV, that it is found from any folder, that each job now gets its own CV picked from the master, and any `TODO` left. End with one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.

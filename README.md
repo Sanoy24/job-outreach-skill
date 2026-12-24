@@ -2,10 +2,10 @@
 
 # job-outreach
 
-**Apply to 10, not 150.**
+**Find the jobs you can actually get.**
 
-An Agent Skill that finds the few jobs worth your time: real, open to you, and with someone to write to.
-Then it helps you apply well, without inventing a thing.
+An Agent Skill that finds the jobs that are real, open to you, and have someone to write to.
+Then it helps you reach the right person, with a CV that's true to you.
 
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 

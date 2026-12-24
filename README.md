@@ -19,7 +19,7 @@ Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCo
 
 <br>
 
-<img src="docs/demo.gif" alt="Demo: Claude Code tailors a CV to a job posting, flags a missing skill instead of inventing it, then catches filler and inflated years in a message and rewrites it" width="800">
+<img src="docs/demo.gif" alt="Demo: Claude Code picks which of six jobs are worth applying to and skips a ghost job and a US-only one, then tailors a CV without inventing a missing skill, and fixes a message before it is sent" width="800">
 
 </div>
 

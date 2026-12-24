@@ -10,7 +10,7 @@ Then it helps you reach the right person, with a CV that's true to you.
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.8.0-blue)
+![Version](https://img.shields.io/badge/version-2.9.0-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -50,13 +50,15 @@ npx skills add Sanoy24/job-outreach-skill
 
 It asks which agents you use and installs for each (Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode and more). Using the Claude app instead? See [Installation](#installation).
 
-**2. Set up your tracker**
+**2. Give it your CVs**
 
 ```text
-> set up my job search
+> set up my job search, here are my CVs: backend.pdf, fullstack.pdf, ai.docx
 ```
 
-This creates your **Job outreach tracker**, the one place your data lives: your profile, your targets and a session log. It's either a local folder (`~/job-outreach-tracker/`) or a spreadsheet named "Job outreach tracker" in Google Sheets, Claude Sheets, Notion or Airtable. It then fills in your profile with you one section at a time: exact years of experience, stack, 3 to 6 proof points with real numbers, and your hard filters. The skill finds the tracker by name every session, so there's nothing to configure.
+One CV or several, it doesn't matter. It combines them into one master CV, removes the duplicates, asks you wherever they disagree, and fills in your profile. Then it asks the few things a CV can't say, like where you can work and what you want, in one message.
+
+Everything is saved in your **Job outreach tracker**: a local folder (`~/job-outreach-tracker/`), or a spreadsheet with that name in Google Sheets, Claude Sheets, Notion or Airtable. The skill finds it by name every session, so there's nothing to configure.
 
 **3. Start a session**
 
@@ -71,7 +73,7 @@ The skill has seven built-in workflows (in [`workflows/`](skills/job-outreach/wo
 
 | Ask | Claude Code | What it does |
 |---|---|---|
-| "set up my job search" | `/job-outreach:init` | Creates the Job outreach tracker (or moves an older setup into it) without overwriting anything, and fills in your profile with you. |
+| "set up my job search" | `/job-outreach:init` | Builds your profile, master CV and tracker from the CVs you give it, one or several. Moves an older setup over without overwriting anything. |
 | "what's due today?" | `/job-outreach:today` | Follow-ups due, the few targets worth working on this week with the next step for each, and next actions from the last session. Read only. |
 | "tailor my CV for Ferncroft" | `/job-outreach:apply [company]` | A CV for this posting picked from your master CV, checked for ATS parsing, keyword coverage and filler, plus a cover letter if needed. Both rendered to PDF. |
 | "find me roles in …" | `/job-outreach:find [focus]` | Searches job boards for new postings, skips ones already tracked, runs each through the eligibility gate and adds them to the tracker. Up to 10 per run. |
@@ -423,7 +425,7 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 | Targets | One row per company and role | `targets.csv` | Targets tab |
 | Log | One row per session; the last row is where the next session picks up | `log.csv` | Log tab |
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
-| Master CV | Every true bullet; tailored CVs pick from it (optional) | `cv.md` | a document named "Job outreach CV" |
+| Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
 
 The skill looks for `./job-outreach-tracker/`, then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](skills/job-outreach/templates/TRACKER.md).
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] - 2026-12-24
+
+### Changed
+- Setup starts from your CVs. Give it every version you have: it combines them into one master CV, removes duplicates, asks you wherever they disagree, and fills in your profile. The rest is one short message of questions instead of one section at a time.
+- You can add another CV at any time, and only what is new or different is shown.
+
 ## [2.8.0] - 2026-12-24
 
 ### Added

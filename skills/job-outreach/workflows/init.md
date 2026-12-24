@@ -4,49 +4,82 @@ Run when the user wants to start or set up, when no tracker is found, or when an
 
 The templates are in this skill's `templates/` folder. Never put anything personal in this skill's folder.
 
+The goal is a finished setup in two replies from the user: their CVs, then one short message of answers. Read what you can instead of asking for it, and never ask for something a CV already says.
+
 ## 1. Look for what exists
 
 Search as the Setup section in SKILL.md describes: a local `job-outreach-tracker` folder, or an online "Job outreach tracker". Also look for older setups: a `profile.md` on its own, or a tracker with Targets and Log but no Profile table, perhaps under another name.
 
-- A complete tracker exists: say so and stop. Offer to fill any empty Profile fields.
-- An older setup exists: go to **Migrate**.
-- Nothing exists: go to **Create**.
+- A complete tracker exists: if the user gave a CV, go to **Add a CV later**. Otherwise say it is set up, and offer to fill any `TODO` fields.
+- An older setup exists: follow **Migrate** together with the steps below, so the user still gets one message, not two rounds.
+- Nothing exists: continue with step 2.
 
 Never overwrite an existing file, tab or row.
 
-## Create
+## 2. Get the CVs
 
-Ask one question: local folder or online? Then stop and wait for the answer. Do not create any folder, file or spreadsheet before the user has answered.
+If the user already gave CVs (attached, pasted or as file paths), go straight to step 3. If the current folder has files that are clearly CVs (`cv` or `resume` in the name), name them and ask if those are the ones. Do not search other folders.
 
-- **Local** (default in a coding agent): create `~/job-outreach-tracker/`, or `./job-outreach-tracker/` if the user wants it in the current folder. Copy `profile.template.md` to `profile.md` (drop its first paragraph), plus `targets.csv`, `log.csv` and `companies.csv`.
-- **Online** (default in the Claude app): create a spreadsheet or database named exactly "Job outreach tracker" with the connected tool, with tabs Profile (columns Field, Value), Targets, Log and Companies, using the columns in `templates/TRACKER.md`. If no connected tool can create one, say which connector is needed, or offer the local form.
+Otherwise send one message, and nothing else:
 
-Then fill in the Profile (below).
+> Send me your CV. If you have more than one version, send them all and I'll combine them. A LinkedIn PDF export works too.
+> I'll keep everything in `~/job-outreach-tracker/` on this computer. Say "online" if you'd rather use a spreadsheet.
+
+In the Claude app, say it will be a spreadsheet named "Job outreach tracker" instead, if a connected tool can create one. If none can, say which connector is needed. With no CV at all, ask for their jobs, dates and what they built, in one message, and use the answer as the CV.
+
+## 3. Read and combine them
+
+Read every CV in full before writing anything. If a file has no readable text (a scan), say so and ask for another format. Then build the master CV in the structure of `templates/cv.template.md`:
+
+- **Keep every true line.** Each job, project, skill and result from any CV goes in once, copied word for word.
+- **Same fact, different wording:** keep the version with the most detail, whole. Do not blend two lines into a new one. If one has a number the other lacks and both clearly describe the same work, keep the line with the number.
+- **Not sure it is the same fact:** keep both.
+- **Different headline or summary per CV:** that shows which kinds of role the user goes for. Keep the most general one in the master and use the others as the suggested Target segments.
+- **They disagree** on a date, job title, company name, degree or number: this is a conflict. Never pick a side, average, or take the newest file. It goes to the user in step 4.
+
+Fill the Profile from the same facts: Basics, Experience, Stack, Links, and 3 to 6 Proof points (the strongest results that have a number). Work out total experience from the job dates, counting overlapping months once, and leave out internships and study unless the user says to count them.
+
+## 4. Show it once, ask once
+
+Send one message with three short parts. Leave out a part that is empty.
+
+1. **What I have:** name, current role, exact years of experience and how you counted them, main stack, the proof points, and what was combined ("3 CVs, 4 jobs, 23 bullets, 9 duplicates removed"). A few lines, not the full CV.
+2. **Your CVs disagree here:** a numbered list. For each, give what every CV says and which file says it, so the user can answer "1: the second one".
+3. **Only you can tell me:** a numbered list with only the items no CV answered:
+   - Where can you work without a visa, and do you need sponsorship elsewhere?
+   - Remote, relocation, onsite in your city, or contract?
+   - What kinds of roles do you want? (suggest segments from the CVs)
+   - Anything on your CVs you don't want used, and any pay model you won't take?
+
+End by saying they can answer in one line, like "1: 2023, 2: no, 3: remote only", and skip any of them.
+
+Rules:
+- Write the answers as given. Never invent, round up or polish a fact.
+- A vague answer about dates or years ("about 3") needs one follow-up for the exact dates.
+- A skipped question becomes `TODO`. A skipped conflict stays out of the Profile and is marked `TODO` with both versions in the Profile, and the disputed detail is left out of the master CV.
+- Never guess work authorization from a city, nationality or phone number.
+
+## 5. Save it
+
+Write everything after that reply, without asking again:
+
+- **Local:** create `~/job-outreach-tracker/` (or `./job-outreach-tracker/` if the user asked for the current folder) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv` and `companies.csv` copied from the templates.
+- **Online:** create a spreadsheet or database named exactly "Job outreach tracker" with tabs Profile (columns Field, Value), Targets, Log and Companies, using the columns in `templates/TRACKER.md`, plus a document named "Job outreach CV".
+
+The user's own CV files are never edited, moved or deleted.
+
+## Add a CV later
+
+When the user gives a CV and a tracker already exists: compare it with the master CV by the rules in step 3, show only what is new and what disagrees, and add the new lines after the user confirms. If there is no master CV yet, build it now.
 
 ## Migrate
 
 Move the older setup into one tracker without losing anything:
 
-1. Show what was found and what will move where. Ask before changing anything.
+1. Treat the old profile as one more source in step 3: its facts are kept word for word, answers it already has are not asked again, and a disagreement with a CV is a conflict. In the step 4 message, also show what was found and what will move where. Change nothing before the user replies.
 2. Online: rename the existing tracker to "Job outreach tracker" and add the missing tabs. Local: create the `job-outreach-tracker` folder and move the files into it.
-3. Copy every fact from the old profile into the Profile table, word for word. Drop its Tracker section, since the skill finds the tracker by name now. If the user attaches or pastes the old profile, use that.
+3. Copy the old profile into the Profile table. Drop its Tracker section, since the skill finds the tracker by name now. If the user attaches or pastes the old profile, use that.
 4. Show the result and list anything that did not fit.
-
-## Fill in the Profile
-
-If the user gives a CV or LinkedIn export, read it first and pre-fill what it states. Show the pre-filled fields and ask the user to confirm them before writing.
-
-Then go through the sections one at a time, in this order: Basics, Experience, Stack, Proof points, Links, Targets. Each message asks about one section only, and only for its empty fields. Wait for the answer before moving to the next section.
-
-Rules:
-- Write the answers as given. Never invent, round up or polish a fact.
-- Years of experience must be exact. If the answer is vague ("about 3"), ask for the dates.
-- Each proof point needs a concrete number. If one has none, ask for it or leave a `TODO` note.
-- The user can skip any field. Mark skipped fields `TODO` so later sessions ask again.
-
-Then offer to build the master CV: if the user has a CV file, paste or LinkedIn export, copy it into `templates/cv.template.md`'s structure word for word (`cv.md` locally, or a document named "Job outreach CV" online), and confirm it with them. Skip if they prefer to do it later.
-
-Then ask if there are companies to watch. For each one, find its careers page and add a Companies row with the board URL (Ashby, Greenhouse or Lever only; note others in the Profile's extra sources).
 
 ## Protect the data
 
@@ -54,4 +87,6 @@ For a local tracker inside a git repository, check `.gitignore` and offer to add
 
 ## Finish
 
-Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow". Show where the tracker is, list the remaining `TODO` fields, and suggest the find workflow.
+Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow".
+
+Then say in a few lines: where the tracker and master CV are, that each job now gets its own CV picked from the master, and any `TODO` left. End with one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.

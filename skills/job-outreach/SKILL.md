@@ -16,7 +16,7 @@ For these requests, read the matching file and follow it exactly:
 
 | The user asks to | Follow |
 |---|---|
-| set up, start a job search, create a profile or tracker | `workflows/init.md` |
+| set up, start a job search, create a profile or tracker, or add or combine their CVs | `workflows/init.md` |
 | see what's due, what's next, today's status | `workflows/today.md` |
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
@@ -34,7 +34,7 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 - **Targets**: one row per company and role.
 - **Log**: one row per session. The last row says where to pick up.
 - **Companies** (optional): job boards to watch, for the board fetch script.
-- **Master CV** (optional until the first tailored CV): every true bullet, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
+- **Master CV**: every true bullet from all of the user's CVs, combined during setup, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
 
 At the start of every session, find it in this order and use the first match:
 

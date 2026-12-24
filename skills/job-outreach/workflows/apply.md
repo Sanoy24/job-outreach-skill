@@ -7,7 +7,7 @@ The aim is a CV that parses cleanly in any ATS, matches the posting's terms wher
 ## 0. Before starting
 
 - The target has passed the eligibility gate, and the posting was read in full on the live board.
-- The **master CV** exists: `cv.md` in a local tracker, or a document named "Job outreach CV" next to an online tracker. It holds every true bullet. If it is missing, offer to build it from the user's existing CV (file, paste or LinkedIn export) with `templates/cv.template.md`, copying facts word for word, then confirm it with the user. Never write a tailored CV without a master.
+- The **master CV** exists: `cv.md` in a local tracker, or a document named "Job outreach CV" next to an online tracker. It holds every true bullet. If it is missing, ask for all the CV versions the user has and build it with steps 3 and 4 of `workflows/init.md`. Never write a tailored CV without a master.
 
 ## 1. Read the posting like the screener will
 

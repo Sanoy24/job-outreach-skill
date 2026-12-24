@@ -10,7 +10,7 @@
     {
       "name": "job-outreach",
       "source": "./",
-      "description": "Run a job search like a pipeline: eligibility gate, verified contact route, channel-correct drafts, and a tracker that works as memory across sessions.",
+      "description": "Apply to 10 jobs, not 150: find the few that are real, open to you and have someone to write to, then apply with honest CVs and messages. A tracker remembers everything between sessions.",
       "version": "2.7.1"
     }
   ]

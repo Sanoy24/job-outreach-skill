@@ -2,11 +2,12 @@
 
 # job-outreach
 
-**An Agent Skill that runs your job search as a pipeline, not a chat.**
+**Apply to 10, not 150.**
+
+An Agent Skill that finds the few jobs worth your time: real, open to you, and with someone to write to.
+Then it helps you apply well, without inventing a thing.
 
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
-
-Eligibility first. Verified contacts only. One message per channel. A tracker that remembers everything.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-2.7.1-blue)
@@ -14,7 +15,7 @@ Eligibility first. Verified contacts only. One message per channel. A tracker th
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [CV](#tailored-cv-and-cover-letter) · [Scripts](#board-fetch-script) · [Linter](#message-linter) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Quick start](#quick-start) · [Workflows](#workflows) · [Install](#installation) · [Shortlist](#weekly-shortlist-apply-to-a-few-well) · [Contacts](#who-to-contact) · [CV](#tailored-cv-and-cover-letter) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 <br>
 
@@ -26,15 +27,18 @@ Eligibility first. Verified contacts only. One message per channel. A tracker th
 
 ## Why
 
-Job hunting from a chat window fails in predictable ways:
+Most job search tools help you apply to more jobs. But plenty of postings were never going to work: they only hire in one country, they were filled months ago, or your application lands where nobody reads it. Sending more doesn't fix that.
 
-| Problem | What this skill does instead |
+This skill asks four questions before you spend an evening on an application:
+
+| Question | How it answers |
 |---|---|
-| Drafting a cover letter for a role that requires 7 years when you have 3 | Runs an **eligibility gate** before any writing happens |
-| Emailing a role that only accepts applications through its ATS | Finds the **official application route** first |
-| A "contact email" that turns out to be a guess from a name pattern | Uses **only verified routes**: warm intros, published emails, confirmed profiles |
-| A long generic message pasted into a 200 character LinkedIn note | Drafts for **one channel at a time**, within that channel's limits |
-| Every new session starting from zero | Treats a **tracker as memory**: read at the start, logged at the end |
+| **Can I actually get this job?** | Reads the full posting for location, visa and time-zone limits, and quotes the sentence that decides it. [More](#eligibility-check-can-you-actually-get-this-job) |
+| **Is it real?** | Flags postings that are stale, reposted under a new ID or just a talent pool. [More](#ghost-job-radar-is-this-job-real) |
+| **Who do I write to?** | Finds the team lead, a teammate or the recruiter, with their LinkedIn links. Never a guessed email. [More](#who-to-contact) |
+| **Will they believe me?** | Builds the CV and message only from facts you gave it, and checks each number against them. [More](#tailored-cv-and-cover-letter) |
+
+What's left is a [short list for the week](#weekly-shortlist-apply-to-a-few-well), with the next step for each. A tracker remembers everything between sessions, and you send every message yourself.
 
 ## Quick start
 

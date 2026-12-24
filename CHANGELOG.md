@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.0] - 2026-12-24
 
 ### Added
 - People workflow (`/job-outreach:people`, or "who should I contact at Ferncroft?"): finds up to three people at a company with their LinkedIn links, says who to contact first and why, and writes the connection note. It checks that they still work there and never guesses a profile link.

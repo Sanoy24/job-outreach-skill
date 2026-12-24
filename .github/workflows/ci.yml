@@ -16,8 +16,6 @@ jobs:
   validate:
     strategy:
       fail-fast: false
-      # Linux and Windows on every push. macOS behaves like Linux for this code and
-      # its runners queue slowly, so it runs before each release instead (release.yml).
       matrix:
         os: [ubuntu-latest, windows-latest]
         python: ["3.12"]

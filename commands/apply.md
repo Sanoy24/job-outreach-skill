@@ -1,5 +1,5 @@
 ---
-description: Tailor an ATS-safe CV and a cover letter for one job, from your master CV
+description: Tailor an ATS-safe CV for one job, plus a cover letter if its form takes one, from your master CV
 argument-hint: "[company or posting link]"
 ---
 

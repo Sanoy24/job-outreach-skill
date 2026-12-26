@@ -1,16 +1,17 @@
-# Sam Rivera
+Ada Okafor, CTO, Ferncroft
 
-Nairobi, Kenya (UTC+3) · sam.rivera@example.com · +254 700 000 000
-linkedin.com/in/example · github.com/example
+**Platform Engineer**
 
-Hello Ada,
+Dear Ada Okafor,
 
-Your post says Ferncroft is moving checkout for all its marketplaces onto one platform. That is the work I want to do next. One checkout that several storefronts trust with their money is a hard problem, and the hard parts are the ones I have spent the last two years on.
+Ferncroft is moving checkout for all its marketplaces onto one platform. At Paylane I built the checkout service our online shops run on, in Python and PostgreSQL. It handles 40,000 orders a month at 99.9% uptime.
 
-At Paylane I built our checkout service in Python and PostgreSQL. It handles 40,000 orders a month at 99.9% uptime. Most of that came from unglamorous decisions: idempotency keys on every payment call, retries that cannot charge a customer twice, and a job queue in place of cron for invoicing. The queue alone cut failed invoices from 300 to under 20 a month.
+A shared checkout has to stay correct when a payment call fails halfway. I added idempotency keys and retries to every payment provider call, so a retry cannot charge a customer twice. I also moved invoicing from cron to a job queue, which cut failed invoices from 300 to under 20 a month. With several marketplaces on one platform, each of those failures would reach more shops at once.
 
-A shared platform needs the same guarantees, multiplied by the number of storefronts that depend on it. I would start by learning how each marketplace handles refunds and partial captures today, because that is usually where a shared checkout breaks first.
+I work from Nairobi (UTC+3), inside your EMEA hours.
 
-I would like to hear which marketplace moves over first, and what has gone wrong in checkout so far.
+I would start by learning how each marketplace handles refunds today, and I would like to hear which one moves over first. Thank you for reading.
+
+Sincerely,
 
 Sam Rivera

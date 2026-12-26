@@ -20,8 +20,11 @@ class Look:
     body: float
     margin: float
 
+    def header_size(self) -> float:
+        return self.body - 0.4  # contact lines; the same in a CV and its letter
+
     def body_size(self, letter: bool) -> float:
-        return self.body + (1.0 if letter else 0)
+        return self.body + (0.9 if letter else 0)
 
 
 STYLES = {

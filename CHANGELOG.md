@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] - 2026-12-26
+
+### Added
+- The application form is read before anything is written (`form_fields.py`: Ashby, Greenhouse, Lever, Recruitee and Workable). A cover letter is written when the form has a place for it, optional or not, and skipped when it has none.
+- You are told when a form says not to use AI, before any answer is written.
+
+### Changed
+- Cover letters open with the match between the job and your closest work, answer the posting's main requirements, and are rewritten if they would fit any other company.
+- Cover letters look like your CV: the same name and contact header, then the date, who it goes to, the role and a sign-off, in PDF and Word.
+
 ## [2.10.1] - 2026-12-24
 
 ### Changed

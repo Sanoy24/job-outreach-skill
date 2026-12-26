@@ -96,7 +96,7 @@ If it fails, set the row to Closed with the reason and move on. Do not draft any
 
 ## Step 2: Application route
 
-Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the form's questions if they are visible: write the answers with `workflows/apply.md`, step 6.
+Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the whole form before preparing anything: `python scripts/form_fields.py <link>` lists every field and says whether it takes a cover letter. If it cannot read the form, open it in a browser. Write the cover letter only when the form has a place for it (an optional field counts) or the user asks, and tell the user about every field, optional ones too. Letters and answers follow `workflows/apply.md`, steps 5 and 6.
 
 ## Step 3: Contact route (verify, never guess)
 
@@ -187,7 +187,7 @@ Tracker: [what was updated]. Follow up: [date, or "5 days after you send it"].
 
 Rules for the card:
 - One order of actions, never alternatives. When there is an official application route, it is always: apply first, then send the message. Do not say "before or after".
-- If the application needs a CV or cover letter, step 1 names the files to upload, made with `workflows/apply.md`.
+- If the application needs a CV or cover letter, step 1 names the files to upload, made with `workflows/apply.md`. If the form has no place for a cover letter, do not make one.
 - If there is nothing to apply to (deep-dive track, warm intro), step 1 is the message.
 - End with one plain question about the next action, for example "Tell me when you have applied and sent it."
 

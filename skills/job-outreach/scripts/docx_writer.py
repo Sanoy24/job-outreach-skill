@@ -74,11 +74,15 @@ def docx_styles(look: Look, text_width_twips: int, letter: bool) -> str:
 <w:styles {W}>
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="{font}" w:hAnsi="{font}" w:cs="{font}"/>
 <w:sz w:val="{half(body)}"/><w:szCs w:val="{half(body)}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>
-<w:pPrDefault><w:pPr><w:spacing w:after="{180 if letter else 30}" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:pPrDefault><w:pPr><w:spacing w:after="{180 if letter else 30}" w:line="{290 if letter else 252}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
 {style("Title", "Title", look.name_size, bold=True, after=20, extra_ppr=jc,
        color=None if look.dates == "right" else accent, caps="<w:caps/>" if look.name_upper else "")}
-{style("Header", "Header Line", body - 0.4, after=10, extra_ppr=jc)}
+{style("Header", "Header Line", look.header_size(), after=10, extra_ppr=jc)}
+{style("LetterDate", "Letter Date", body - 0.6, before=260, after=220, color="555555")}
+{style("LetterTo", "Letter Recipient", body, after=220)}
+{style("LetterRole", "Letter Role", body + 1.2, bold=True, after=220, color=accent)}
+{style("LetterName", "Letter Name", body + 0.6, bold=True, before=80)}
 {style("Heading1", "heading 1", 11.5, bold=True, before=140, after=60, color=heading_color, caps=heading_caps,
        extra_ppr=f'<w:keepNext/><w:outlineLvl w:val="0"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="{rule_color}"/></w:pBdr>')}
 {style("Entry", "Entry", body + 0.2, bold=True, before=60, extra_ppr='<w:keepNext/>' + tab)}
@@ -89,8 +93,10 @@ def docx_styles(look: Look, text_width_twips: int, letter: bool) -> str:
 </w:styles>"""
 
 
-def docx_paragraph(style: str, text: str, look: Look) -> str:
-    ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style != "Normal" else ""
+def docx_paragraph(style: str, text: str, look: Look, rule_below: bool = False) -> str:
+    border = (f'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="{hex_color(look.accent)}"/></w:pBdr>'
+              if rule_below else "")
+    ppr = f'<w:pPr><w:pStyle w:val="{style}"/>{border}</w:pPr>' if style != "Normal" else ""
     left, tab, right = text.partition("\t")
     runs = header_line(left)[0] if style == "Header" else inline(left)
     grey = style == "Header" and CONTACT_LINE.search(left)
@@ -110,8 +116,9 @@ def docx_paragraph(style: str, text: str, look: Look) -> str:
 def render_docx(blocks: list[Block], title: str, out: Path, paper: str, look: Look) -> None:
     width, height = DOCX_PAPER[paper]
     letter = is_letter(blocks)
-    margin_x = 1280 if letter else round(look.margin * 20)
-    body = "".join(docx_paragraph(s, t, look) for s, t in blocks)
+    margin_x = 1120 if letter else round(look.margin * 20)
+    last_header = max((i for i, (s, _) in enumerate(blocks) if s == "Header"), default=-1) if letter else -1
+    body = "".join(docx_paragraph(s, t, look, rule_below=i == last_header) for i, (s, t) in enumerate(blocks))
     sect = (f'<w:sectPr><w:pgSz w:w="{width}" w:h="{height}"/>'
             f'<w:pgMar w:top="680" w:right="{margin_x}" w:bottom="680" w:left="{margin_x}" '
             f'w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>')

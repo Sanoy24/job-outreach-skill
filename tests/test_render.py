@@ -1,3 +1,5 @@
+import contextlib
+import io
 import re
 import sys
 import tempfile
@@ -5,6 +7,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,7 +20,8 @@ import render
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 CV = (SKILL / "examples" / "example-cv.md").read_text(encoding="utf-8")
-LETTER = (SKILL / "examples" / "example-cover-letter.md").read_text(encoding="utf-8")
+LETTER_BODY = (SKILL / "examples" / "example-cover-letter.md").read_text(encoding="utf-8")
+LETTER = cv_markdown.letterhead(CV) + "\n\n" + LETTER_BODY
 
 
 def build(markdown, suffix, **kw):
@@ -110,7 +114,7 @@ class ParseTest(unittest.TestCase):
     def test_letter_header_ends_at_blank_line(self):
         styles = [s for s, _ in cv_markdown.parse(LETTER)[0]]
         self.assertEqual(styles[:3], ["Title", "Header", "Header"])
-        self.assertTrue(all(s == "Normal" for s in styles[3:]))
+        self.assertTrue(all(s == "Normal" for s in styles[4:]))
 
     def test_header_line_kinds(self):
         self.assertEqual(cv_markdown.header_line("**Backend Engineer**")[1], "bold")
@@ -181,6 +185,74 @@ class DocxTest(unittest.TestCase):
     def test_letter_spacing(self):
         self.assertIn(b'w:after="180"', self.parts(LETTER)["word/styles.xml"])
         self.assertNotIn(b'w:after="180"', self.parts(CV)["word/styles.xml"])
+
+
+class LetterTest(unittest.TestCase):
+    def render_files(self, letter, cv=None, *args):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "letter.md").write_text(letter, encoding="utf-8")
+            if cv:
+                Path(tmp, "cv.md").write_text(cv, encoding="utf-8")
+            out = Path(tmp, "letter.pdf")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                code = render.main([str(Path(tmp, "letter.md")), "-o", str(out), *args])
+            return code, out.read_bytes() if out.exists() else b"", err.getvalue()
+
+    def test_takes_the_header_from_the_cv_next_to_it(self):
+        code, data, _ = self.render_files(LETTER_BODY, CV)
+        self.assertEqual(code, 0)
+        text = pdf_text(data)
+        today = cv_markdown.written_date(date.today(), us=False)
+        order = ["SAM RIVERA", "sam.rivera@example.com", today, "Ada Okafor, CTO, Ferncroft", "Platform Engineer", "Dear Ada Okafor,", "Sincerely,"]
+        positions = [text.index(o) for o in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertTrue(text.rstrip().endswith("Sam Rivera"))
+        self.assertIn(b"/Count 1", data)
+        self.assertIn(b"mailto:sam.rivera@example.com", data)
+
+    def test_no_header_and_no_cv_is_an_error(self):
+        code, data, err = self.render_files(LETTER_BODY)
+        self.assertEqual((code, data), (2, b""))
+        self.assertIn("--cv", err)
+
+    def test_a_letter_with_its_own_header_keeps_it(self):
+        code, data, _ = self.render_files("# Ada Osei\n\nada@example.com\n\nHello,\n\nText.\n\nAda", CV)
+        self.assertEqual(code, 0)
+        self.assertIn("ADA OSEI", pdf_text(data))
+        self.assertNotIn("SAM RIVERA", pdf_text(data))
+
+    def test_header_leaves_out_availability(self):
+        self.assertIn("**Open to remote roles", CV)
+        head = cv_markdown.letterhead(CV)
+        self.assertIn("**Backend Engineer |", head)
+        self.assertNotIn("Open to remote roles", head)
+
+    def test_cv_is_not_dated(self):
+        self.assertNotIn(cv_markdown.written_date(date.today(), us=False), pdf_text(build(CV, ".pdf")))
+
+    def test_blocks_and_dates(self):
+        blocks = cv_markdown.letter_blocks(*cv_markdown.parse(LETTER), "today")
+        styles = [s for s, _ in blocks]
+        self.assertEqual((styles.count("LetterDate"), styles.count("LetterRole"), styles[-1]), (1, 1, "LetterName"))
+        self.assertEqual(cv_markdown.written_date(date(2026, 3, 2), us=True), "March 2, 2026")
+        self.assertEqual(cv_markdown.written_date(date(2026, 3, 2), us=False), "2 March 2026")
+        self.assertTrue(cv_markdown.is_signature("Sam", "Sam Rivera"))
+        self.assertFalse(cv_markdown.is_signature("Talk soon.", "Sam Rivera"))
+
+    def test_contact_line_shrinks_a_little_instead_of_wrapping(self):
+        line = "Nairobi, Kenya (UTC+3) · sam.rivera@example.com · +254 700 000 000 · Swahili (native), English (fluent), x"
+        data = build(f"# Sam\n\n{line}\n\nHello,", ".pdf")
+        baselines = {m for m in re.findall(rb"BT [0-9.]+ ([0-9.]+) Td", data)}
+        self.assertEqual(len(baselines), 4)  # name, contact line, date, greeting
+
+    def test_docx_has_the_same_parts(self):
+        doc = DocxTest()
+        parts = doc.parts(LETTER)
+        styles = [s for s, _ in doc.paragraphs(parts)]
+        for style in ("Title", "Header", "LetterDate", "LetterTo", "LetterRole", "LetterName"):
+            self.assertIn(style, styles)
+            self.assertIn(f'w:styleId="{style}"'.encode(), parts["word/styles.xml"])
+        self.assertEqual(parts["word/document.xml"].count(b"<w:pBdr>"), 1)
 
 
 class InputTest(unittest.TestCase):

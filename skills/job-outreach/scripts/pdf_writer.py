@@ -14,7 +14,7 @@ from looks import BLACK, GREY, Color, Look
 Line = list[tuple[str, str]]  # (word, font variant)
 
 PDF_PAPER = {"a4": (595.28, 841.89), "letter": (612.0, 792.0)}
-MARGIN_TOP, MARGIN_BOTTOM, LETTER_MARGIN = 34.0, 34.0, 64.0
+MARGIN_TOP, MARGIN_BOTTOM, LETTER_MARGIN = 34.0, 34.0, 56.0
 BULLET_INDENT = 11.0
 FAMILIES = {
     "times": {"regular": "Times-Roman", "bold": "Times-Bold", "italic": "Times-Italic"},
@@ -259,12 +259,16 @@ class PdfWriter:
         out.write_bytes(bytes(data))
 
 
-def _draw_header_line(writer: PdfWriter, text: str, body: float) -> None:
+def _draw_header_line(writer: PdfWriter, text: str) -> None:
     runs, kind = header_line(text)
     align = writer.look.align
     separator = "  |  " if align == "center" else "  ·  "
-    writer.paragraph([(re.sub(r"\s+·\s+", separator, t), bold) for t, bold in runs],
-                     body + 0.8 if kind == "bold" else body - 0.4, align=align,
+    spaced = [(re.sub(r"\s+·\s+", separator, t), bold) for t, bold in runs]
+    size = writer.look.body + 0.8 if kind == "bold" else writer.look.header_size()
+    line = [(t, "bold" if bold else "regular") for t, bold in spaced]
+    # A letter's margins are wider than its CV's: shrink a little before breaking a contact line in two.
+    size = max(size * 0.9, min(size, size * (writer.right - writer.left - 0.5) / max(writer.width_of(line, size), 1)))
+    writer.paragraph(spaced, size, align=align,
                      color=GREY if kind == "grey" else BLACK, leading=1.28)
 
 
@@ -279,12 +283,24 @@ def render_pdf(blocks: list[Block], title: str, out: Path, paper: str, look: Loo
             writer.paragraph([(name, True)], look.name_size, align=look.align, color=color, leading=1.1)
             writer.y -= 1
         elif style == "Header":
-            _draw_header_line(writer, text, body)
+            _draw_header_line(writer, text)
             if i + 1 < len(blocks) and blocks[i + 1][0] != "Header":
                 writer.y -= 3
                 if letter:
-                    writer.rule(look.accent, gap_above=3, width=0.6)
-                    writer.y -= 16
+                    writer.rule(look.accent, gap_above=4, width=0.8)
+                    writer.y -= 20
+        elif style == "LetterDate":
+            writer.paragraph([(text, False)], body - 0.6, color=GREY)
+            writer.y -= 12
+        elif style == "LetterTo":
+            writer.paragraph([(text, False)], body)
+            writer.y -= 12
+        elif style == "LetterRole":
+            writer.paragraph([(text, True)], body + 1.2, color=look.accent)
+            writer.y -= 12
+        elif style == "LetterName":
+            writer.y -= 4
+            writer.paragraph([(text, True)], body + 0.6)
         elif style == "Heading1":
             writer.y -= 5
             writer.heading(text, 11.5 if look.dates == "inline" else 12)
@@ -300,6 +316,6 @@ def render_pdf(blocks: list[Block], title: str, out: Path, paper: str, look: Loo
             writer.bullet(text, body)
             writer.y -= 0.6
         else:
-            writer.paragraph(inline(text), body, leading=1.32 if letter else 1.24)
-            writer.y -= 9 if letter else 1.5
+            writer.paragraph(inline(text), body, leading=1.45 if letter else 1.24)
+            writer.y -= 10 if letter else 1.5
     writer.save(out, title)

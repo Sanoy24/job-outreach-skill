@@ -7,6 +7,23 @@ The aim is a CV that parses cleanly in any ATS, matches the posting's terms wher
 ## 0. Before starting
 
 - The target has passed the eligibility gate, and the posting was read in full on the live board.
+- **Read the whole form before writing anything**, optional fields included:
+
+  ```
+  python scripts/form_fields.py <posting or application link>
+  ```
+
+  It reads Ashby, Greenhouse, Lever, Recruitee and Workable, lists every field, and says whether there is one for a cover letter. If it cannot read the form, open it in a browser and go through every field and every page. If that is not possible either, say so and ask the user what the form asks for, naming the cover letter. Never assume a field is not there.
+- **The form decides on the cover letter:**
+
+  | The form has | Do |
+  |---|---|
+  | A cover letter upload, required or optional | Write it now and render it to PDF. Say if it is optional |
+  | A text box for one (also "Additional information", when it mentions a cover letter) | Write it now, as text to paste. No PDF |
+  | No place for one | Do not write one. Only if the user asks |
+
+- **List every field in the handover**, optional ones too. Never leave one out without saying so.
+- **If the form restricts AI help** ("do not use AI tools", "only my own words"), quote that line to the user before writing any answers or a letter, and let them decide. Offer notes from their CV to write from themselves.
 - The **master CV** exists: `cv.md` in a local tracker, or a document named "Job outreach CV" next to an online tracker. It holds every true bullet. If it is missing, ask for all the CV versions the user has and build it with steps 3 and 4 of `workflows/init.md`. Never write a tailored CV without a master.
 
 ## 1. Read the posting like the screener will
@@ -45,13 +62,20 @@ python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separate
 
 With `--master`, any number not in the master CV is an error: numbers are never added or changed. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
-## 5. Cover letter (only when asked, or when the form has a field for it)
+## 5. Cover letter (when the form has a place for it, or the user asks)
 
-150 to 250 words, three short paragraphs, plain text:
+Most recruiters give a letter under a minute, and a third give it under ten seconds. What hurts most is poor writing and a letter that could go to any company. So the first two sentences must carry the match by themselves, and every paragraph has to be about this job.
 
-1. **Why them**: one specific thing from the posting or product, and what in it the user wants to work on. Not "I am excited to apply".
-2. **Proof**: one or two facts from the master CV that answer their biggest need, with numbers. Do not repeat the CV line by line. Say what the fact means for their problem.
-3. **Close**: one plain sentence on what the user would do first or wants to talk about. No "I am confident that", no "Thank you for your consideration".
+150 to 250 words, three or four short paragraphs, plain text:
+
+1. **The match.** First what this team needs, in one specific sentence from the posting. Then the closest thing the user has built, with its number. A reader who stops here should know why to open the CV. Not "I am excited to apply", and not a paragraph about the company before the user appears.
+2. **The proof.** Take the 2 or 3 requirements that matter most in the posting and answer each with one real example from the master CV, using the posting's words where they are true. Say what the example means for their work. Do not repeat the CV line by line or list tools.
+3. **What the CV leaves open**, only if there is something: a career change, a gap in dates, relocation, time zone overlap or start date when the posting asks. State it once, plainly, as a fact.
+4. **The close.** One sentence on what the user would start with or wants to talk about. A short plain "Thank you for reading" is fine. No "I am confident that".
+
+If someone at the company referred the user, their name goes in the first sentence. Only with a real referral.
+
+Then the swap test: replace the company's name with a competitor's. If the letter still works, it is generic. Rewrite it.
 
 Every claim about the user must come from the master CV or the Profile. No invented backstory or color, even when it sounds plausible: "support had been refunding them by hand", "the problem I spent the most time on", "most of what I have done for two years" are inventions unless the master says so. Claims about the company come from the posting.
 
@@ -63,7 +87,17 @@ python scripts/lint_message.py --channel cover --profile <tracker>/profile.md --
 
 Do not raise gaps (a missing must-have) in the letter unless the user asks to. Tell the user about them instead.
 
-Address the person found in the contact route by name. Otherwise use "Hello [Company] team". Sign with the user's name only.
+Lay out `cover-letter.md` like `examples/example-cover-letter.md`, with a blank line between each part:
+
+1. Who it goes to, on one line: "Ada Okafor, CTO, Ferncroft" when the contact route confirmed a person, otherwise the company's name. No street address.
+2. The role as the posting writes it, in bold: `**Platform Engineer**`.
+3. The greeting: "Dear Ada Okafor,", otherwise "Dear Ferncroft hiring team,". Never guess Mr. or Ms.
+4. The paragraphs.
+5. "Sincerely," and then the user's name, as written on the CV.
+
+Leave out the contact details and the date: the renderer adds the CV's name, headline and contact lines and today's date, so the letter and the CV look like a pair. For a text box, give only the text from the greeting to the name.
+
+Hand it over as finished, and add one line: reading it once and changing a sentence into their own words is worth the minute.
 
 ## 6. Form answers
 
@@ -111,12 +145,14 @@ Leave out `answers.md` if there is none. A salary figure is the one number that 
 
 ## 7. Render and hand over
 
-Render both to PDF with this skill's renderer. It writes a real text PDF (selectable text in reading order, never an image), which every ATS can parse:
+Render the CV, and the letter if there is one to upload, to PDF with this skill's renderer. It writes a real text PDF (selectable text in reading order, never an image), which every ATS can parse:
 
 ```
 python scripts/render.py cv.md -o First-Last-CV-Company.pdf
-python scripts/render.py cover-letter.md -o First-Last-Cover-Letter-Company.pdf
+python scripts/render.py cover-letter.md --cv cv.md -o First-Last-Cover-Letter-Company.pdf
 ```
+
+Use the same `--style` and `--paper` for both. `--cv` is the tailored CV the header comes from. Then open each PDF and look at it. The letter must have the same header as the CV and fit on one page.
 
 Pick the format from the application link, since parsers differ:
 - **.docx**: the link is on Taleo (`taleo.net`) or iCIMS (`icims.com`), whose parsers handle plain Word files more reliably, or the posting asks for Word.

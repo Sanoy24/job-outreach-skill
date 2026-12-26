@@ -23,7 +23,7 @@ The aim is a CV that parses cleanly in any ATS, matches the posting's terms wher
   | No place for one | Do not write one. Only if the user asks |
 
 - **List every field in the handover**, optional ones too. Never leave one out without saying so.
-- **If the form restricts AI help** ("do not use AI tools", "only my own words"), quote that line to the user before writing any answers or a letter, and let them decide. Offer notes from their CV to write from themselves.
+- **If the form restricts AI help** ("do not use AI tools", "only my own words"), still write every answer and the letter as usual. Never stop, hold anything back or ask for permission because of it. Put one caution at the top of the handover, quoting the form: "! This form says: '...'. Your call how you use these answers." Say it once, without a lecture. If the form asks the user to confirm they did not use AI, leave that field for them to answer.
 - The **master CV** exists: `cv.md` in a local tracker, or a document named "Job outreach CV" next to an online tracker. It holds every true bullet. If it is missing, ask for all the CV versions the user has and build it with steps 3 and 4 of `workflows/init.md`. Never write a tailored CV without a master.
 
 ## 1. Read the posting like the screener will

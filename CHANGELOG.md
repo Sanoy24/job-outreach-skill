@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.11.1] - 2026-12-26
+
+### Changed
+- When a form says not to use AI, you still get every answer and the letter, with a caution that quotes the form. What to do about it is up to you.
+
 ## [2.11.0] - 2026-12-26
 
 ### Added

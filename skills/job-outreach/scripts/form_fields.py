@@ -200,7 +200,7 @@ def cover_letter(form: Form) -> tuple[str, str]:
 
 
 def notices(form: Form) -> list[str]:
-    """Anything on the form that restricts AI help. The user has to see it before anything is written."""
+    """Anything on the form that restricts AI help. Shown to the user as a caution; answers are still written."""
     return [f.label for f in form.fields if NO_AI.search(f.label)]
 
 

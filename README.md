@@ -10,7 +10,7 @@ Then it helps you reach the right person, with a CV that's true to you.
 Works with Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode and the Claude app.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.11.0-blue)
+![Version](https://img.shields.io/badge/version-2.11.1-blue)
 ![Agents](https://img.shields.io/badge/agents-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20Copilot%20%7C%20Cursor%20%7C%20OpenCode-d97757)
 ![Agent Skill](https://img.shields.io/badge/Agent%20Skill-compatible-6b5bd2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -252,7 +252,7 @@ The apply workflow writes a CV for one posting from your **master CV** (every tr
 - **Facts only from the master.** It chooses and orders your bullets and uses the posting's words where the fact is the same ("Postgres" to "PostgreSQL"). It never adds a skill, number or title. When the posting asks for something you don't have, it asks you instead of inventing it.
 - **ATS parsing.** One column, standard headings, contact details in the body, no tables, images or icons. Rendered to a real text PDF (selectable text in reading order, never an image), or to .docx with real Word styles when a form asks for Word.
 - **Keywords.** The posting's must-have terms are checked against the CV. A missing term that is in your master CV is an error (add it). One that isn't is a gap the skill asks you about.
-- **A cover letter only when the form has a place for it.** The form is read first, optional fields included, on Ashby, Greenhouse, Lever, Recruitee and Workable. Other sites are opened in the browser, or you are asked. The letter opens with the match, answers the posting's main requirements in 150 to 250 words, and has the same header as your CV. If the form says not to use AI, you are told before anything is written.
+- **A cover letter only when the form has a place for it.** The form is read first, optional fields included, on Ashby, Greenhouse, Lever, Recruitee and Workable. Other sites are opened in the browser, or you are asked. The letter opens with the match, answers the posting's main requirements in 150 to 250 words, and has the same header as your CV. If the form says not to use AI, you still get your answers, with a caution that quotes the form.
 - **No filler.** "Results-driven", "proven track record", "I am confident that", hedged years and the like are errors, in the CV and the cover letter.
 - **No invented numbers.** Every number in the CV must be in your master CV. Every number in a cover letter or message must be in your master CV, profile or the posting (`--source`). Anything else is an error. The cover letter's other claims are each traced to a master CV line before it is rendered.
 

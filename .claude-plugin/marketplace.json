@@ -11,7 +11,7 @@
       "name": "job-outreach",
       "source": "./",
       "description": "Find the jobs you can actually get: real, open to you, and with someone to write to. Then reach the right person, with a CV that's true to you. A tracker remembers everything between sessions.",
-      "version": "2.11.0"
+      "version": "2.11.1"
     }
   ]
 }

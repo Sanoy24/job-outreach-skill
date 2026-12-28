@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-28
+
 ### Added
 - When a reply or careers page says whether a company can hire in your country, the agent offers to save it in the Hiring facts table; nothing is written without your yes.
 - A Hiring facts table in your tracker holds what companies have really said about hiring in your country and how they pay; each answer needs its source and date.

@@ -23,6 +23,8 @@ For these requests, read the matching file and follow it exactly:
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
+| fill in or submit an application form in the browser | `workflows/submit.md` |
+| connect a browser, or when a form needs one and there is none | `workflows/browser.md` |
 | prepare for an interview | `workflows/interview.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
 | find companies like one that replied | `workflows/review.md`, "More like the one that answered" |
@@ -106,7 +108,7 @@ If it fails, set the row to Closed with the reason and move on. Do not draft any
 
 ## Step 2: Application route
 
-Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the whole form before preparing anything: `python scripts/form_fields.py <link>` lists every field and says whether it takes a cover letter. If it cannot read the form, open it in a browser. Write the cover letter only when the form has a place for it (an optional field counts) or the user asks, and tell the user about every field, optional ones too. Letters and answers follow `workflows/apply.md`, steps 5 and 6.
+Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the whole form before preparing anything: `python scripts/form_fields.py <link>` lists every field and says whether it takes a cover letter. If it cannot read the form, open it in a browser. Write the cover letter only when the form has a place for it (an optional field counts) or the user asks, and tell the user about every field, optional ones too. Letters and answers follow `workflows/apply.md`, steps 5 and 6. You can also fill in the form in a browser (`workflows/submit.md`), but it is only ever submitted after the user has seen what is in it and said yes to that application.
 
 ## Step 3: Contact route (verify, never guess)
 
@@ -146,14 +148,14 @@ python scripts/lint_message.py --channel email|dm|note|followup|form|cover [--no
 
 Use `--profile` with a local tracker, or `--years` with the Profile's years of experience for an online one. Pass `--not-applied` when the user has not applied yet, and `--premium` for a LinkedIn Premium connection note (300 characters). With `--source` (master CV, posting), any number found in neither the sources nor the profile is an error. Fix every error. Fix each warning too, or keep the line with a reason. The linter checks the rules, not the tone: still read it aloud.
 
-The user sends every message themselves. Never send on their behalf.
+The user sends every message (email, DM, connection note) themselves. Never send one on their behalf.
 
 ## Step 5: Update the tracker
 
 Statuses: To research, Ready, Sent, Followed up, Replied, Interview, Closed.
 
 Update the row when a step completes:
-- User says it was sent: Status = Sent, Sent = today, Follow-up = today + 5 days (or the company's stated reply window).
+- User says it was sent, or the form you submitted with their yes showed a confirmation: Status = Sent, Sent = today, Follow-up = today + 5 days (or the company's stated reply window).
 - User says the follow-up was sent: Status = Followed up, Follow-up = today + 7 days.
 - Followed up and still no reply on the Follow-up date: Status = Closed, note "no reply". One follow-up per target, never more.
 - Sent through a form only and the Follow-up date has come: see "Form-only targets" under Follow-ups.

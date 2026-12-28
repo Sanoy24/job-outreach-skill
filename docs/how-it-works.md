@@ -63,6 +63,26 @@ Name a company and get people to reach out to. No LinkedIn export and no login n
 
 ✓ means a second source confirms they work there. ? means only one search result does, so check the profile first. People who look like they've left are dropped, and links are never built from a name. If nobody can be confirmed, you get a LinkedIn search link instead of a guess. It needs an agent with web search.
 
+## Filling in the form
+
+Say "submit the Ferncroft application". The agent opens the form in a browser, uploads your CV, fills in the prepared answers, then reads the form back to you:
+
+> **Ferncroft - Platform Engineer: filled in, not submitted**
+>
+> | Field | What's in it |
+> |---|---|
+> | CV | Sam-Rivera-CV-Ferncroft.pdf |
+> | Salary | EUR 60,000 a year |
+> | Why Ferncroft? | "Your post says..." (58 words, as prepared) |
+>
+> **Yours to fill in:** the privacy consent box (required).
+>
+> Submit this application to Ferncroft?
+
+It presses the button only after your yes, and each application needs its own. You handle logins, captchas, consent boxes and legal or personal questions. LinkedIn forms are always yours, since [LinkedIn doesn't allow automated activity](https://www.linkedin.com/help/linkedin/answer/a1341387).
+
+This needs a browser your agent can control. If there isn't one, it asks whether you want to connect one, for example [Claude in Chrome](https://code.claude.com/docs/en/chrome) for Claude Code or [Playwright](https://github.com/microsoft/playwright-mcp) for most other agents. If you'd rather not, you get every answer ready to paste.
+
 ## Your data: the tracker
 
 Everything personal lives in the **Job outreach tracker**. Nothing personal goes in the skill, so updating the skill never touches your data.

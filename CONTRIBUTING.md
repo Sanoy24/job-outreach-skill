@@ -27,10 +27,10 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :interview, :review
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :submit, :browser, :interview, :review
 ├── skills/job-outreach/      # the Agent Skill (what gets installed)
 │   ├── SKILL.md              # the pipeline
-│   ├── workflows/            # init, today, find, people, apply, interview, review
+│   ├── workflows/            # init, today, find, people, apply, submit, browser, interview, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence

@@ -89,6 +89,8 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 | "which foreign companies hire people from my country?" | A short list with the public result behind each one, as evidence, not a guarantee | `/job-outreach:people` |
 | "who should I contact at Ferncroft?" | Up to three people, who to write to first, and a note to send | `/job-outreach:people` |
 | "apply to Ferncroft" | A CV for that job, finished form answers, and a cover letter if the form takes one | `/job-outreach:apply` |
+| "submit the Ferncroft application" | The form filled in in your browser, shown to you, and submitted only after your yes | `/job-outreach:submit` |
+| "connect a browser" | Help connecting one your agent can use, or answers to paste if you'd rather not | `/job-outreach:browser` |
 | "help me prepare for the interview" | A 5-minute brief and a practice round | `/job-outreach:interview` |
 | "review my week" | Reply rates, what's working and what to change | `/job-outreach:review` |
 
@@ -111,7 +113,7 @@ The scripts need Python 3.10+ where the agent runs commands. The rest of the ski
 - **No invented facts.** Years, titles and numbers come only from your Profile. Anything missing is asked, never assumed.
 - **No guessed emails.** Only addresses seen published on a real page.
 - **No scraping.** Public job board APIs and pages a person could open.
-- **Human in the loop.** The skill drafts. You review and send every message yourself.
+- **Human in the loop.** No application is submitted without your yes for that one, and you send every message yourself.
 - **No spam.** One target at a time, one message per person, at most one follow-up.
 
 ## Documentation
@@ -130,7 +132,9 @@ The scripts need Python 3.10+ where the agent runs commands. The rest of the ski
 <summary><b>Does it apply for me?</b></summary>
 <br>
 
-No. It prepares everything, and you submit the form and send every message yourself.
+It can fill in the form, if your agent has a browser it can control. Then it shows you what it entered and submits only after you say yes to that application. Consent boxes, legal and personal questions, logins and captchas stay with you.
+
+No browser? It helps you connect one, or gives you every answer ready to paste. It never fills in LinkedIn forms, because LinkedIn doesn't allow automation, and you always send messages to people yourself.
 
 </details>
 

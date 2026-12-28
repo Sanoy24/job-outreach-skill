@@ -70,6 +70,10 @@ Extra writing rules (optional, for example words you never want used):
 
 -
 
+Browser for forms (optional: "paste" if you always want answers to paste instead of having forms filled in for you):
+
+-
+
 Extra sources (optional, for example a job board you check, with any filters):
 
 -

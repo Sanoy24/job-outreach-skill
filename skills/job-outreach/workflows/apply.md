@@ -168,6 +168,8 @@ Local tracker: save the Markdown and PDF files in `applications/<company>-<role>
 
 Show: the keyword map (present, added, gaps), the cover letter text, every form answer in its own code block under its question, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
 
+When the application is a web form, finish by offering to fill it in: "Want me to fill in the form? You check it before anything is submitted." A yes runs `workflows/submit.md`, which also covers having no browser. Do not offer it for LinkedIn, or when the profile's "Browser for forms" says "paste".
+
 ## 8. Receipts page (optional, for the 1 or 2 targets the user wants most)
 
 One page that proves the claims in the application: each one next to a link the reader can open. Offer it, never make it by default. It is only worth it when the user has at least two claims with public proof (a repo, a live product, a case study, a talk, a published metric).

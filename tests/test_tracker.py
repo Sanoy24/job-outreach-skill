@@ -81,6 +81,54 @@ class ActionsTest(unittest.TestCase):
         self.assertIn("log.csv", out)
         self.assertFalse(self.table.exists())
 
+class HiringFactsTest(unittest.TestCase):
+    HEADER = "Company,Country,Hires,Pays how,Source,Date\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.table = Path(tmp.name) / "hiring_facts.csv"
+
+    def read(self, rows, header=HEADER):
+        self.table.write_text(header + rows, encoding="utf-8")
+        return tracker.read_hiring_facts(self.table)
+
+    def test_new_and_older_trackers_have_no_facts(self):
+        self.assertEqual(tracker.read_hiring_facts(SKILL / "templates" / "hiring_facts.csv"), ([], []))
+        self.assertEqual(tracker.read_hiring_facts(self.table), ([], []))
+
+    def test_hires_is_normalised_and_pay_may_be_empty(self):
+        facts, skipped = self.read("Acme,Kenya, No ,,their email,2026-12-20\n,,,,,\n")
+        self.assertEqual([(f["Company"], f["Hires"], f["Pays how"]) for f in facts], [("Acme", "no", "")])
+        self.assertEqual(skipped, [])
+
+    def test_rows_without_proof_are_reported_not_used(self):
+        facts, skipped = self.read("Acme,Kenya,yes,,,2026-12-20\n"
+                                   "Bolt,Kenya,yes,,their email,\n"
+                                   "Coil,Kenya,maybe,,their email,20261220\n"
+                                   "Dune,Kenya,no,,their email,2026-02-30\n"
+                                   "Echo\n")
+        self.assertEqual(facts, [])
+        self.assertEqual([(s["Company"], s["Problem"]) for s in skipped[:4]], [
+            ("Acme", "no Source"),
+            ("Bolt", "no Date"),
+            ("Coil", "Hires is not yes or no, Date is not YYYY-MM-DD"),
+            ("Dune", "Date is not YYYY-MM-DD"),
+        ])
+        self.assertEqual(skipped[4]["Problem"], "no Country, no Hires, no Source, no Date")
+
+    def test_a_missing_column_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "Source"):
+            self.read("", header="Company,Country,Hires,Pays how,Date\n")
+
+    def test_lookup_ignores_case_and_puts_the_newest_first(self):
+        facts, _ = self.read("Acme,Kenya,no,,old email,2025-01-05\n"
+                             "ACME,kenya,yes,contractor,careers page,2026-12-20\n"
+                             "Acme,Peru,no,,their email,2026-12-21\n")
+        found = tracker.company_facts(facts, " acme ", "KENYA")
+        self.assertEqual([f["Source"] for f in found], ["careers page", "old email"])
+        self.assertEqual(tracker.company_facts(facts, "Bolt", "Kenya"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-"""Read the tracker's Targets and Actions tables, and match postings against the targets.
+"""Read the tracker's Targets, Actions and Hiring facts tables, and match postings against the targets.
 
 Run it to move the last log row's "Next" text, from a tracker without an Actions table, into actions.csv:
 
@@ -106,6 +106,43 @@ def _read_action_rows(path: str | Path) -> tuple[list[str], list[dict[str, str]]
 def read_actions(path: str | Path) -> list[dict[str, str]]:
     """Open to-dos (Done is empty). A tracker without an Actions table has none."""
     return [row for row in _read_action_rows(path)[1] if not row.get("Done")]
+
+
+FACT_REQUIRED = ["Company", "Country", "Hires", "Source", "Date"]
+
+
+def read_hiring_facts(path: str | Path) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Answers on who a company hires, as (facts, skipped). A tracker without the table has none.
+
+    A fact has a company, a country, Hires as "yes" or "no", a source and a YYYY-MM-DD date.
+    Any other row is returned in skipped, as written, with the reason under "Problem".
+    """
+    fields, rows = _read_table(path)
+    missing = [column for column in FACT_REQUIRED if fields and column not in fields]
+    if missing:
+        raise ValueError(f"{path}: not a Hiring facts table (no {', '.join(missing)} column)")
+    facts, skipped = [], []
+    for row in rows:
+        if not any(row.values()):
+            continue
+        hires, day = row["Hires"].lower(), row["Date"]
+        problems = [f"no {column}" for column in FACT_REQUIRED if not row[column]]
+        if row["Hires"] and hires not in ("yes", "no"):
+            problems.append("Hires is not yes or no")
+        if day and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and parse_day(day)):
+            problems.append("Date is not YYYY-MM-DD")
+        if problems:
+            skipped.append({**row, "Problem": ", ".join(problems)})
+        else:
+            facts.append({**row, "Hires": hires})
+    return facts, skipped
+
+
+def company_facts(facts: list[dict[str, str]], company: str, country: str) -> list[dict[str, str]]:
+    """The facts about one company and country, newest first. Case and extra spaces are ignored."""
+    wanted = (normalize(company), normalize(country))
+    found = [fact for fact in facts if (normalize(fact["Company"]), normalize(fact["Country"])) == wanted]
+    return sorted(found, key=lambda fact: fact["Date"], reverse=True)
 
 
 def split_next(text: str) -> list[str]:

@@ -4,7 +4,7 @@ The tracker is the skill's memory and the only place your personal data lives. E
 
 Pick one of two forms:
 
-- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, in the folder you set it up in. A one-line note in your home folder (`~/.job-outreach-tracker`) holds its path, so sessions opened in any other folder find it too. If you move the folder yourself, update that path or ask the agent to. It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `companies.csv`, copied from this folder's templates. The board fetch script adds `board-history/`, one CSV per search day, which the ghost-job radar reads.
+- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, in the folder you set it up in. A one-line note in your home folder (`~/.job-outreach-tracker`) holds its path, so sessions opened in any other folder find it too. If you move the folder yourself, update that path or ask the agent to. It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv` and `companies.csv`, copied from this folder's templates. The board fetch script adds `board-history/`, one CSV per search day, which the ghost-job radar reads.
 - **Online** (the Claude app, or if you prefer a spreadsheet): a spreadsheet or database named exactly **Job outreach tracker** in Google Sheets, Claude Sheets, Notion or Airtable, with one tab per table below. The agent needs a connector that can read and write it.
 
 Keep a local tracker out of git repositories. It holds personal data.
@@ -64,6 +64,23 @@ One row per to-do. The open rows are where the next session picks up.
 | Done | Empty while open; the date when done or dropped |
 
 - Local: `actions.csv`. Online: a tab named **Actions**.
+
+## Hiring facts
+
+What a company has really said about hiring in a country: one row per answer. Add a new row when the answer changes and keep the old one.
+
+| Column | What goes in it |
+|---|---|
+| Company | Company name, as in Targets |
+| Country | The country the answer is about |
+| Hires | yes or no |
+| Pays how | How they pay people there, such as contractor invoice or employer of record, or empty |
+| Source | Where the answer came from, such as "email reply from their recruiter" or a careers page link |
+| Date | Date of the answer as YYYY-MM-DD |
+
+A row needs a company, country, yes or no, source and date. Without them it is not used.
+
+- Local: `hiring_facts.csv`. Online: a tab named **Hiring facts**.
 
 ## Master CV (optional)
 

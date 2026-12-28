@@ -20,3 +20,12 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
 4. Add one row to the Log table summarizing the review and the recommendations, then show the row.
 
 Keep the whole report short enough to read in one minute.
+
+## More like the one that answered
+
+Run when a person at a company has replied (an automatic receipt does not count) and the user says yes to the offer, or when the user asks for companies like one that replied. Offer once per company. If the reply was a no, say so in the offer.
+
+1. Note what is known about that company under four heads: size, product, tools, where they hire. Take it from its Targets row, its Hiring facts, the reply, its posting and its own site. Keep the source of each. A head with no source is "not known": never fill it from memory or a guess. Show this first.
+2. Search for companies that share what is known, following `workflows/find.md` steps 2 and 3. Leave out every company already in the Targets table, whatever its status, Closed included. Suggest only a company with an open role that passed the gate.
+3. Show at most five, as the table in `workflows/find.md` step 4 plus an **In common** column. Name each shared head with both facts and a link to the suggestion's source, for example "tools: both postings name Django". List only what a source says for both companies. A suggestion needs size, product or tools in common; where they hire alone is not enough, since every company that passed the gate shares it. If none qualifies, say so.
+4. Add rows to the Targets table as in `workflows/find.md` step 5, with what is in common in the Hook column. Do not look up contacts or draft messages here.

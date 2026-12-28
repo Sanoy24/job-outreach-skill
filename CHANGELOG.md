@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- After a person at a company replies, the agent offers to look for similar companies. Each suggestion says what it has in common (size, product, tools, where they hire), from sources only, and passes the usual eligibility check; companies already in your tracker are left out.
+
 ## [2.12.0] - 2026-12-28
 
 ### Added

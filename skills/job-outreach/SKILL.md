@@ -24,6 +24,7 @@ For these requests, read the matching file and follow it exactly:
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
 | prepare for an interview | `workflows/interview.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
+| find companies like one that replied | `workflows/review.md`, "More like the one that answered" |
 
 Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
 
@@ -155,7 +156,7 @@ Update the row when a step completes:
 - User says the follow-up was sent: Status = Followed up, Follow-up = today + 7 days.
 - Followed up and still no reply on the Follow-up date: Status = Closed, note "no reply". One follow-up per target, never more.
 - Sent through a form only and the Follow-up date has come: see "Form-only targets" under Follow-ups.
-- Any reply: Status = Replied (or Interview), and note what they said. For an interview, offer the prep brief (`workflows/interview.md`).
+- Any reply: Status = Replied (or Interview), and note what they said. For an interview, offer the prep brief (`workflows/interview.md`). When a person replied (not an automatic receipt), offer once to look for companies like that one (`workflows/review.md`, "More like the one that answered").
 
 **Hiring facts.** When a reply, rejection, careers page or posting says outright whether the company can hire in the user's country ("we can't hire in your country", "we hire in Kenya through Deel"), show one row and ask once whether to save it: Company; Country, from the Profile; Hires, yes or no; Pays how, only if stated; Source, such as "email from their recruiter at Acme, 2026-12-20" or the page's URL; Date of the answer (for a page, the day you read it). Never infer it from silence, "remote worldwide" or a rejection that gives no such reason. Only after a yes, save it: `python scripts/tracker.py --tracker <tracker> --add-fact --company ... --country ... --hires no --pays "..." --source "..." --date YYYY-MM-DD` (leave out `--pays` if not stated; it creates the file). Without Python, append the row to `hiring_facts.csv`, creating it from `templates/hiring_facts.csv`; online, to the Hiring facts tab, creating it if missing.
 

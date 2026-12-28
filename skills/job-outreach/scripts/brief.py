@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -49,7 +50,8 @@ def follow_ups(rows: list[dict[str, str]], today: date) -> list[dict]:
         due = parse_day(row.get("Follow-up", ""))
         if row["Status"].lower() in ("sent", "followed up") and due and due <= today:
             items.append(_item(f"{row['Company']}: {row['Role']}", "follow up", due, today,
-                               company=_flat(row["Company"]), role=_flat(row["Role"])))
+                               company=_flat(row["Company"]), role=_flat(row["Role"]),
+                               status=_flat(row["Status"]), actions=[]))
     return _oldest_first(items)
 
 
@@ -68,6 +70,30 @@ def actions_and_stuck(actions: list[dict[str, str]], today: date) -> tuple[list[
         else:
             todo.append(_item(text, "to-do", due, today, **extra))
     return _oldest_first(todo), _oldest_first(stuck)
+
+
+def _about(action: dict, follow_up: dict) -> bool:
+    """The to-do's target is this company (a role may follow it), or its text names the company."""
+    company = follow_up["company"].lower()
+    target = action["target"].lower()
+    if not company:
+        return False
+    if target.startswith(company):  # "Acme - Developer" is Acme, "Acme Labs" is not
+        rest = target[len(company):].strip()
+        return not rest or rest[0] in "-:,(/|\u2013\u2014" or rest == follow_up["role"].lower()
+    return bool(re.search(rf"(?<!\w){re.escape(follow_up['company'])}(?!\w)", action["text"]))
+
+
+def merge_actions(shown: list[dict], items: list[dict]) -> list[dict]:
+    """Move each to-do about a shown follow-up under it, so one target appears once. Returns the rest."""
+    rest = []
+    for item in items:
+        matches = [f for f in shown if _about(item, f)]
+        if matches:  # several roles at one company: prefer the one the to-do names
+            max(matches, key=lambda f: f["role"].lower() in f"{item['target']} {item['text']}".lower())["actions"].append(item)
+        else:
+            rest.append(item)
+    return rest
 
 
 def jobs(rows: list[dict[str, str]], today: date) -> list[dict]:
@@ -93,9 +119,12 @@ def last_next(folder: Path, today: date) -> list[dict]:
 def build(folder: Path, today: date) -> dict:
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
+    due = follow_ups(rows, today)
+    shown = due[:SECTIONS[0][2]]  # a follow-up past the cap must not swallow its to-do
+    todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
     if not (folder / "actions.csv").exists():
-        todo = last_next(folder, today)
-    found = {"follow_ups": follow_ups(rows, today), "actions": todo, "stuck": stuck, "jobs": jobs(rows, today)}
+        todo = last_next(folder, today)  # one long text about many things, so never merged
+    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "jobs": jobs(rows, today)}
     brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
     for key, _, cap in SECTIONS:
         brief[key] = {"items": found[key][:cap], "more": max(0, len(found[key]) - cap)}
@@ -135,6 +164,9 @@ def render_text(brief: dict, ui: Ui) -> str:
             tail = "  ".join(t for t in (_when(item), f"~{item['minutes']} min") if t)
             room = max(20, width - display_width(tail) - 4)
             out.append(f"  {truncate(item['text'], room, ui.unicode)}  {ui.style(tail, 'grey')}")
+            if item.get("actions"):
+                also = "; ".join(a["text"] for a in item["actions"])
+                out.append(f"    {truncate('to-do: ' + also, width - 4, ui.unicode)}")
         if more:
             out.append(ui.style(f"  +{more} more", "grey"))
     return "\n".join(out)

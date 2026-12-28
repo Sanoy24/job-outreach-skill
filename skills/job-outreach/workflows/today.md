@@ -1,14 +1,64 @@
 # Workflow: today (status)
 
-Run when the user asks what's due, what's next, for a status, or starts a session without a specific request. This is Step 0 only. Stop afterwards and wait.
+Run when the user asks what's due, what's next, for a status, or starts a session without a specific request. It shows the brief and writes the follow-ups that are due, so the user only has to read, change and send. Stop afterwards and wait.
 
-1. Find the Job outreach tracker as the skill's Setup section describes. If either is missing, say which one and suggest the init workflow. Do nothing else.
-2. Read the Log, Targets and Actions tables. Use today's date in the time zone from the profile.
-3. Report, in this order and keep it short:
-   - **Follow-ups due**: Status is Sent or Followed up and Follow-up is on or before today. Show company, role, channel and how many days overdue. For Followed up rows past their date, say they will be closed as "no reply" if the user confirms. For form-only rows, say there is no channel yet and offer one more search for a contact (see "Form-only targets" in SKILL.md).
-   - **Work these this week**: with a local tracker, run `python scripts/shortlist.py --targets <tracker>/targets.csv`. It picks up to 5 open targets that are real, open to the user and have a way in, best first, with the next step for each. Show it as a table: Target (linked), Open to you, Real?, Way in, Next. Then one line on what was left out and why. With an online tracker, save the Targets tab as a temporary CSV first, or rank by the same rules: Ready first, then the fewest open questions, then the newest posting.
-   - **Next**: the open actions, overdue and due ones first. Without an Actions table, the "Next" items from the last Log row, and offer to move them (see Step 0 in SKILL.md).
-   - **Counts**: how many targets are in each status.
-4. Finish with one question: whether to start with the first follow-up due or, if none is due, the first target on the shortlist.
+Nothing is sent, and nothing is written to the tracker, until the user says so for that message. Do not search for new roles.
 
-Do not draft messages, search for new roles or write to the tracker in this workflow.
+## 1. Build the brief
+
+Find the Job outreach tracker as the skill's Setup section describes. If either is missing, say which one and suggest the init workflow. Do nothing else.
+
+With a local tracker, run:
+
+```
+python scripts/brief.py --tracker <tracker> --format json
+```
+
+With an online tracker, save the Targets and Actions tabs as `targets.csv` and `actions.csv` in a new temporary folder, run the same command on that folder with `--today` set to today in the profile's time zone, then delete the folder.
+
+Without Python, build the same sections by hand from the tables:
+
+- **Follow-ups due** (at most 4): Status is Sent or Followed up and Follow-up is on or before today. Oldest first.
+- **To-dos** (3): open actions that are due or undated and wait for nobody. Without an Actions table, the last Log row's "Next".
+- **Stuck** (2): open actions that wait for someone and are due or undated.
+- **Jobs to work on** (3): open targets that are real, open to the user and have a way in. Ready first, then the fewest open questions, then the newest posting.
+- An action whose target or text names the company of a follow-up shown is listed under that follow-up only.
+
+If `nothing_to_do` is true (or all four sections are empty), say there is nothing to do today and stop.
+
+## 2. Write the follow-ups
+
+Do this for every follow-up shown, before showing anything. Read its Targets row, the Log rows about it and the Profile. Then follow "Follow-ups" in SKILL.md:
+
+- **Status Sent**: draft one follow-up on the channel of the first message, under 60 words, with one new thing. The new thing comes from the Profile, the CV, the user's public repos or the posting. Do not guess what the first message said.
+- **Status Followed up**: no draft. One follow-up per target. Propose closing it as "no reply".
+- **Form only** (no channel to follow up on): run Step 3 once more for a person with a verified route. If one is found, draft a first message for that channel, with that channel's limits (Step 4). If not, no draft: propose closing it as "form only, no reply".
+
+Save each draft to a temporary file and lint it:
+
+```
+python scripts/lint_message.py --channel followup [--not-applied] [--profile <tracker>/profile.md | --years N] [--source <master cv.md>] draft.txt
+```
+
+For a first message to a new contact, use its channel (`email`, `dm` or `note`) instead of `followup`. Pass `--not-applied` unless the tracker shows the user applied. Fix every error and warning (Step 4) and lint again. Show only drafts that pass. Without Python, check the same limits and rules by hand and say the linter did not run.
+
+## 3. Show it
+
+In this order, short:
+
+1. One line: what is due and about how long it takes (`minutes_shown`, rough).
+2. **Follow-ups due**: one block each: company and role, days overdue, channel and who it goes to (name with their address or profile link), then the draft in a code block so it can be copied. Head each draft "Draft, not sent". Under it, the to-dos from the item's `actions`. For a row with no draft, one line with the proposal.
+3. **To-dos** and **Stuck**: a table, What, Due or days late, Waiting for.
+4. **Jobs to work on**: a table, Target (linked), Next.
+5. Where a section has `more`, say how many. One line of counts: how many targets are in each status.
+
+Finish with one question: to send the first draft (or make changes to it), or, if there is no draft, to start with the first to-do or job.
+
+If the last log's "Next" is shown because there is no Actions table, offer to move it (see Step 0 in SKILL.md).
+
+## 4. After the user answers
+
+- **"Sent"** for a message: update only that row (Step 5 in SKILL.md): Status = Followed up, Follow-up = today + 7 days. For a first message to a new contact, record the contact too. Then set Done to today on the matching action, if sending the message finished it. If it asks for something more, leave it open.
+- **Yes to closing** a row: Status = Closed with the note, and set Done on its actions.
+- **Changes**: edit the draft, lint it again, show it again.
+- **No answer about a draft**: leave the row and its action as they are. It comes up again next time.

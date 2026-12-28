@@ -61,7 +61,7 @@ Read the tracker before anything else:
 
 "Today" means today in the user's time zone from the profile.
 
-Then open with a short status:
+Then open with a short status. With a local tracker, take it from `python scripts/brief.py --tracker <tracker> --format json`: follow-ups due, to-dos, stuck items and jobs to work on. When the user asks what is due, or asks for nothing specific, run `workflows/today.md`, which also drafts the follow-ups. With an online tracker, or without Python, read:
 - Follow-ups due: Status is Sent or Followed up, and Follow-up is on or before today.
 - Targets marked Ready.
 - Open actions, the overdue and due ones first.
@@ -203,7 +203,7 @@ A follow-up goes on the same channel as the first message, in reply to it when p
 
 **Form-only targets** have no channel to follow up on. On the Follow-up date:
 1. Run Step 3 once more to look for a person with a verified route. Teams publish contacts, and new people join.
-2. If one is found, the follow-up is a first message on that channel. It follows that channel's limits, not the 60-word follow-up limit. It may say the user applied through the form, since they did. Record the new contact, set Status = Followed up and Follow-up = today + 7 days.
+2. If one is found, the follow-up is a first message on that channel. It follows that channel's limits, not the 60-word follow-up limit. It may say the user applied through the form, since they did. Once the user says it was sent, record the new contact, set Status = Followed up and Follow-up = today + 7 days.
 3. If none is found, say so and propose closing it. After the user confirms, set Status = Closed with the note "form only, no reply". Do not reapply, and do not write to a generic jobs or careers address the company did not publish for questions.
 
 ## Finding targets

@@ -59,6 +59,26 @@ class BriefTest(unittest.TestCase):
         self.assertEqual([(i["target"], i["waiting_for"]) for k in ("actions", "stuck") for i in brief_data[k]["items"]],
                          [("Acme", ""), ("", ""), ("", "their reply"), ("", "your review")])
 
+    def test_todo_about_a_follow_up_is_shown_once_under_it(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Sent,2026-12-01,\nAcme,Designer,Followed up,2026-12-02,\n"
+                   "Globex,Dev,Sent,2026-12-03,\n")
+        self.write("actions.csv", ACTIONS + "Nudge them,Acme - Designer,,,\nChase Ada,acme,,their reply,\n"
+                   "Write to Globex,,,,\nOther firm,Acme Labs,,,\nUnrelated,Initech,,,\n")
+        data = self.data()
+        under = {(f["company"], f["role"]): [a["text"] for a in f["actions"]] for f in data["follow_ups"]["items"]}
+        self.assertEqual(under, {("Acme", "Developer"): ["acme: Chase Ada (waiting for their reply)"],
+                                 ("Acme", "Designer"): ["Acme - Designer: Nudge them"],
+                                 ("Globex", "Dev"): ["Write to Globex"]})
+        self.assertEqual([i["text"] for i in data["actions"]["items"]], ["Acme Labs: Other firm", "Initech: Unrelated"])
+        self.assertEqual(data["stuck"]["items"], [])
+        self.assertEqual([f["status"] for f in data["follow_ups"]["items"]], ["Sent", "Followed up", "Sent"])
+        self.assertIn("to-do: Write to Globex", self.run_main()[1])
+
+    def test_todo_stays_when_its_follow_up_is_past_the_cap(self):
+        self.write("targets.csv", TARGETS + "".join(f"Sent {n},Dev,Sent,2026-12-0{n},\n" for n in range(1, 6)))
+        self.write("actions.csv", ACTIONS + "Call,Sent 5,,,\n")
+        self.assertEqual([i["text"] for i in self.data()["actions"]["items"]], ["Sent 5: Call"])
+
     def test_long_lists_are_capped_and_fit_one_screen(self):
         self.write("targets.csv", TARGETS + "".join(f"Sent {n},Dev,Sent,2026-12-01,\n" for n in range(9))
                    + "".join(f"Open {n},Dev,To research,,\n" for n in range(9)))

@@ -11,6 +11,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
 | [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
+| [`time_zones.py`](#overlap-when-are-you-both-working) | Which hours would I share with this company? |
 | [`roles.py`](#kinds-of-work-which-job-titles-fit-you) | Which kinds of job title fit me? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
@@ -142,6 +143,22 @@ To change what is listed, add either line under Targets in `profile.md`, with wo
 ```
 
 On Windows it runs while you are logged on, and a missed time runs when the computer is next available. With cron, a time when the computer is off or asleep is skipped.
+
+## Overlap: when are you both working?
+
+`time_zones.py` turns your working hours and the company's time zone into one line, with clock changes counted for that date.
+
+```text
+$ python skills/job-outreach/scripts/time_zones.py --hours "12:00 to 21:00" --zone UTC+3 --their-zone Europe/Berlin --date 2026-07-15
+I overlap with your team 11 am to 5 pm Berlin time
+  6 hours on 2026-07-15
+```
+
+The same hours give "10 am to 5 pm" in January. With `--profile profile.md` it reads `Working hours` and your time zone from your Profile. Their day is 09:00 to 17:00 unless you pass `--their-hours`.
+
+- Clock changes are counted only for a zone given by name (`Europe/Berlin`), not for an offset (`UTC+3`). If your own clocks change, give your zone by name.
+- On Windows, zone names need the `tzdata` package. Without it, pass `--their-utc UTC+1`; the output says clock changes were not counted.
+- Days of the week are not compared.
 
 ## Kinds of work: which job titles fit you?
 

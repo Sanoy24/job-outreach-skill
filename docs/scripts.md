@@ -108,7 +108,7 @@ Targets marked Ready come first, since only the sending is left. Then come the o
 
 ## Daily brief: what is due today
 
-`brief.py` reads a local tracker and puts one screen together: follow-ups due, open to-dos, to-dos stuck waiting on someone, and the top jobs from the shortlist, each with a rough time. It reads only your files and writes nothing.
+`brief.py` reads a local tracker and puts one screen together: follow-ups due, open to-dos, to-dos stuck waiting on someone, and the top jobs from the shortlist, each with a rough time. A company you closed for experience, a filled role or timing (the Targets column "Close reason") is listed as worth another look when it has a job that fits: one in your tracker, or, in the morning run, a new one on a watched board. Nothing is reopened without your yes. It reads only your files and writes nothing.
 
 ```bash
 python skills/job-outreach/scripts/brief.py --tracker <folder>

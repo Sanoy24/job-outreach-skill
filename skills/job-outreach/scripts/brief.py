@@ -62,10 +62,11 @@ def actions_and_stuck(actions: list[dict[str, str]], today: date) -> tuple[list[
             continue
         target, waiting = row.get("Target", ""), row.get("Waiting for", "")
         text = f"{target}: {row['What']}" if target and target.lower() not in row["What"].lower() else row["What"]
+        extra = {"target": _flat(target), "waiting_for": _flat(waiting)}
         if waiting:
-            stuck.append(_item(f"{text} (waiting for {waiting})", "stuck", due, today))
+            stuck.append(_item(f"{text} (waiting for {waiting})", "stuck", due, today, **extra))
         else:
-            todo.append(_item(text, "to-do", due, today))
+            todo.append(_item(text, "to-do", due, today, **extra))
     return _oldest_first(todo), _oldest_first(stuck)
 
 
@@ -86,7 +87,7 @@ def last_next(folder: Path, today: date) -> list[dict]:
     with log.open(newline="", encoding="utf-8-sig") as f:
         rows = [clean_record(row) for row in csv.DictReader(f) if any(row.values())]
     text = _flat(rows[-1].get("Next") or "") if rows else ""
-    return [_item(f"Last log's Next: {text}", "to-do", None, today)] if text else []
+    return [_item(f"Last log's Next: {text}", "to-do", None, today, target="", waiting_for="")] if text else []
 
 
 def build(folder: Path, today: date) -> dict:

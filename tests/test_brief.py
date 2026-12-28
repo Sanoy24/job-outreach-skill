@@ -56,6 +56,8 @@ class BriefTest(unittest.TestCase):
         self.assertEqual([i["text"] for i in brief_data["actions"]["items"]], ["Acme: Old", "Undated"])
         self.assertEqual([i["text"] for i in brief_data["stuck"]["items"]],
                          ["Chase Ada (waiting for their reply)", "Wait for review (waiting for your review)"])
+        self.assertEqual([(i["target"], i["waiting_for"]) for k in ("actions", "stuck") for i in brief_data[k]["items"]],
+                         [("Acme", ""), ("", ""), ("", "their reply"), ("", "your review")])
 
     def test_long_lists_are_capped_and_fit_one_screen(self):
         self.write("targets.csv", TARGETS + "".join(f"Sent {n},Dev,Sent,2026-12-01,\n" for n in range(9))

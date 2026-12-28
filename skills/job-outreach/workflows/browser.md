@@ -68,7 +68,7 @@ Never offer it as the easy way, and never switch to it because the clean one fai
 
 ## 4. Check and carry on
 
-Open the application page. If it loads, go straight back to `workflows/submit.md`, or say it is ready if nothing is waiting. If it still fails after one fix, stop trying and use the paste-ready route.
+Open the application page. If it loads, go straight back to `workflows/submit.md`, or close it and say it is ready if nothing is waiting. If it still fails after one fix, stop trying and use the paste-ready route.
 
 ## The paste-ready route
 

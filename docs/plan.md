@@ -10,19 +10,16 @@ What gets built next, cut into small tasks. The goal: **find the remote jobs tha
 
 One task per session. A short session costs fewer tokens, and nothing is lost between them, because this file remembers where things stand.
 
-**To start**, open a new session in this repo and say:
-
-```text
-Do the next task in docs/plan.md
-```
+**To start**, open a new session in this repo and say `continue`. That means: do the next unticked task, from top to bottom. (If your agent does not know this file yet, say "continue docs/plan.md".)
 
 **In the session:**
 
-1. Read this section and the next unticked task. Open the files that task lists, not the whole project.
-2. Build only that task. Anything else worth doing goes under [Found along the way](#found-along-the-way).
-3. Check it against "Done when". Then run `python scripts/validate.py`, `python -m unittest discover -s tests` and `python -m ruff check .`.
-4. Tick the task here and update the "Next task" line. If the next session needs to know something, add one line under the task.
-5. Add a line under `[Unreleased]` in the changelog when users will notice the change. Commit it all together, then stop.
+1. If the last session left a task half done (uncommitted changes, or a note under the task), finish that one first. Otherwise take the first unticked task.
+2. Read this section and that task. Open the files that task lists, not the whole project.
+3. Build only that task. Anything else worth doing goes under [Found along the way](#found-along-the-way).
+4. Check it against "Done when". Then run `python scripts/validate.py`, `python -m unittest discover -s tests` and `python -m ruff check .`.
+5. Tick the task here and update the "Next task" line. If the next session needs to know something, add one line under the task.
+6. Add a line under `[Unreleased]` in the changelog when users will notice the change. Commit it all together, say in a line or two what was done and what comes next, then stop.
 
 If a task turns out too big for one session, split it here first (1.4a, 1.4b) and do the first part.
 

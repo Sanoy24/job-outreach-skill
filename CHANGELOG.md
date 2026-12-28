@@ -9,6 +9,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `registry.py` saves more than 13,000 Ashby, Greenhouse and Lever boards from the open career-ops employer registry (CC BY 4.0), and reuses the saved copy for a week.
 - A logo: a daruma, the Japanese doll that gets its second eye painted when you reach your goal.
 
+### Fixed
+- Fewer false "open to you" results: "Anywhere in the US" (or any named place) means that place, a product line such as "content anywhere in the world" is not worldwide hiring, and "Based in Athens" counts even when the working hours fit.
+
 ### Changed
 - `fetch_boards.py` fetches 16 boards at once, at most 4 from one job site, so 300 boards take about two minutes. A busy site is tried once more, an odd reply no longer stops the run, and many failures are counted in one line (`--verbose` lists them).
 - The README is shorter and answers first questions first. The details moved to guides in `docs/`.

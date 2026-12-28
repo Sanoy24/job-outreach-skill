@@ -101,7 +101,7 @@ CITIES = {
     "Sweden": _names("Stockholm, Gothenburg"), "Denmark": _names("Copenhagen"), "Norway": _names("Oslo"),
     "Finland": _names("Helsinki"), "Switzerland": _names("Zurich, Zürich, Geneva"), "Poland": _names("Warsaw, Krakow"),
     "Czechia": _names("Prague"), "Austria": _names("Vienna"), "Italy": _names("Milan, Rome"),
-    "Belgium": _names("Brussels"), "Estonia": _names("Tallinn"), "Israel": _names("Tel Aviv, Jerusalem"),
+    "Belgium": _names("Brussels"), "Greece": _names("Athens"), "Estonia": _names("Tallinn"), "Israel": _names("Tel Aviv, Jerusalem"),
     "United Arab Emirates": _names("Dubai, Abu Dhabi"), "Saudi Arabia": _names("Riyadh"),
     "India": _names("Bangalore, Bengaluru, Mumbai, Delhi, New Delhi, Hyderabad, Pune, Chennai, Gurgaon, Gurugram, Noida"),
     "Singapore": _names("Singapore"), "Japan": _names("Tokyo, Osaka"), "South Korea": _names("Seoul"),
@@ -174,6 +174,10 @@ _NAMES_BY_LENGTH = sorted(LOOKUP, key=len, reverse=True)
 _NAME_RE = re.compile(r"(?<![\w.])(" + "|".join(re.escape(n) for n in _NAMES_BY_LENGTH) + r")(?![\w])", re.IGNORECASE)
 # Short uppercase codes only count when written in capitals ("US", not "us" the pronoun).
 _CASE_SENSITIVE = {"us", "u.s", "uk", "uae", "ksa", "eu", "drc", "anz", "apac", "emea", "mena", "latam", "dach", "usa"}
+# One or more names: "US", "the US or Canada".
+_ONE_NAME = r"(?:" + "|".join(re.escape(n) for n in _NAMES_BY_LENGTH) + r")(?![\w])"
+NAME_LIST = _ONE_NAME + r"(?:(?:\s*[,/]\s*|\s+(?:or|and)\s+)(?:the\s+)?" + _ONE_NAME + r")*"
+_ANYWHERE_IN_RE = re.compile(r"\banywhere\s+(?:in|within|across)\s+(?:the\s+)?(?=(?P<place>" + _ONE_NAME + r"))", re.IGNORECASE)
 _PART_RE = re.compile(r"[;|/\n]")  # between separate locations in one field
 _STATE_RE = re.compile(r",\s*(" + "|".join(US_STATES) + r")\b")
 _PROVINCE_RE = re.compile(r",\s*(" + "|".join(CA_PROVINCES) + r")\b")
@@ -226,9 +230,14 @@ def _is_namesake(city: str, after: str) -> bool:
     return code not in CITY_CODES and LOCAL_CODES.get(city) != code and COUNTRY_CODES.get(code) != LOOKUP[city]
 
 
+def drop_anywhere_in(text: str) -> str:
+    """"Anywhere in the US" is the US, not anywhere: take the "anywhere in" off a named place."""
+    return _ANYWHERE_IN_RE.sub(lambda m: "" if find_places(m.group("place")) else m.group(0), text)
+
+
 def find_places(text: str) -> set[str]:
     """Canonical countries and regions named in text."""
-    text = _US_AFTER_RE.sub(", United States", _CANADA_AFTER_RE.sub(", Canada", text or ""))
+    text = _US_AFTER_RE.sub(", United States", _CANADA_AFTER_RE.sub(", Canada", drop_anywhere_in(text or "")))
     places = set()
     for m in _NAME_RE.finditer(text):
         word = m.group(1)
@@ -255,7 +264,7 @@ def find_places(text: str) -> set[str]:
 
 def read_location(text: str) -> tuple[set[str], set[str]]:
     """Places a location field names for certain, and the possible meanings of an unclear code ("Kochi, IN")."""
-    text = _US_AFTER_RE.sub(", United States", text or "")
+    text = _US_AFTER_RE.sub(", United States", drop_anywhere_in(text or ""))
     unsure: set[str] = set()
     clear = []
     for part in _PART_RE.split(text):

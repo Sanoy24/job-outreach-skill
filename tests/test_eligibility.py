@@ -100,6 +100,38 @@ class CaseTest(unittest.TestCase):
         self.assertIn("work until about", v.reason)
 
 
+class FalseMatchTest(unittest.TestCase):
+    """Verdicts a sweep of real boards got wrong."""
+
+    def test_anywhere_in_a_country_is_that_country(self):
+        for location, text in (("Anywhere in US", ""), ("Anywhere in the United States", ""),
+                               ("Remote - anywhere in the USA", ""), ("Remote", "You can work from anywhere in the US."),
+                               ("Remote", "We hire anywhere in Canada."), ("Remote/Anywhere in Latin America", "")):
+            with self.subTest(location=location, text=text):
+                self.assertEqual(el.check(ADDIS, location, text, True).verdict, NO)
+        self.assertEqual(el.check(el.Candidate(country="Kenya"), "Anywhere in US", "", False).verdict, NO)
+        self.assertEqual(el.check(ADDIS, "Remote", "Work from anywhere in Africa.", True).verdict, OK)
+        self.assertEqual(el.check(ADDIS, "Remote", "Our vans deliver anywhere in the US.", True).verdict, UNCLEAR)
+
+    def test_a_product_line_is_not_worldwide_hiring(self):
+        line = "Acme allows brands to create quality video content anywhere in the world, at scale."
+        self.assertEqual(el.check(ADDIS, "Remote", line, True).verdict, UNCLEAR)
+        for text in ("You can be anywhere in the world.", "Anywhere in the world.", "We are hiring anywhere in the world."):
+            with self.subTest(text):
+                self.assertEqual(el.check(ADDIS, "Remote", text, True).verdict, OK)
+
+    def test_a_residency_line_beats_time_zone_overlap(self):
+        line = "- Based in Athens and able to work mostly US East Coast hours."
+        v = el.check(ADDIS, "Remote - Athens", line, True)
+        self.assertEqual((v.verdict, v.reason), (NO, "only open to Greece"))
+        self.assertEqual(el.check(ADDIS, "Remote", line, True).verdict, NO)
+        v = el.check(ADDIS, "Remote", "Based in Smallville and able to work US East Coast hours.", True)
+        self.assertEqual((v.verdict, v.reason), (UNCLEAR, "asks you to be based in Smallville"))
+        company = "Based in Smallville, we build tools. You'll need 4 hours of overlap with EST working hours."
+        self.assertEqual(el.check(ADDIS, "Remote", company, True).verdict, OK)
+        self.assertEqual(geo.find_places("Athens, GA"), {"United States"})
+
+
 class GeoTest(unittest.TestCase):
     def test_places(self):
         self.assertEqual(geo.find_places("San Francisco, CA | New York City, NY"), {"United States"})

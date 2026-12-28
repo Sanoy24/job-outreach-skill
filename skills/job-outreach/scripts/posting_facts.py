@@ -6,9 +6,22 @@ import re
 from dataclasses import dataclass, field
 
 import geo
+from time_zones import TZ_ABBR
 
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 PLACE = r"(?P<place>[^.;:!?\n]{2,90})"
+
+# Words showing a sentence is about where the person works, not where a product or its customers are.
+ABOUT_HIRING = (r"(?<!-)\b(?:hir(?:e|es|ing)|employ(?:s|ing)?|candidates?|applicants?|apply|based|located|living|reside|residing|"
+                r"work(?:ing)?|remote(?:ly)?|role|position|job|location|(?:you|can|may)\s+(?:be|live)|join(?:\s+us)?\s+from)\b")
+# The start of such a phrase: it opens the sentence, or follows one of those words closely.
+HIRING_LEAD = r"(?:^\W*|" + ABOUT_HIRING + r"[^.\n]{0,40}?)"
+# A line asking the candidate to live somewhere ("Based in Athens and able to ..."). What follows the
+# place is limited, so a company describing itself ("Based in Berlin, we build ...") does not match.
+RESIDENCY = re.compile(
+    r"^\W*(?i:(?:you\s+are|you['’]re|must\s+be|be|location:)\s+)?(?i:based|located|living|residing|resident)\s+"
+    r"(?i:in\s+or\s+near|in|near)\s+(?i:the\s+)?(?P<place>[A-Z][\w.'’-]*(?:[ -][A-Z][\w.'’-]*){0,2}(?:,\s*[A-Z][\w.]+)?)"
+    r"\s*(?=$|[.;(]|,?\s+(?i:and\s+(?:able|available|willing|can|comfortable))\b)")
 
 RESTRICT = [  # sentences that limit where the candidate must be
     re.compile(r"\b(?:must|need to|needs to|required to|should|have to)\s+(?:be\s+)?(?:currently\s+)?"
@@ -24,6 +37,7 @@ RESTRICT = [  # sentences that limit where the candidate must be
                r"(?:role\s+|position\s+)?(?:based\s+)?(?:in|within|for candidates in)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"(?P<place>\b(?:US|U\.S\.|USA|United States|Canada|UK|United Kingdom|EU|Europe|EMEA|North America|"
                r"LATAM|APAC|Americas)\b)[- ](?:only|based only|residents only)\b"),
+    re.compile(HIRING_LEAD + r"\banywhere\s+(?:in|within|across)\s+(?:the\s+)?(?P<place>" + geo.NAME_LIST + r")", re.IGNORECASE),
 ]
 AUTHORIZATION = [
     re.compile(r"\b(?:must|need to|needs to|required to|should)\s+(?:be\s+)?(?:legally\s+)?(?:authori[sz]ed|eligible|"
@@ -55,7 +69,7 @@ ALL_ROLES = re.compile(r"\ball\s+(?:roles|positions|candidates)\b", re.IGNORECAS
 PAY_SENTENCE = re.compile(r"\b(?:salary|compensation|pay\s+range|base\s+pay|pay\s+transparency|OTE)\b", re.IGNORECASE)
 HYBRID = re.compile(r"\bhybrid\b|\bin[- ]office\b|\bon[- ]?site\b", re.IGNORECASE)
 # Only phrases about where they hire. "Globally distributed team" describes the team, not hiring.
-WORLDWIDE = re.compile(r"\bwork\s+from\s+anywhere\b|\banywhere\s+in\s+the\s+world\b|\bremote[- ]?\(?\s*(?:worldwide|global|"
+WORLDWIDE = re.compile(r"\bwork\s+from\s+anywhere\b|" + HIRING_LEAD + r"\banywhere\s+in\s+the\s+world\b|\bremote[- ]?\(?\s*(?:worldwide|global|"
                        r"anywhere)\b|\b(?:hire|hiring|employ|candidates?|applicants?)\b[^.\n]{0,30}\b(?:worldwide|globally|"
                        r"anywhere)\b|\bfrom\s+any\s+country\b|\bopen\s+(?:worldwide|globally)\b", re.IGNORECASE)
 REMOTE_WORD = re.compile(r"\bremote\b|\bdistributed\b|\bwork from home\b", re.IGNORECASE)
@@ -89,6 +103,8 @@ class PostingFacts:
     location_names_country: bool = False
     allowed: set[str] = field(default_factory=set)  # where candidates must be, if the text says
     allowed_quote: str = ""
+    residency: str = ""  # a place the candidate must live in that is not a known country or region
+    residency_quote: str = ""
     worldwide_quote: str = ""
     sponsors: bool | None = None
     sponsor_quote: str = ""
@@ -107,8 +123,20 @@ class PostingFacts:
                 if places:
                     self.allowed |= places
                     self.allowed_quote = self.allowed_quote or sentence
-        if WORLDWIDE.search(sentence) and not NEGATION.search(sentence) and not self.location_names_country:
+            self._read_residency(sentence)
+        if WORLDWIDE.search(geo.drop_anywhere_in(sentence)) and not NEGATION.search(sentence) and not self.location_names_country:
             self.worldwide_quote = self.worldwide_quote or sentence
+
+    def _read_residency(self, sentence: str) -> None:
+        m = RESIDENCY.search(sentence)
+        if not m or m.group("place").lower() in TZ_ABBR:
+            return
+        places = geo.find_places(m.group("place"))
+        if places:
+            self.allowed |= places
+            self.allowed_quote = self.allowed_quote or sentence
+        elif not self.residency:
+            self.residency, self.residency_quote = m.group("place").rstrip("."), sentence
 
     def _read_sponsorship(self, sentence: str) -> None:
         refused = NO_SPONSOR.search(sentence)

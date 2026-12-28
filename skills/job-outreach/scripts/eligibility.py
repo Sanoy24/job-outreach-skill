@@ -94,7 +94,7 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
     location = location or ""
     places, unsure = geo.read_location(location)
     facts = PostingFacts(location_names_country=bool((places | unsure) - {"Worldwide"}),
-                         worldwide_quote=location if WORLDWIDE.search(location) else "")
+                         worldwide_quote=location if WORLDWIDE.search(geo.drop_anywhere_in(location)) else "")
     checks: list[str] = []
     time_zone_quote = ""
     for sentence in sentences(text):
@@ -134,6 +134,8 @@ def _decide_stated_places(candidate: Candidate, facts: PostingFacts, is_remote: 
 
 def _decide_remote(candidate: Candidate, location: str, places: set[str], facts: PostingFacts, checks: list[str],
                    time_zone_quote: str) -> Verdict:
+    if facts.residency and not places - {"Worldwide"}:  # time zones or "worldwide" do not answer this
+        return Verdict(UNCLEAR, f"asks you to be based in {facts.residency}", quote(facts.residency_quote), checks)
     if facts.worldwide_quote or "Worldwide" in places:
         return Verdict(ELIGIBLE, "remote worldwide", quote(facts.worldwide_quote or location), checks)
     if places:

@@ -19,6 +19,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -28,9 +29,10 @@ import brief
 import eligibility
 import fetch_boards
 import ghost_radar
+import roles
 from boards import read_companies
 from leads import Lead, as_dict
-from tracker import read_tracked
+from tracker import normalize, read_tracked
 from ui import Ui, utf8_output
 from web import GetJson, http_get_json
 
@@ -47,7 +49,7 @@ def _flat(text: str) -> str:
 # ---------- run ----------
 
 def title_words(profile: Path) -> tuple[list[str], list[str]]:
-    """The profile's words to look for and to skip in job titles; empty lists if not set."""
+    """The profile's optional words to also keep and to skip in job titles; empty lists if not set."""
     try:
         fields = eligibility.profile_fields(str(profile))
     except (OSError, ValueError):  # no profile; an unreadable one is reported by the location check
@@ -58,6 +60,29 @@ def title_words(profile: Path) -> tuple[list[str], list[str]]:
         return [w.strip() for w in re.split(r"[,;]", value) if w.strip()]
 
     return words("job titles to look for"), words("titles to skip")
+
+
+def of_their_kind(leads: list[Lead], folder: Path, also: list[str], notes: list[str]) -> tuple[list[Lead], list[str]]:
+    """The jobs of the user's kinds of work (or matching `also`), and a line counting the others."""
+    families = roles.candidate_families(folder)
+    if not families:
+        notes.append("Your profile, CV and targets do not show what kind of work you do, "
+                     "so no jobs were left out by kind.")
+        return leads, []
+    kept: list[Lead] = []
+    others: Counter[str] = Counter()
+    for lead in leads:
+        title = lead.posting.title
+        if roles.fits(title, families) or any(normalize(word) in normalize(title) for word in also):
+            kept.append(lead)
+        else:
+            others[roles.family(title) or ""] += 1
+    total = sum(others.values())
+    if not total:
+        return kept, []
+    kinds = ", ".join(name for name, _ in others.most_common(3))
+    more = " and more" if len(others) > 3 else ""
+    return kept, [f"Left out {total} {'role' if total == 1 else 'roles'} of other kinds of work ({kinds}{more})."]
 
 
 def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
@@ -81,10 +106,7 @@ def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
 
     history = fetch_boards.update_history(str(folder / "board-history"), postings)
     title, exclude = title_words(folder / "profile.md")
-    if not (title or exclude):
-        notes.append('Job titles are not filtered. To filter them, fill in "Job titles to look for" or '
-                     '"Titles to skip" under Targets in profile.md.')
-    leads = [Lead(p) for p in fetch_boards.select(postings, title=title, exclude=exclude, tracked=tracked)]
+    leads = [Lead(p) for p in fetch_boards.select(postings, exclude=exclude, tracked=tracked)]
     if candidate:
         leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False)
     leads, _ = fetch_boards.check_ghosts(leads, history, show_all=False)
@@ -97,17 +119,18 @@ def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
         return sighting is None or sighting.first_seen == latest
 
     new = sorted((lead for lead in leads if is_new(lead)), key=fetch_boards.rank)
+    new, left_out = of_their_kind(new, folder, title, notes)
     if len(history.days) == 1:
         notes.append("First check of these boards, so every open job counts as new.")
     if not new:
-        return notes + ["No new jobs."]
+        return notes + ["No new jobs."] + left_out
     for lead in new[:NEW_SHOWN]:
         p = lead.posting
         parts = [f"{p.company}: {p.title}", p.location, lead.eligibility.verdict if lead.eligibility else ""]
         notes.append(f"- {' | '.join(_flat(part) for part in parts if part)} <{_flat(p.url)}>")
     if len(new) > NEW_SHOWN:
         notes.append(f"- +{len(new) - NEW_SHOWN} more")
-    return notes
+    return notes + left_out
 
 
 def run(folder: Path, today: date | None, get_json: GetJson) -> int:

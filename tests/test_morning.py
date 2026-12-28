@@ -97,19 +97,32 @@ class MorningTest(unittest.TestCase):
         self.assertIn("Acme: Fresh", page)
         self.assertNotIn("Acme: Seen", page)
 
-    def test_title_words_filter_new_jobs(self):
+    def test_jobs_of_other_kinds_of_work_are_left_out(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
-        titles = {"acme": ["Backend Engineer", "Sales Engineer", "Marketing Lead"]}
+        self.write("targets.csv", "Company,Role,Status,Follow-up,Contact\nOld Co,Backend Developer,Sent,2026-12-20,\n")
+        titles = {"acme": ["Platform Engineer", "Account Executive", "Marketing Lead", "Wizard of Light"]}
         page = self.morning_run(titles)[2]
-        self.assertIn("Job titles are not filtered", page)
-        self.assertIn("Acme: Marketing Lead", page)
-        self.write("profile.md", "- City, country: Nairobi, Kenya\n- Job titles to look for: engineer, developer\n"
-                                 "- Titles to skip: sales\n")
-        page = self.morning_run(titles)[2]
-        self.assertIn("Acme: Backend Engineer", page)
-        self.assertNotIn("Sales Engineer", page)
+        self.assertIn("Acme: Platform Engineer", page)
+        self.assertIn("Acme: Wizard of Light", page)  # a title of no known kind is kept
+        self.assertNotIn("Account Executive", page)
         self.assertNotIn("Marketing Lead", page)
-        self.assertNotIn("not filtered", page)
+        self.assertIn("Left out 2 roles of other kinds of work (", page)
+
+    def test_optional_title_words_add_and_remove(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        self.write("profile.md", "- City, country: Nairobi, Kenya\n- Headline: Software Engineer\n"
+                                 "- Job titles to look for: marketing\n- Titles to skip: platform\n")
+        page = self.morning_run({"acme": ["Backend Engineer", "Platform Engineer", "Marketing Lead"]})[2]
+        self.assertIn("Acme: Backend Engineer", page)
+        self.assertIn("Acme: Marketing Lead", page)
+        self.assertNotIn("Platform Engineer", page)
+
+    def test_nothing_is_left_out_when_the_kind_of_work_is_unknown(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        self.write("targets.csv", "Company,Role,Status,Follow-up,Contact\nOld Co,Wizard,Sent,2026-12-20,\n")
+        page = self.morning_run({"acme": ["Backend Engineer", "Marketing Lead"]})[2]
+        self.assertIn("Acme: Marketing Lead", page)
+        self.assertIn("no jobs were left out by kind", page)
 
     def test_every_board_failing_or_a_bad_watch_list_still_gives_a_brief(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")

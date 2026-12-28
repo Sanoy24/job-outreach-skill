@@ -50,7 +50,7 @@ Send one message with three short parts. Leave out a part that is empty.
 3. **Only you can tell me:** a numbered list with only the items no CV answered:
    - Where can you work without a visa, and do you need sponsorship elsewhere?
    - Remote, relocation, onsite in your city, or contract?
-   - What kinds of roles do you want? (suggest segments from the CVs, and title words for "Job titles to look for" and "Titles to skip", which filter the morning brief)
+   - What kinds of roles do you want? (suggest segments from the CVs)
    - Anything on your CVs you don't want used, and any pay model you won't take?
 
 End by saying they can answer in one line, like "1: 2023, 2: no, 3: remote only", and skip any of them.

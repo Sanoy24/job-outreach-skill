@@ -51,11 +51,6 @@ Segments you want to focus on (for example "fintech and payments", "AI agent too
 
 -
 
-Job titles, for the morning brief's new jobs (optional; words separated by commas, matched anywhere in a title, for example `engineer, developer` and `sales, marketing`):
-
-- Job titles to look for:
-- Titles to skip:
-
 Hard filters (anything that fails these gets closed without drafting):
 
 - Max years required:

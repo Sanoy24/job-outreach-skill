@@ -65,6 +65,7 @@ REGIONS: dict[str, set[str]] = {
 }
 
 COUNTRIES = sorted({c for members in CONTINENTS.values() for c in members})
+COUNTRIES_LOWER = {c.lower() for c in COUNTRIES}
 
 # Lowercase alias -> canonical country or region name.
 ALIASES = {
@@ -278,6 +279,18 @@ def read_location(text: str) -> tuple[set[str], set[str]]:
             rest = rest.replace(m.group(0), "", 1)
         clear.append(rest)
     return find_places("; ".join(clear)), unsure
+
+
+def names_country(text: str) -> bool:
+    """True if a country is written by name, not only implied by a city, state or province."""
+    states = {s.lower() for s in US_STATE_NAMES + CA_PROVINCE_NAMES}
+    for m in _NAME_RE.finditer(text):
+        key = m.group(1).lower()
+        if key in _CASE_SENSITIVE and m.group(1) != m.group(1).upper():
+            continue
+        if LOOKUP[key] in COUNTRIES and key not in _CITY_KEYS and (key in COUNTRIES_LOWER or key not in states):
+            return True
+    return False
 
 
 def canonical_country(name: str) -> str | None:

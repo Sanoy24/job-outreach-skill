@@ -46,6 +46,20 @@ def _flat(text: str) -> str:
 
 # ---------- run ----------
 
+def title_words(profile: Path) -> tuple[list[str], list[str]]:
+    """The profile's words to look for and to skip in job titles; empty lists if not set."""
+    try:
+        fields = eligibility.profile_fields(str(profile))
+    except (OSError, ValueError):  # no profile; an unreadable one is reported by the location check
+        return [], []
+
+    def words(label: str) -> list[str]:
+        value = next((v for k, v in fields.items() if k.startswith(label)), "")
+        return [w.strip() for w in re.split(r"[,;]", value) if w.strip()]
+
+    return words("job titles to look for"), words("titles to skip")
+
+
 def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
     """Markdown lines on jobs the watched boards did not show before today."""
     boards = read_companies(str(folder / "companies.csv"))
@@ -66,7 +80,11 @@ def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
         return notes
 
     history = fetch_boards.update_history(str(folder / "board-history"), postings)
-    leads = [Lead(p) for p in fetch_boards.select(postings, tracked=tracked)]
+    title, exclude = title_words(folder / "profile.md")
+    if not (title or exclude):
+        notes.append('Job titles are not filtered. To filter them, fill in "Job titles to look for" or '
+                     '"Titles to skip" under Targets in profile.md.')
+    leads = [Lead(p) for p in fetch_boards.select(postings, title=title, exclude=exclude, tracked=tracked)]
     if candidate:
         leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False)
     leads, _ = fetch_boards.check_ghosts(leads, history, show_all=False)

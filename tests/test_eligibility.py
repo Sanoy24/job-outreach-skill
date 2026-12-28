@@ -132,6 +132,23 @@ class FalseMatchTest(unittest.TestCase):
         self.assertEqual(geo.find_places("Athens, GA"), {"United States"})
 
 
+class CountryListTest(unittest.TestCase):
+    TEXT = "This role is open to candidates based in LATAM, Africa, and Eastern Europe."
+
+    def check(self, location):
+        return el.check(el.Candidate("Kenya", relocation=True), location, self.TEXT, True)
+
+    def test_listed_countries_are_the_only_ones(self):
+        for location in ("Argentina", "Brazil", "Egypt; Argentina; Nigeria", "Remote - Brazil"):
+            with self.subTest(location=location):
+                self.assertEqual(self.check(location).verdict, NO)
+
+    def test_a_list_with_your_country_or_no_named_country_stays_open(self):
+        for location in ("Canada; Ethiopia; Kenya; South Africa", "Africa", "Remote", "New York"):
+            with self.subTest(location=location):
+                self.assertEqual(self.check(location).verdict, OK)
+
+
 class GeoTest(unittest.TestCase):
     def test_places(self):
         self.assertEqual(geo.find_places("San Francisco, CA | New York City, NY"), {"United States"})

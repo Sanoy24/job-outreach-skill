@@ -48,8 +48,8 @@ class Verdict:
 
 # ---------- candidate ----------
 
-def candidate_from_profile(path: str) -> Candidate:
-    """Read Basics from profile.md: 'City, country', 'Time zone', 'Work authorization', 'Open to'."""
+def profile_fields(path: str) -> dict[str, str]:
+    """The "- Label: value" lines of profile.md, by lowercase label; the first of a label wins."""
     fields: dict[str, str] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         m = re.match(r"\s*[-*]\s*([^:]{2,60}):\s*(.*)$", line)
@@ -57,6 +57,12 @@ def candidate_from_profile(path: str) -> Candidate:
             value = m.group(2).strip()
             # An unfilled template line holds a "(for example ...)" placeholder: treat it as blank.
             fields.setdefault(m.group(1).strip().lower(), "" if value.startswith("(") else value)
+    return fields
+
+
+def candidate_from_profile(path: str) -> Candidate:
+    """Read Basics from profile.md: 'City, country', 'Time zone', 'Work authorization', 'Open to'."""
+    fields = profile_fields(path)
     location = fields.get("city, country", "") or fields.get("country", "")
     country = geo.canonical_country(location.split(",")[-1]) or geo.canonical_country(location)
     if not country:
@@ -111,7 +117,10 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
             time_zone_quote = time_zone_quote or sentence
 
     is_remote = (bool(remote) or bool(REMOTE_WORD.search(location))) and not HYBRID.search(location)
-    if facts.allowed and "Worldwide" not in facts.allowed:
+    # A location that lists countries by name means those only: company boilerplate ("open to Africa") cannot widen it.
+    listed_elsewhere = (bool(places) and not unsure and places <= set(geo.COUNTRIES)
+                        and geo.names_country(location) and not candidate.can_work_in(places))
+    if facts.allowed and "Worldwide" not in facts.allowed and not listed_elsewhere:
         return _decide_stated_places(candidate, facts, is_remote, checks)
     if unsure and not candidate.can_work_in(places):
         if candidate.can_work_in(unsure):

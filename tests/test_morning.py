@@ -97,6 +97,20 @@ class MorningTest(unittest.TestCase):
         self.assertIn("Acme: Fresh", page)
         self.assertNotIn("Acme: Seen", page)
 
+    def test_title_words_filter_new_jobs(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        titles = {"acme": ["Backend Engineer", "Sales Engineer", "Marketing Lead"]}
+        page = self.morning_run(titles)[2]
+        self.assertIn("Job titles are not filtered", page)
+        self.assertIn("Acme: Marketing Lead", page)
+        self.write("profile.md", "- City, country: Nairobi, Kenya\n- Job titles to look for: engineer, developer\n"
+                                 "- Titles to skip: sales\n")
+        page = self.morning_run(titles)[2]
+        self.assertIn("Acme: Backend Engineer", page)
+        self.assertNotIn("Sales Engineer", page)
+        self.assertNotIn("Marketing Lead", page)
+        self.assertNotIn("not filtered", page)
+
     def test_every_board_failing_or_a_bad_watch_list_still_gives_a_brief(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
         code, _, page = self.morning_run({})

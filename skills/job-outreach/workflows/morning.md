@@ -26,7 +26,7 @@ Tell the user what it needs (usually the app open and the computer awake) and to
 python scripts/morning.py install --tracker <tracker> --at HH:MM
 ```
 
-Show what it registered. Each morning it checks the watched boards and writes `briefs/YYYY-MM-DD.md` in the tracker. It does not draft messages: the drafts are written when the user opens a session and asks what's due. Say this, and where the file is.
+Show what it registered. Each morning it checks the watched boards and writes `briefs/YYYY-MM-DD.md` in the tracker. New jobs are filtered by the profile's "Job titles to look for" and "Titles to skip" words; if neither is set, offer to fill them in. It does not draft messages: the drafts are written when the user opens a session and asks what's due. Say this, and where the file is.
 
 - Windows: runs while the user is logged on; a missed time runs when the computer is next available.
 - macOS and Linux (cron): a time the computer is off or asleep is skipped. macOS may block cron from reading folders such as Documents.

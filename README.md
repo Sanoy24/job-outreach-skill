@@ -120,6 +120,7 @@ The scripts need Python 3.10+ where the agent runs commands. The rest of the ski
 | [CVs, cover letters and receipts](docs/cv-and-cover-letters.md) | What gets checked, and the research behind the format |
 | [Script reference](docs/scripts.md) | Every script, its options and example output |
 | [Examples](skills/job-outreach/examples) | A target card, a CV and a cover letter |
+| [Plan](docs/plan.md) | What gets built next, in small tasks |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## FAQ

@@ -94,22 +94,30 @@ def failure_note(failed: list[tuple[Board, Exception]], total: int, verbose: boo
 
 def fetch_all(boards: list[Board], get_json: GetJson, with_text: bool, workers: int = WORKERS,
               per_host: int = PER_HOST, verbose: bool = False,
-              sleep: Callable[[float], None] = time.sleep) -> tuple[list[Posting], int]:
+              sleep: Callable[[float], None] = time.sleep,
+              on_board: Callable[[Board, list[Posting] | Exception], None] | None = None) -> tuple[list[Posting], int]:
     """Postings from every board that answered, in board order, and how many did not.
 
     Boards are fetched several at a time, but never more than per_host at once from one job site.
     A board that fails, in any way, is counted and skipped; the others carry on.
+    on_board is told each board's postings, or its error, as soon as it finishes, one board at a time.
     """
     limits: dict[str, threading.Semaphore] = {}
     for board in boards:
         limits.setdefault(urlparse(api_url(board)).hostname or "", threading.Semaphore(per_host))
 
+    telling = threading.Lock()
+
     def one(board: Board) -> list[Posting] | Exception:
         with limits[urlparse(api_url(board)).hostname or ""]:
             try:
-                return fetch_one(board, get_json, with_text, sleep)
+                result: list[Posting] | Exception = fetch_one(board, get_json, with_text, sleep)
             except Exception as exc:  # noqa: BLE001 - one odd board must not stop hundreds
-                return exc
+                result = exc
+        if on_board:
+            with telling:
+                on_board(board, result)
+        return result
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         results = list(pool.map(one, boards))

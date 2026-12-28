@@ -1,0 +1,158 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
+import sweep
+
+LONG = ("We are a remote company and we hire people anywhere in the world, and where you live is up to you "
+        "as long as you write clearly, enjoy working on your own and can join one short call with the team each "
+        "week at a time we agree on together.")
+NAMES = ["open", "closed", "unclear", "gone"]
+
+
+def job(title: str, location: str, text: str, n: int = 1) -> dict:
+    return {"title": title, "location": location, "isRemote": True, "descriptionPlain": text,
+            "jobUrl": f"https://jobs.ashbyhq.com/made-up/{title.replace(' ', '-')}-{n}"}
+
+
+BOARDS = {
+    "open": [job("Backend Engineer", "Remote", "Build things.\n" + LONG), job("Office Lead", "Remote - US", "Hi.", 2)],
+    "closed": [job("Data Engineer", "Remote - US", "You must be based in the United States.")],
+    "unclear": [job("Designer", "Remote", "Draw things.")],
+    "worldwide": [job("Writer", "Remote (Worldwide)", "Write things.")],
+}
+
+
+class FakeWeb:
+    def __init__(self, fail: dict[str, BaseException] | None = None) -> None:
+        self.fail = fail or {}
+        self.calls: Counter = Counter()
+
+    def __call__(self, url: str) -> dict:
+        name = url.split("/job-board/")[1].split("?")[0]
+        self.calls[name] += 1
+        if name in self.fail:
+            raise self.fail[name]
+        if name == "gone":
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return {"jobs": BOARDS.get(name, [])}
+
+
+class SweepTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.profile = self.tmp / "profile.md"
+        self.write_profile("Nairobi, Kenya")
+        self.registry = self.tmp / "board-registry.csv"
+        self.write_registry(NAMES)
+        self.state = self.tmp / sweep.STATE_DIR
+
+    def write_profile(self, location: str) -> None:
+        self.profile.write_text(f"- City, country: {location}\n- Open to: remote\n", encoding="utf-8")
+
+    def write_registry(self, names: list[str]) -> None:
+        rows = "".join(f"{n.title()} Co,ashby:{n}\n" for n in names)
+        self.registry.write_text("company,board\n" + rows, encoding="utf-8")
+
+    def run_sweep(self, web: FakeWeb, *extra: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = sweep.main(["--profile", str(self.profile), "--registry", str(self.registry),
+                               "--workers", "1", *extra], web)
+        return code, out.getvalue(), err.getvalue()
+
+    def results(self) -> list[dict]:
+        return json.loads((self.state / sweep.RESULTS).read_text(encoding="utf-8"))
+
+    def test_keeps_only_open_companies_with_the_job_and_the_whole_sentence(self):
+        self.write_registry([*NAMES, "worldwide"])
+        code, out, _ = self.run_sweep(FakeWeb())
+        self.assertEqual(code, 0)
+        self.assertIn("5 of 5 boards done, 4 read, 2 companies", out)
+        first, second = self.results()
+        self.assertEqual((first["company"], [j["title"] for j in first["jobs"]]), ("Open Co", ["Backend Engineer"]))
+        self.assertEqual((first["jobs"][0]["sentence"], first["jobs"][0]["sentence_from"]), (LONG, "text"))
+        self.assertEqual((second["jobs"][0]["sentence"], second["jobs"][0]["sentence_from"]),
+                         ("Remote (Worldwide)", "location"))
+        _, report, _ = self.run_sweep(FakeWeb(), "--report")
+        for part in ("Open Co", "Backend Engineer", "made-up/Backend-Engineer-1", LONG, "from its location line"):
+            self.assertIn(part, report)
+        self.assertNotIn("Closed Co", report)
+
+    def test_limit_splits_the_sweep_and_finished_boards_are_not_read_again(self):
+        web = FakeWeb()
+        _, out, _ = self.run_sweep(web, "--limit", "2")
+        self.assertIn("2 of 4 boards done", out)
+        _, out, _ = self.run_sweep(web)
+        self.assertIn("4 of 4 boards done", out)
+        self.run_sweep(web)
+        self.assertEqual(web.calls, Counter(NAMES))
+        self.assertEqual([c["company"] for c in self.results()], ["Open Co"])
+
+    def test_ctrl_c_keeps_what_was_read_and_continues(self):
+        code, _, err = self.run_sweep(FakeWeb({"unclear": KeyboardInterrupt()}))
+        self.assertEqual(code, 130)
+        self.assertIn("Stopped", err)
+        self.assertEqual([c["company"] for c in self.results()], ["Open Co"])
+        web = FakeWeb()
+        code, _, _ = self.run_sweep(web)
+        self.assertEqual(code, 0)
+        self.assertNotIn("open", web.calls)
+        self.assertNotIn("closed", web.calls)
+        self.assertEqual(web.calls["unclear"], 1)
+
+    def test_line_cut_short_by_a_kill_is_read_again(self):
+        self.run_sweep(FakeWeb(), "--limit", "1")
+        with (self.state / sweep.JOURNAL).open("a", encoding="utf-8") as f:
+            f.write('{"board": "ashby:closed", "comp')
+        web = FakeWeb()
+        self.run_sweep(web)
+        self.assertEqual(web.calls, Counter(NAMES[1:]))
+        web = FakeWeb()
+        self.run_sweep(web)
+        self.assertFalse(web.calls)
+
+    def test_failed_board_is_tried_again_on_later_runs_then_given_up(self):
+        err = urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+        web = FakeWeb({"open": err})
+        for _ in range(sweep.MAX_TRIES + 1):
+            self.run_sweep(web)
+        self.assertEqual((web.calls["open"], web.calls["closed"], web.calls["gone"]), (sweep.MAX_TRIES, 1, 1))
+
+    def test_no_connection_records_nothing(self):
+        names = [f"c{i}" for i in range(sweep.OUTAGE_MIN)]
+        self.write_registry(names)
+        code, out, err = self.run_sweep(FakeWeb({n: TimeoutError("down") for n in names}))
+        self.assertEqual(code, 1)
+        self.assertIn("check the connection", err)
+        self.assertIn(f"0 of {len(names)} boards done", out)
+
+    def test_changed_profile_needs_a_restart(self):
+        self.run_sweep(FakeWeb(), "--limit", "1")
+        self.write_profile("Lima, Peru")
+        web = FakeWeb()
+        code, _, err = self.run_sweep(web)
+        self.assertEqual(code, 2)
+        self.assertIn("--restart", err)
+        self.assertFalse(web.calls)
+        code, _, _ = self.run_sweep(web, "--restart")
+        self.assertEqual((code, web.calls), (0, Counter(NAMES)))
+
+    def test_missing_board_list(self):
+        self.registry.unlink()
+        code, _, err = self.run_sweep(FakeWeb())
+        self.assertEqual(code, 2)
+        self.assertIn("registry.py", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

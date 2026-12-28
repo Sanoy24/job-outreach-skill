@@ -11,6 +11,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
+| [`sweep.py`](#sweep-which-of-those-companies-have-a-job-open-to-you) | Which of those companies have a job open to me? |
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
@@ -154,9 +155,33 @@ python skills/job-outreach/scripts/registry.py --out board-registry.csv
 | `--refresh` | Download again even if a recent copy is saved. |
 | `--timeout SECONDS` | Per-request timeout (default 30). |
 
-If a download fails, nothing is written and the saved copy is kept. The list is too long to fetch in one go with `fetch_boards.py`; sweeping it in parts is planned.
+If a download fails, nothing is written and the saved copy is kept. The list is too long to fetch in one go with `fetch_boards.py`; use `sweep.py` below.
 
 The registry is by Santiago Fernández de Valderrama and its contributors, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The script prints this credit every time it runs.
+
+## Sweep: which of those companies have a job open to you?
+
+Reads every board in the list and keeps the companies with at least one job that the eligibility check marks as open to you, from your `profile.md`. Unclear postings are not kept. Each job comes with the sentence that qualified it, in full, or the posting's location line when that is what settled it.
+
+```bash
+python skills/job-outreach/scripts/sweep.py --profile job-outreach-tracker/profile.md --registry board-registry.csv
+python skills/job-outreach/scripts/sweep.py --profile job-outreach-tracker/profile.md --report
+```
+
+The whole list takes hours, so you can stop at any time with Ctrl+C (boards already being read are finished first, which can take up to a minute). The same command continues where it left off, and also after the process was killed. Progress and results are kept in `board-sweep/` next to your profile.
+
+| Option | Effect |
+|---|---|
+| `--profile FILE` | Your `profile.md`. If its location, time zone, work authorization or "Open to" changes mid-sweep, you are asked to `--restart`. |
+| `--registry FILE` | The list saved by `registry.py` (default `board-registry.csv`). |
+| `--limit N` | Read at most N boards in this run. |
+| `--report` | Show the companies kept so far, without fetching. `--format json` lists every job. |
+| `--restart` | Forget the progress and sweep again, for example some weeks later. |
+| `--dir DIR` | Keep progress and results somewhere else. |
+| `--part N` | Boards between saves of `open-companies.json` (default 200). Progress itself is saved after every board. |
+| `--timeout SECONDS`, `--workers N`, `--verbose` | As in the board fetch script. |
+
+A board that cannot be read is tried again on later runs, three times in all; one that no longer exists is not. A kept job may have been filled since it was read, so open the posting before applying.
 
 ## HN "Who is hiring" helper
 

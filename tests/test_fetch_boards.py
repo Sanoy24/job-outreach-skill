@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from pathlib import Path
@@ -131,6 +132,75 @@ class FetchTest(unittest.TestCase):
         err = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
         with self.assertRaisesRegex(RuntimeError, "check the slug"):
             boards.fetch_board(boards.Board("X", "ashby", "nope"), fake_get_json({"nope": err}))
+
+
+class FetchAllTest(unittest.TestCase):
+    def fetch(self, boards_, get_json, **kw):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            postings, failures = fb.fetch_all(boards_, get_json, False, sleep=lambda s: None, **kw)
+        return postings, failures, err.getvalue()
+
+    def test_keeps_board_order_and_limits_each_site(self):
+        import threading
+        import time
+        lock, busy, peak = threading.Lock(), Counter(), Counter()
+
+        def get(url):
+            host = url.split("/")[2]
+            with lock:
+                busy[host] += 1
+                peak[host] = max(peak[host], busy[host])
+            time.sleep(0.01)
+            with lock:
+                busy[host] -= 1
+            return GREENHOUSE if "greenhouse" in url else ASHBY
+
+        many = [boards.Board(f"C{i}", "greenhouse" if i % 2 else "ashby", f"c{i}") for i in range(40)]
+        postings, failures, _ = self.fetch(many, get, workers=16, per_host=3)
+        self.assertEqual(failures, 0)
+        self.assertEqual([p.company for p in postings][:4], ["C0", "C0", "C1", "C1"])
+        self.assertLessEqual(max(peak.values()), 3)
+
+    def test_busy_site_is_tried_again_once(self):
+        calls = Counter()
+
+        def get(url):
+            calls[url] += 1
+            if calls[url] == 1:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            return ASHBY
+        postings, failures, _ = self.fetch([boards.Board("Acme", "ashby", "acme")], get)
+        self.assertEqual(failures, 0)
+        self.assertEqual(sum(calls.values()), 2)
+        self.assertTrue(postings)
+
+    def test_not_found_is_not_tried_again(self):
+        calls = Counter()
+
+        def get(url):
+            calls[url] += 1
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        _, failures, _ = self.fetch([boards.Board("Acme", "ashby", "acme")], get)
+        self.assertEqual((failures, sum(calls.values())), (1, 1))
+
+    def test_odd_reply_is_a_failure_not_a_crash(self):
+        _, failures, err = self.fetch([boards.Board("Acme", "ashby", "acme"), boards.Board("Beta", "lever", "beta")],
+                                      fake_get_json({"acme": ASHBY, "beta": {"not": "a list"}}))
+        self.assertEqual(failures, 1)
+        self.assertIn("warning: Beta", err)
+
+    def test_many_failures_are_counted_in_one_line(self):
+        err404 = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        many = [boards.Board(f"C{i}", "ashby", f"c{i}") for i in range(6)]
+        get = fake_get_json({"c0": ASHBY, "c1": ASHBY, "c2": TimeoutError("slow"), "c": err404})
+        _, failures, err = self.fetch(many, get)
+        self.assertEqual(failures, 4)
+        self.assertEqual(err.strip().splitlines(),
+                         [("warning: 4 of 6 boards could not be read (3 not found, 1 unreachable); "
+                           "--verbose lists them")])
+        _, _, err = self.fetch(many, get, verbose=True)
+        self.assertEqual(len(err.strip().splitlines()), 4)
 
 
 class MainTest(unittest.TestCase):

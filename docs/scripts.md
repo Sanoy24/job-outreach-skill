@@ -134,6 +134,8 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--show-ghosts` | With `--snapshot`, also list the likely ghosts, with the reason. |
 | `--format table\|csv\|json` | Output format (default `table`). |
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
+| `--workers N` | Boards fetched at once (default 16, never more than 4 from one job site). 300 boards take about two minutes. A busy or briefly down site is tried once more. |
+| `--verbose` | List every board that could not be read. Without it, more than 3 failures are counted in one line. |
 
 A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
 

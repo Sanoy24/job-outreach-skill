@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Iterable, Sequence
+import threading
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eligibility
 import ghost_radar
-from boards import Board, Posting, fetch_board, parse_board, read_companies
+from boards import Board, Posting, api_url, fetch_board, parse_board, read_companies
 from leads import Lead, as_dict, render_csv, render_json, render_table
 from tracker import Tracked, normalize, normalize_url, read_tracked
 from ui import Ui, utf8_output
@@ -19,6 +24,11 @@ from web import FetchError, GetJson, http_get_json
 
 USER_AGENT = "job-outreach-board-fetch"
 TIMEOUT = 60  # Ashby sends full descriptions; large boards can take 30s+
+WORKERS = 16  # boards fetched at once in all
+PER_HOST = 4  # at most this many at once from one job site, so none is hammered
+RETRY_STATUS = {429, 500, 502, 503, 504}  # worth one more try after a pause
+RETRY_WAIT = 5.0
+SHOW_EACH = 3  # up to this many failures get a line each; more are counted in one line
 
 
 def matches(p: Posting, title: Sequence[str], exclude: Sequence[str], location: Sequence[str],
@@ -51,17 +61,68 @@ def select(postings: Iterable[Posting], *, title: Sequence[str] = (), exclude: S
     return out
 
 
-def fetch_all(boards: list[Board], get_json: GetJson, with_text: bool) -> tuple[list[Posting], int]:
-    """Postings from every board that answered, and how many did not."""
-    postings: list[Posting] = []
-    failures = 0
+def fetch_one(board: Board, get_json: GetJson, with_text: bool,
+              sleep: Callable[[float], None] = time.sleep) -> list[Posting]:
+    """One board, tried again once after a pause when the site is busy or briefly down."""
+    try:
+        return fetch_board(board, get_json, with_text=with_text)
+    except FetchError as exc:
+        if exc.status not in RETRY_STATUS:
+            raise
+    sleep(RETRY_WAIT)
+    return fetch_board(board, get_json, with_text=with_text)
+
+
+def failure_kind(exc: Exception) -> str:
+    if not isinstance(exc, FetchError):
+        return "unreadable reply"
+    if exc.status == 404:
+        return "not found"
+    if exc.status == 429:
+        return "rate limited"
+    return f"HTTP {exc.status}" if exc.status else "unreachable"
+
+
+def failure_note(failed: list[tuple[Board, Exception]], total: int, verbose: bool) -> list[str]:
+    """A line per failure when there are few (or when asked), otherwise one line counting them by kind."""
+    if verbose or len(failed) <= SHOW_EACH:
+        return [f"warning: {board.company}: {exc}" for board, exc in failed]
+    kinds = Counter(failure_kind(exc) for _, exc in failed)
+    detail = ", ".join(f"{n} {kind}" for kind, n in kinds.most_common())
+    return [f"warning: {len(failed)} of {total} boards could not be read ({detail}); --verbose lists them"]
+
+
+def fetch_all(boards: list[Board], get_json: GetJson, with_text: bool, workers: int = WORKERS,
+              per_host: int = PER_HOST, verbose: bool = False,
+              sleep: Callable[[float], None] = time.sleep) -> tuple[list[Posting], int]:
+    """Postings from every board that answered, in board order, and how many did not.
+
+    Boards are fetched several at a time, but never more than per_host at once from one job site.
+    A board that fails, in any way, is counted and skipped; the others carry on.
+    """
+    limits: dict[str, threading.Semaphore] = {}
     for board in boards:
-        try:
-            postings += fetch_board(board, get_json, with_text=with_text)
-        except FetchError as exc:
-            failures += 1
-            print(f"warning: {board.company}: {exc}", file=sys.stderr)
-    return postings, failures
+        limits.setdefault(urlparse(api_url(board)).hostname or "", threading.Semaphore(per_host))
+
+    def one(board: Board) -> list[Posting] | Exception:
+        with limits[urlparse(api_url(board)).hostname or ""]:
+            try:
+                return fetch_one(board, get_json, with_text, sleep)
+            except Exception as exc:  # noqa: BLE001 - one odd board must not stop hundreds
+                return exc
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = list(pool.map(one, boards))
+    postings: list[Posting] = []
+    failed: list[tuple[Board, Exception]] = []
+    for board, result in zip(boards, results):
+        if isinstance(result, Exception):
+            failed.append((board, result))
+        else:
+            postings += result
+    for line in failure_note(failed, len(boards), verbose):
+        print(line, file=sys.stderr)
+    return postings, len(failed)
 
 
 def check_eligibility(leads: list[Lead], candidate: eligibility.Candidate, show_all: bool) -> tuple[list[Lead], int]:
@@ -117,6 +178,9 @@ def build_parser() -> argparse.ArgumentParser:
                                                      "stale, reposted and talent-pool postings using that history")
     ap.add_argument("--show-ghosts", action="store_true", help="with --snapshot, also list likely ghost jobs")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per board (default {TIMEOUT})")
+    ap.add_argument("--workers", type=int, default=WORKERS,
+                    help=f"boards fetched at once (default {WORKERS}; at most {PER_HOST} from one job site)")
+    ap.add_argument("--verbose", action="store_true", help="list every board that could not be read")
     return ap
 
 
@@ -137,7 +201,7 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         return 2
 
     postings, failures = fetch_all(boards, get_json or (lambda url: http_get_json(url, USER_AGENT, args.timeout)),
-                                   with_text)
+                                   with_text, workers=args.workers, verbose=args.verbose)
     since = date.today() - timedelta(days=args.since) if args.since is not None else None
     leads = [Lead(p) for p in select(postings, title=args.title, exclude=args.exclude, location=args.location,
                                      since=since, tracked=tracked)]

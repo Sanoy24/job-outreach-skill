@@ -9,6 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - A logo: a daruma, the Japanese doll that gets its second eye painted when you reach your goal.
 
 ### Changed
+- `fetch_boards.py` fetches 16 boards at once, at most 4 from one job site, so 300 boards take about two minutes. A busy site is tried once more, an odd reply no longer stops the run, and many failures are counted in one line (`--verbose` lists them).
 - The README is shorter and answers first questions first. The details moved to guides in `docs/`.
 
 ## [2.11.1] - 2026-12-26

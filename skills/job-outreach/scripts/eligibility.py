@@ -60,6 +60,12 @@ def profile_fields(path: str) -> dict[str, str]:
     return fields
 
 
+def filled_fields(path: str) -> dict[str, str]:
+    """profile_fields, with "TODO" and leftover "(for example ...)" hints blanked too."""
+    return {k: "" if v.upper().startswith("TODO") or re.search(r"\bTODO\b", v) or "(for example" in v.lower() else v
+            for k, v in profile_fields(path).items()}
+
+
 def candidate_from_profile(path: str) -> Candidate:
     """Read Basics from profile.md: 'City, country', 'Time zone', 'Work authorization', 'Open to'."""
     fields = profile_fields(path)

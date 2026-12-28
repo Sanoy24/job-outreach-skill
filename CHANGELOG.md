@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- `hiring_note.py` writes two email lines and a one-page PDF draft on how you can be hired and paid and when you overlap, using only your profile; a missing fact is left out.
 - `time_zones.py` turns your working hours and a company's time zone into one line, such as "I overlap with your team 11 am to 5 pm Berlin time", with clock changes counted.
 - Setup now asks how you can be hired and paid, your working hours and whether you would start with a paid trial. A payment service is named only after its own country list is checked.
 - "Send me this every morning at 8" sets up a daily brief, with the agent's own scheduler or the computer's (`morning.py`). It checks your watched boards for new jobs and saves the brief in the tracker; "stop the morning brief" removes it. Nothing is sent.

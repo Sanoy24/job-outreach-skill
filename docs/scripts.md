@@ -12,6 +12,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
 | [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
 | [`time_zones.py`](#overlap-when-are-you-both-working) | Which hours would I share with this company? |
+| [`hiring_note.py`](#hiring-note-and-page-hiring-me-is-easy) | How do I tell a company that hiring me is easy? |
 | [`roles.py`](#kinds-of-work-which-job-titles-fit-you) | Which kinds of job title fit me? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
@@ -159,6 +160,17 @@ The same hours give "10 am to 5 pm" in January. With `--profile profile.md` it r
 - Clock changes are counted only for a zone given by name (`Europe/Berlin`), not for an offset (`UTC+3`). If your own clocks change, give your zone by name.
 - On Windows, zone names need the `tzdata` package. Without it, pass `--their-utc UTC+1`; the output says clock changes were not counted.
 - Days of the week are not compared.
+
+## Hiring note and page: hiring me is easy
+
+`hiring_note.py` fills two lines for an email, and one page, from the facts in your `profile.md`: how you can be hired and paid, your working hours and overlap, work authorization and a paid trial. A fact that is missing is left out. It is not legal or tax advice, and nothing is sent.
+
+```text
+$ python skills/job-outreach/scripts/hiring_note.py --profile profile.md --their-zone Europe/Berlin --page hiring.md
+$ python skills/job-outreach/scripts/render.py hiring.md -o hiring.pdf
+```
+
+The wording is in `templates/hiring-note.template.md` and `templates/hiring-page.template.md`.
 
 ## Kinds of work: which job titles fit you?
 

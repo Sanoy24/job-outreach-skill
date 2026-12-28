@@ -252,10 +252,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         day = date.fromisoformat(args.date) if args.date else date.today()
         if args.profile:  # imported here: eligibility imports this module
-            from eligibility import profile_fields
+            from eligibility import filled_fields
 
-            fields = {k: "" if v.upper().startswith("TODO") or "(for example" in v.lower() else v
-                      for k, v in profile_fields(args.profile).items()}
+            fields = filled_fields(args.profile)
             hours = hours or fields.get("working hours", "")
             zone = zone or fields.get("time zone (utc offset)", "") or fields.get("time zone", "")
     except (OSError, ValueError) as exc:

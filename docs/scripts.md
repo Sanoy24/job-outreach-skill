@@ -20,6 +20,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
+| [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
 | [`cv_check.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, and does it look right? |
 
@@ -327,6 +328,16 @@ warning: questions: 2 questions; use one plain question or none
 | `form` | none | bullet lists allowed |
 
 **Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
+
+## Intro script: does it fit the time?
+
+For a form that asks for a short video or voice introduction. The agent writes `intro.md` from your CV and the posting, and `intro_script.py` checks it: how long it takes to say at 140 words a minute (`--wpm` changes that), and whether every number and name in it is listed under its Sources. You record and upload it yourself.
+
+```bash
+python skills/job-outreach/scripts/intro_script.py intro.md --seconds 60
+```
+
+`--seconds` wins over the file's `Limit:` line; with neither, the limit is 60. Exit code 1 means it is too long or something has no source. The name check goes by capital letters, so it can miss a name or flag an ordinary word. `--format json` gives the same as data.
 
 ## Actions: move an old "Next" list
 

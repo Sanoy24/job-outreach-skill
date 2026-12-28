@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- `registry.py` saves more than 13,000 Ashby, Greenhouse and Lever boards from the open career-ops employer registry (CC BY 4.0), and reuses the saved copy for a week.
 - A logo: a daruma, the Japanese doll that gets its second eye painted when you reach your goal.
 
 ### Changed

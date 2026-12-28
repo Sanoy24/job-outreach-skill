@@ -4,7 +4,7 @@
 
 What gets built next, cut into small tasks. The goal: **find the remote jobs that will actually hire you, wherever you live.**
 
-**Next task: 1.1** · Done: 0 of 38
+**Next task: 1.2** · Done: 1 of 38
 
 ## How to work on it
 
@@ -31,7 +31,7 @@ Paths below are inside `skills/job-outreach/` unless they start with `docs/`.
 
 | Step | What you get | Tasks | Status |
 |---|---|---|---|
-| 1 | [A daily brief with jobs open to you](#1-daily-brief) | 9 | Next |
+| 1 | [A daily brief with jobs open to you](#1-daily-brief) | 9 | In progress |
 | 2 | [A "hiring me is easy" note](#2-hiring-me-is-easy) | 4 | |
 | 3 | [Companies that really hire where you live](#3-who-really-hires-here) | 7 | |
 | 4 | [Forms filled in for you, submitted with your yes](#4-form-filling) | 5 | |
@@ -46,10 +46,11 @@ Each step is useful alone and ends with a release. The order can change.
 
 Every morning: new jobs open to you, follow-ups with the message ready, and whatever is stuck. Some days it says there is nothing to do.
 
-- [ ] **1.1 Get a big list of job boards.** A script downloads an open list of company boards and keeps the ones we can read (Ashby, Greenhouse, Lever).
+- [x] **1.1 Get a big list of job boards.** A script downloads an open list of company boards and keeps the ones we can read (Ashby, Greenhouse, Lever).
   - Source: the [career-ops employer registry](https://github.com/career-ops-hq/career-ops/tree/main/employers), CC BY 4.0. Credit it in the script's output and the docs.
   - Read: `scripts/boards.py`, `scripts/web.py`
   - Done when: one command saves the list with no duplicates, and a second run reuses the saved copy.
+  - Note: `scripts/registry.py` saves 13,290 boards (`company,board,careers_url,added`, readable by `read_companies`) in about a minute, 8 downloads at a time. Greenhouse EU boards are read by the US API, so they stay `greenhouse`.
 - [ ] **1.2 Fetch hundreds of boards safely.** Fetch several at a time, with a limit per job site, and carry on when one fails.
   - Read: `scripts/fetch_boards.py`, `scripts/web.py`
   - Done when: 300 boards finish in a few minutes, failures are counted in one line, and the time is written here.

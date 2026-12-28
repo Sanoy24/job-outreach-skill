@@ -10,6 +10,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`ghost_radar.py`](#ghost-job-radar-is-this-job-real) | Is this job real? |
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
+| [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
@@ -135,6 +136,25 @@ Gamma,https://jobs.eu.lever.co/gamma
 | `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
 
 A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
+
+## Board list: thousands of companies to search
+
+Downloads the open [career-ops employer registry](https://github.com/career-ops-hq/career-ops/tree/main/employers) and saves its Ashby, Greenhouse and Lever boards (more than 13,000) as a companies CSV the board fetch script can read. Retired boards and duplicates are left out. A copy younger than a week is reused, so a second run downloads nothing.
+
+```bash
+python skills/job-outreach/scripts/registry.py --out board-registry.csv
+```
+
+| Option | Effect |
+|---|---|
+| `--out FILE` | Where to save the list (default `board-registry.csv`). Columns: `company,board,careers_url,added`. |
+| `--max-age DAYS` | Reuse a saved copy younger than this (default 7). |
+| `--refresh` | Download again even if a recent copy is saved. |
+| `--timeout SECONDS` | Per-request timeout (default 30). |
+
+If a download fails, nothing is written and the saved copy is kept. The list is too long to fetch in one go with `fetch_boards.py`; sweeping it in parts is planned.
+
+The registry is by Santiago Fernández de Valderrama and its contributors, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The script prints this credit every time it runs.
 
 ## HN "Who is hiring" helper
 

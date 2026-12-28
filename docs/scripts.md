@@ -13,6 +13,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
 | [`time_zones.py`](#overlap-when-are-you-both-working) | Which hours would I share with this company? |
 | [`hiring_note.py`](#hiring-note-and-page-hiring-me-is-easy) | How do I tell a company that hiring me is easy? |
+| [`prompter.py`](#prompter-read-your-intro-while-you-record) | What do I read from while I record? |
 | [`roles.py`](#kinds-of-work-which-job-titles-fit-you) | Which kinds of job title fit me? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
@@ -172,6 +173,16 @@ $ python skills/job-outreach/scripts/render.py hiring.md -o hiring.pdf
 ```
 
 The wording is in `templates/hiring-note.template.md` and `templates/hiring-page.template.md`.
+
+## Prompter: read your intro while you record
+
+`prompter.py` turns a script into one offline page that scrolls at speaking speed. You can start and pause, change the speed (words a minute) and text size, and mirror the text. Nothing is uploaded or recorded.
+
+```bash
+python skills/job-outreach/scripts/prompter.py intro.md --open
+```
+
+It writes `prompter.html` next to the script (`-o` picks another file, `--wpm` the starting speed, 140 by default). It reads the text under `## Script`, or the whole file if there is no such heading. Give several files to get them all on one page, in that order.
 
 ## Kinds of work: which job titles fit you?
 

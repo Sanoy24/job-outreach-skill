@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- The eligibility check and the job finder read your Hiring facts first: a company that told you it can't hire in your country is dropped, with the source shown, and an answer over six months old is marked to check again.
+
 ## [2.12.0] - 2026-12-28
 
 ### Added

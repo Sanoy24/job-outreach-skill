@@ -6,7 +6,8 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,9 +22,11 @@ from posting_facts import (
     sentences,
 )
 from time_zones import parse_utc, time_zone_check
+from tracker import company_facts, parse_day, read_hiring_facts
 from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
+FACT_MAX_AGE_DAYS = 180  # an older hiring answer is worth asking about again
 
 
 @dataclass
@@ -44,6 +47,7 @@ class Verdict:
     reason: str
     evidence: str = ""
     checks: list[str] = field(default_factory=list)
+    fact: str = ""  # what the company itself answered, from the Hiring facts table, with its date and source
 
 
 # ---------- candidate ----------
@@ -194,6 +198,46 @@ def _decide_on_site(candidate: Candidate, location: str, places: set[str], facts
     return Verdict(UNCLEAR, f"{where}; visa sponsorship not mentioned", quote(location))
 
 
+# ---------- hiring facts ----------
+
+def facts_beside(profile: str) -> list[dict[str, str]]:
+    """The Hiring facts table in the profile's folder; none if there is no such file.
+
+    Unusable rows are reported, not guessed at. A later row comes first, so it wins over one of the same date.
+    """
+    path = Path(profile).with_name("hiring_facts.csv")
+    facts, skipped = read_hiring_facts(path)
+    for row in skipped:
+        print(f"warning: {path.name}: skipped a row for {row['Company'] or '(no company)'}: {row['Problem']}",
+              file=sys.stderr)
+    return [{**f, "Country": geo.canonical_country(f["Country"]) or f["Country"]} for f in reversed(facts)]
+
+
+def apply_facts(verdict: Verdict, facts: list[dict[str, str]], company: str, country: str,
+                today: date | None = None) -> Verdict:
+    """The posting's verdict in the light of the company's newest answer about the candidate's country.
+
+    A recent "no" rules the posting out. An old "no" only casts doubt: it is marked to be asked again.
+    A "yes" is shown but changes no verdict, since it need not cover this role.
+    """
+    found = company_facts(facts, company, country)
+    if not found:
+        return verdict
+    newest = found[0]
+    day = parse_day(newest["Date"])
+    old = day is not None and ((today or date.today()) - day).days > FACT_MAX_AGE_DAYS
+    note = (f"{newest['Company']} said {newest['Hires']} to hiring in {country} "
+            f"({newest['Date']}, {newest['Source']})")
+    if old:
+        note = f"check again: {note}"
+    if newest["Hires"] == "no" and not old:
+        return Verdict(NOT_ELIGIBLE, note, fact=note)
+    if newest["Hires"] == "no" and verdict.verdict != NOT_ELIGIBLE:
+        return replace(verdict, verdict=UNCLEAR, reason=note, fact=note)
+    reason = f"{note}; {verdict.reason}" if old else f"{verdict.reason}; {note}"
+    return replace(verdict, reason=reason, fact=note)
+
+
 # ---------- CLI ----------
 
 MARK = {ELIGIBLE: "ok", NOT_ELIGIBLE: "no", UNCLEAR: "unclear"}
@@ -213,7 +257,8 @@ def render_card(v: Verdict, ui: Ui) -> str:
             continue
         out.append(f"  {ui.style('checked ', 'grey')}  {note}")
     if v.verdict == UNCLEAR:
-        out.append(ui.hint("the posting does not say; ask the recruiter before tailoring a CV"))
+        why = "that answer is old" if v.fact else "the posting does not say"
+        out.append(ui.hint(f"{why}; ask the recruiter before tailoring a CV"))
     return "\n".join(out)
 
 
@@ -234,13 +279,15 @@ def render_table(rows: list[tuple[dict, Verdict]], ui: Ui) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Check whether postings are open to a candidate's location and visa status.")
-    ap.add_argument("--profile", help="profile.md (uses City, country; Time zone; Work authorization; Open to)")
+    ap.add_argument("--profile", help="profile.md (uses City, country; Time zone; Work authorization; Open to); "
+                                      "hiring_facts.csv next to it is read too")
     ap.add_argument("--country", help="candidate country (overrides the profile)")
     ap.add_argument("--utc", help="candidate UTC offset, e.g. +3")
     ap.add_argument("--authorized", default="", help="comma-separated countries the candidate can work in")
     ap.add_argument("--open-to", help="comma-separated: remote, relocation")
     ap.add_argument("--postings", help="JSON from fetch_boards.py --with-text --format json ('-' for stdin)")
     ap.add_argument("--location", help="one posting: its location field")
+    ap.add_argument("--company", default="", help="one posting: the company, to look up in hiring_facts.csv")
     ap.add_argument("--text", help="one posting: a file with its full text ('-' for stdin)")
     ap.add_argument("--remote", action="store_true", help="one posting: it is marked remote")
     ap.add_argument("--show", choices=["all", "eligible", "not", "unclear"], default="all")
@@ -280,7 +327,7 @@ def postings_from_args(args: argparse.Namespace) -> list[dict]:
         return [clean_record(p) for p in json.loads(_read(args.postings))]
     if args.location is None and not args.text:
         raise ValueError("give --postings, or --location/--text for one posting")
-    return [clean_record({"company": "", "title": "(this posting)", "location": args.location or "",
+    return [clean_record({"company": args.company, "title": "(this posting)", "location": args.location or "",
                           "remote": args.remote, "description": _read(args.text) if args.text else "", "url": ""})]
 
 
@@ -290,12 +337,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         candidate = candidate_from_args(args)
         postings = postings_from_args(args)
+        facts = facts_beside(args.profile) if args.profile else []
     except (OSError, ValueError) as exc:  # a JSON error is a ValueError
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    results = [(p, check(candidate, p.get("location", ""), p.get("description", ""), p.get("remote"),
-                        p.get("title", ""))) for p in postings]
+    results = [(p, apply_facts(check(candidate, p.get("location", ""), p.get("description", ""), p.get("remote"),
+                                     p.get("title", "")), facts, p.get("company") or "", candidate.country))
+               for p in postings]
     wanted = {"all": None, "eligible": ELIGIBLE, "not": NOT_ELIGIBLE, "unclear": UNCLEAR}[args.show]
     if wanted:
         results = [r for r in results if r[1].verdict == wanted]

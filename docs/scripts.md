@@ -42,7 +42,7 @@ It understands:
 - time-zone windows and required overlap ("4 hours of overlap with EST")
 - hybrid and on-site roles
 
-Pay-range sentences ("this range is for residents of the US") are not read as hiring limits. Use `fetch_boards.py --profile` to run it on every posting from your boards, or pass `--postings` with that script's JSON. Without a profile, use `--country`, `--utc`, `--authorized` and `--open-to`. Keyword rules miss things, so read a ? yourself, and a ✗ when the stakes are high.
+Pay-range sentences ("this range is for residents of the US") are not read as hiring limits. Use `fetch_boards.py --profile` to run it on every posting from your boards, or pass `--postings` with that script's JSON. Without a profile, use `--country`, `--utc`, `--authorized` and `--open-to`. Keyword rules miss things, so read a ? yourself, and a ✗ when the stakes are high. With a profile, `hiring_facts.csv` next to it is read too; for one posting, `--company` says whose answers apply.
 
 ## Ghost-job radar: is this job real?
 

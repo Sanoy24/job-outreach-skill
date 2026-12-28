@@ -87,10 +87,10 @@ First check the Targets table for the same company. If the same role is already 
 Read the full posting before anything else. For location, visa and time zones, run the eligibility checker in this skill's folder first. It reads the profile's Basics and quotes the sentence each verdict rests on:
 
 ```
-python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote, Poland" --text posting.txt
+python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote, Poland" --text posting.txt --company "Acme"
 ```
 
-`--text -` reads the posting text from stdin. Without a local profile, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
+The checker and `fetch_boards.py --profile` first read `hiring_facts.csv` next to the profile (online tracker: save the Hiring facts tab there under that name). A company's recent "no" drops the role; an answer over six months old is marked "check again". `--text -` reads the posting text from stdin. Without a local profile, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
 - Location: can this company hire someone where the user lives, or does it offer relocation and visa sponsorship? "Remote (US)" or a country list that excludes the user is a fail.
 - Years required: fail if the posting requires clearly more years than the user has, or more than the profile's hard filter, or says it auto-rejects below a threshold.
 - Time zones: fail if the stated hiring window excludes the user's time zone.

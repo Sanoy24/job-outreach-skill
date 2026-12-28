@@ -45,6 +45,15 @@ Pick 3 to 6. Each message uses ONE of them, matched to the target. Use real numb
 - LinkedIn:
 - Portfolio:
 
+## Hiring me is easy
+
+Answers to a company's worries about contracts, payment and time zones.
+
+- How I can be hired: (for example contractor through my own business / through an employer-of-record you already use / employee where I am allowed to work)
+- How I can be paid: (for example bank transfer / a payment service, only if its own country list includes yours)
+- Working hours: (in your own time zone, for example "10:00 to 19:00, Monday to Friday")
+- Paid trial: (would you start with one: yes / no)
+
 ## Targets
 
 Segments you want to focus on (for example "fintech and payments", "AI agent tooling", "remote roles open to Africa"):

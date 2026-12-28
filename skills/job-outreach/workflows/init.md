@@ -10,7 +10,7 @@ The goal is a finished setup in two replies from the user: their CVs, then one s
 
 Search as the Setup section in SKILL.md describes: a local `job-outreach-tracker` folder, or an online "Job outreach tracker". Also look for older setups: a `profile.md` on its own, or a tracker with Targets and Log but no Profile table, perhaps under another name.
 
-- A complete tracker exists: if the user gave a CV, go to **Add a CV later**. Otherwise say it is set up, and offer to fill any `TODO` fields.
+- A complete tracker exists: if the user gave a CV, go to **Add a CV later**. Otherwise say it is set up, and offer to fill any `TODO` fields. If its Profile has no **Hiring me is easy** fields, also ask the four hiring questions in step 4, once, and add the answers.
 - An older setup exists: follow **Migrate** together with the steps below, so the user still gets one message, not two rounds.
 - Nothing exists: continue with step 2.
 
@@ -52,6 +52,10 @@ Send one message with three short parts. Leave out a part that is empty.
    - Remote, relocation, onsite in your city, or contract?
    - What kinds of roles do you want? (suggest segments from the CVs)
    - Anything on your CVs you don't want used, and any pay model you won't take?
+   - How can a company hire you: as a contractor through your own business, through an employer-of-record it already uses, or as an employee where you are allowed to work?
+   - How can you be paid: bank transfer, a named payment service?
+   - What hours do you work, in your own time zone?
+   - Would you start with a paid trial?
 
 End by saying they can answer in one line, like "1: 2023, 2: no, 3: remote only", and skip any of them.
 
@@ -60,6 +64,8 @@ Rules:
 - A vague answer about dates or years ("about 3") needs one follow-up for the exact dates.
 - A skipped question becomes `TODO`. A skipped conflict stays out of the Profile and is marked `TODO` with both versions in the Profile, and the disputed detail is left out of the master CV.
 - Never guess work authorization from a city, nationality or phone number.
+- The last four answers go under **Hiring me is easy** in the Profile. Skipped ones become `TODO`, so they are not asked again as new questions.
+- **Payment services:** before writing a service's name into the Profile, open that service's official supported-countries page and check that it can pay out to the user's country. Never answer this from memory. If the country is not listed, or you cannot open or read the page, leave the name out, say why, and ask how else they can be paid.
 
 ## 5. Save it
 

@@ -67,7 +67,7 @@ One row per to-do. The open rows are where the next session picks up.
 
 ## Hiring facts
 
-What a company has really said about hiring in a country: one row per answer. Add a new row when the answer changes and keep the old one.
+What a company has really said about hiring in a country, or a public result showing that someone living there works for it (the Source says which): one row per answer. Add a new row when the answer changes and keep the old one.
 
 | Column | What goes in it |
 |---|---|

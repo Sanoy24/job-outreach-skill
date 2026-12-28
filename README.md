@@ -86,6 +86,7 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 | "what's due today?" | Follow-ups due and the few jobs worth working on this week | `/job-outreach:today` |
 | "send me this every morning at 8" | The brief run daily on your computer, with new jobs from your watched boards | `/job-outreach:morning` |
 | "find me roles in …" | New postings, checked and added to your tracker | `/job-outreach:find` |
+| "which foreign companies hire people from my country?" | A short list with the public result behind each one, as evidence, not a guarantee | `/job-outreach:people` |
 | "who should I contact at Ferncroft?" | Up to three people, who to write to first, and a note to send | `/job-outreach:people` |
 | "apply to Ferncroft" | A CV for that job, finished form answers, and a cover letter if the form takes one | `/job-outreach:apply` |
 | "help me prepare for the interview" | A 5-minute brief and a practice round | `/job-outreach:interview` |

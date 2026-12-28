@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- `brief.py` puts today's follow-ups, to-dos, stuck items and jobs on one screen, with a rough time for each.
 - An Actions table holds your to-dos (what, target, due date, waiting for), so the "Next" text is no longer copied from log row to log row. Older trackers keep working, and the agent offers to move their last "Next" text over after you say yes.
 - `sweep.py --add` puts the companies you pick from a sweep in your Companies table, once each; nothing is added until you say yes.
 - `sweep.py` goes through that list, can be stopped and continued, and keeps the companies with a job open to you, with the sentence that says so.

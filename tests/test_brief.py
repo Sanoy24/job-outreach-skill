@@ -1,0 +1,98 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent / "skills" / "job-outreach"
+sys.path.insert(0, str(SKILL / "scripts"))
+import brief
+
+TARGETS = "Company,Role,Status,Follow-up,Contact\n"
+ACTIONS = "What,Target,Due,Waiting for,Done\n"
+TODAY = "2026-12-28"
+
+
+class BriefTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.write("targets.csv", TARGETS)
+
+    def write(self, name, text):
+        (self.folder / name).write_text(text, encoding="utf-8")
+
+    def run_main(self, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = brief.main(["--tracker", str(self.folder), "--today", TODAY, *extra])
+        return code, out.getvalue() + err.getvalue()
+
+    def data(self):
+        code, out = self.run_main("--format", "json")
+        self.assertEqual(code, 0, out)
+        return json.loads(out)
+
+    def test_nothing_to_do(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Closed,2026-12-01,\n")
+        self.write("actions.csv", ACTIONS + "Later,,2027-01-10,,\nDone one,,2026-12-01,,2026-12-02\n")
+        self.assertEqual(self.run_main(), (0, "Nothing to do today.\n"))
+        self.assertTrue(self.data()["nothing_to_do"])
+
+    def test_only_due_follow_ups_overdue_first(self):
+        self.write("targets.csv", TARGETS + "Today Co,Dev,Sent,2026-12-28,\nLater Co,Dev,Sent,2026-12-29,\n"
+                   "Old Co,Dev,Followed up,2026-12-20,\nReplied Co,Dev,Replied,2026-12-01,\nNo Date Co,Dev,Sent,,\n")
+        items = self.data()["follow_ups"]["items"]
+        self.assertEqual([(i["company"], i["days_late"]) for i in items], [("Old Co", 8), ("Today Co", 0)])
+
+    def test_todos_and_stuck_are_kept_apart(self):
+        self.write("actions.csv", ACTIONS + "Undated,,,,\nOld,Acme,2026-12-01,,\nChase Ada,,2026-12-27,their reply,\n"
+                   "Wait for review,,,your review,\nNot yet,,2027-01-05,their reply,\n")
+        brief_data = self.data()
+        self.assertEqual([i["text"] for i in brief_data["actions"]["items"]], ["Acme: Old", "Undated"])
+        self.assertEqual([i["text"] for i in brief_data["stuck"]["items"]],
+                         ["Chase Ada (waiting for their reply)", "Wait for review (waiting for your review)"])
+
+    def test_long_lists_are_capped_and_fit_one_screen(self):
+        self.write("targets.csv", TARGETS + "".join(f"Sent {n},Dev,Sent,2026-12-01,\n" for n in range(9))
+                   + "".join(f"Open {n},Dev,To research,,\n" for n in range(9)))
+        self.write("actions.csv", ACTIONS + "".join(f"Do {n},,,,\nWait {n},,,them,\n" for n in range(9)))
+        code, out = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertEqual([line.strip() for line in out.splitlines() if "more" in line],
+                         ["+5 more", "+6 more", "+7 more", "+6 more"])
+        self.assertLessEqual(len(out.splitlines()), 25)
+
+    def test_json_shape(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\n")
+        data = self.data()
+        self.assertEqual(set(data), {"today", "nothing_to_do", "follow_ups", "actions", "stuck", "jobs",
+                                     "minutes_shown"})
+        self.assertEqual(data["today"], TODAY)
+        job = data["jobs"]["items"][0]
+        self.assertEqual(set(job), {"text", "due", "days_late", "minutes", "company", "role", "next", "link"})
+        self.assertEqual(data["minutes_shown"], job["minutes"])
+
+    def test_tracker_without_actions_table_shows_last_next_on_one_line(self):
+        self.write("log.csv", 'Date,What happened,Next\n2026-12-01,a,Old\n2026-12-20,b,"Call Ada\x1b[2J;\nSend it"\n')
+        items = self.data()["actions"]["items"]
+        self.assertEqual([i["text"] for i in items], ["Last log's Next: Call Ada[2J; Send it"])
+
+    def test_older_tracker_with_nothing_else(self):
+        self.assertEqual(self.run_main()[1], "Nothing to do today.\n")
+
+    def test_profile_time_zone_sets_today(self):
+        self.write("profile.md", "- City, country: Nairobi, Kenya\n- Time zone (UTC offset): UTC+3\n")
+        self.assertIsInstance(brief.local_today(self.folder), date)
+
+    def test_a_folder_that_is_not_a_tracker_is_an_error(self):
+        (self.folder / "targets.csv").unlink()
+        self.assertEqual(self.run_main()[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

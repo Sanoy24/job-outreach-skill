@@ -9,6 +9,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`eligibility.py`](#eligibility-check-can-you-actually-get-this-job) | Is this job open to me? |
 | [`ghost_radar.py`](#ghost-job-radar-is-this-job-real) | Is this job real? |
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
+| [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
 | [`sweep.py`](#sweep-which-of-those-companies-have-a-job-open-to-you) | Which of those companies have a job open to me? |
@@ -100,6 +101,16 @@ left out, likely ghost: Northwind Labs (open 3.6 years: evergreen)
 ```
 
 Targets marked Ready come first, since only the sending is left. Then come the ones with the fewest open questions, then the newest. A posting's age is worked out again on every run, so an old "fresh" verdict doesn't hide a role that has gone stale. Use `--limit N` to show more than 5, or `--format json`.
+
+## Daily brief: what is due today
+
+`brief.py` reads a local tracker and puts one screen together: follow-ups due, open to-dos, to-dos stuck waiting on someone, and the top jobs from the shortlist, each with a rough time. It reads only your files and writes nothing.
+
+```bash
+python skills/job-outreach/scripts/brief.py --tracker <folder>
+```
+
+A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
 
 ## Board fetch script
 

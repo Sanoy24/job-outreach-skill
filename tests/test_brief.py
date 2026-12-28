@@ -104,6 +104,24 @@ class BriefTest(unittest.TestCase):
         items = self.data()["actions"]["items"]
         self.assertEqual([i["text"] for i in items], ["Last log's Next: Call Ada[2J; Send it"])
 
+    def next_items(self, text):
+        self.write("log.csv", f"Date,What happened,Next\n2026-12-20,a,{text}\n")
+        return [(i["text"], i["due"], i["days_late"]) for i in self.data()["actions"]["items"]]
+
+    def test_last_next_dated_later_is_not_shown(self):
+        self.assertEqual(self.next_items("2027-01-02: Acme follow-up"), [])
+        self.assertEqual(self.next_items("2027-01-02 - Acme follow-up"), [])
+
+    def test_last_next_dated_today_or_earlier_is_due_then(self):
+        self.assertEqual(self.next_items("2026-12-26: Acme follow-up"),
+                         [("Last log's Next: Acme follow-up", "2026-12-26", 2)])
+        self.assertEqual(self.next_items("2026-12-28 - Acme follow-up"),
+                         [("Last log's Next: Acme follow-up", "2026-12-28", 0)])
+
+    def test_last_next_without_a_date_at_its_start_has_none(self):
+        for text in ("Call Acme on 2027-01-02", "2027-13-40: Acme follow-up"):
+            self.assertEqual(self.next_items(text), [(f"Last log's Next: {text}", "", None)])
+
     def test_older_tracker_with_nothing_else(self):
         self.assertEqual(self.run_main()[1], "Nothing to do today.\n")
 

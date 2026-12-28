@@ -15,6 +15,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - A logo: a daruma, the Japanese doll that gets its second eye painted when you reach your goal.
 
 ### Fixed
+- The brief no longer shows a last log's "Next" that is dated in the future. A past date is shown as late.
 - The morning brief no longer shows jobs limited to countries you are not in as open to you, and leaves out new jobs of other kinds of work (sales or marketing for an engineer, say), worked out from your profile, CV and targets.
 - The eligibility check now reads places named in a job title, so "Engineer (US)" listed as "Anywhere" means the US.
 - Fewer false "open to you" results: "Anywhere in the US" (or any named place) means that place, a product line such as "content anywhere in the world" is not worldwide hiring, and "Based in Athens" counts even when the working hours fit.

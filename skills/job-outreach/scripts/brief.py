@@ -106,14 +106,21 @@ def jobs(rows: list[dict[str, str]], today: date) -> list[dict]:
 
 
 def last_next(folder: Path, today: date) -> list[dict]:
-    """For a tracker without an Actions table: the last log row's "Next" text, as one to-do."""
+    """For a tracker without an Actions table: the last log row's "Next" text, as one to-do.
+    A date at its start is the due date."""
     log = folder / "log.csv"
     if not log.exists():
         return []
     with log.open(newline="", encoding="utf-8-sig") as f:
         rows = [clean_record(row) for row in csv.DictReader(f) if any(row.values())]
     text = _flat(rows[-1].get("Next") or "") if rows else ""
-    return [_item(f"Last log's Next: {text}", "to-do", None, today, target="", waiting_for="")] if text else []
+    dated = re.match(r"(\d{4}-\d{2}-\d{2})(?!\d)\s*[:,\-\u2013\u2014]?\s*", text)
+    due = parse_day(dated.group(1)) if dated else None
+    if due:
+        if due > today:
+            return []
+        text = text[dated.end():] or text
+    return [_item(f"Last log's Next: {text}", "to-do", due, today, target="", waiting_for="")] if text else []
 
 
 def build(folder: Path, today: date) -> dict:

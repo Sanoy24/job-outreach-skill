@@ -10,6 +10,8 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`ghost_radar.py`](#ghost-job-radar-is-this-job-real) | Is this job real? |
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
+| [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
+| [`roles.py`](#kinds-of-work-which-job-titles-fit-you) | Which kinds of job title fit me? |
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
 | [`sweep.py`](#sweep-which-of-those-companies-have-a-job-open-to-you) | Which of those companies have a job open to me? |
@@ -111,6 +113,41 @@ python skills/job-outreach/scripts/brief.py --tracker <folder>
 ```
 
 A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
+
+## Morning run: the brief every day
+
+`morning.py` checks the boards you watch, writes today's brief to `briefs/YYYY-MM-DD.md` in your tracker, and can do that every day. It needs a local tracker. Nothing is sent. To set it up by asking your agent, see the [morning brief workflow](../skills/job-outreach/workflows/morning.md).
+
+```bash
+python skills/job-outreach/scripts/morning.py run --tracker <folder>
+python skills/job-outreach/scripts/morning.py install --tracker <folder> --at 08:00
+python skills/job-outreach/scripts/morning.py status
+python skills/job-outreach/scripts/morning.py uninstall
+```
+
+| Command | Effect |
+|---|---|
+| `run` | Write the brief once and print it. `--today YYYY-MM-DD` sets the date. |
+| `install` | Run it daily at `--at HH:MM`, by this computer's clock. It uses Task Scheduler on Windows and cron elsewhere. `--python` picks the Python to run it with. Running `install` again replaces the old time. |
+| `status` | Say whether it is installed, and at what time. |
+| `uninstall` | Stop the daily run. Briefs already written are kept. |
+
+If your tracker has a `companies.csv`, the file also lists jobs those boards did not show before today. On the first check, every open job counts as new. Jobs you already track are skipped, and so are likely ghosts and jobs not open to you. Jobs of [other kinds of work](#kinds-of-work-which-job-titles-fit-you) are left out and counted. Up to 8 new jobs are listed, and the rest are counted.
+
+To change what is listed, add either line under Targets in `profile.md`, with words separated by commas:
+
+```markdown
+- Job titles to look for: data, analytics
+- Titles to skip: manager, intern
+```
+
+On Windows it runs while you are logged on, and a missed time runs when the computer is next available. With cron, a time when the computer is off or asleep is skipped.
+
+## Kinds of work: which job titles fit you?
+
+`roles.py` has no command of its own: the morning run uses it. It works out your kinds of work from the titles in your `profile.md`, your `cv.md` and the roles in your `targets.csv`. Then it reads each new job's title, so an engineer is not shown sales or marketing jobs.
+
+A title that does not clearly name a kind of work is kept. If you do data work, data and machine learning engineer titles are kept too. If none of your files show a kind of work, no job is left out for this reason, and the brief says so.
 
 ## Board fetch script
 

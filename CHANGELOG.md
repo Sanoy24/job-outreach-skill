@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- For a form that asks for a video or voice introduction, the agent writes a short script from your CV and the posting, and checks that it fits the time allowed and that its numbers and names have a source (`intro_script.py`). You record and upload it yourself.
 - After a person at a company replies, the agent offers to look for similar companies. Each suggestion says what it has in common (size, product, tools, where they hire), from sources only, and passes the usual eligibility check; companies already in your tracker are left out.
 - After finding companies that hire from your country, the agent offers to watch their job boards: it reads each Ashby, Greenhouse or Lever board once, shows how many jobs are open, and adds only the ones you say yes to (`sweep.py --check-board` and `--add-board`).
 - Ask which foreign companies already hire people in your country: the agent searches public results for people who live there and work at them now, drops those who seem to have left, shows the link and snippet behind each company, and offers to save it as a hiring fact.

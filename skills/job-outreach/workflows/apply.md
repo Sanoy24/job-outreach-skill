@@ -137,6 +137,14 @@ The one-page version (`--page hiring.md`, then `render.py`) is only offered, whe
 - Do not open two answers the same way or use the same project for every answer.
 - Swap test: if another candidate could paste it unchanged, it is too vague. Rewrite it.
 
+**A video or voice answer:** write a short spoken script in `intro.md`, next to the CV, laid out like `templates/intro.template.md`. First the fixed part from the master CV (who the user is, what they build, one concrete result), then the company part: one specific thing in the posting joined to one thing the user built, as in the "Why us" row. Plain spoken sentences, numbers as digits, and every number and name listed under Sources. Never invent a fact. Then check it, fix what it flags and show the script:
+
+```
+python scripts/intro_script.py intro.md
+```
+
+`--seconds` sets what the form allows. Recording and uploading stay with the user.
+
 Save the questions as `## ` headings with each answer under its heading in `form-answers.md`, next to the CV, and lint them together (headings are skipped):
 
 ```

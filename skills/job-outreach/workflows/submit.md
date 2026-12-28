@@ -26,7 +26,7 @@ One application at a time.
 
 Open the link and check that the company and role on the page match the target, and that it is still open.
 
-1. **Upload the CV first.** Many forms read it and fill in fields, and would overwrite what you typed.
+1. **Upload the CV first.** Many forms read it and fill in fields, and would overwrite what you typed. Wait until it has finished before typing.
 2. **Fill in every field you have an answer for**, optional ones too. Use the prepared answers word for word, and only facts from the Profile, the master CV and `answers.md`. For a field nobody prepared, write the answer by the rules in `workflows/apply.md` step 6, or leave it empty and list it.
 3. **Leave these to the user**, empty, and list them: legal declarations and signatures, consent and privacy boxes, demographic questions, criminal record, references, and any statement about not using AI. Leave a marketing or talent-pool box unticked.
 4. **Stop and hand over** at a login, a new account, a password, a code or a captcha. Say what is needed, let the user do it in the browser, then carry on. Never try to get past a captcha.
@@ -38,7 +38,7 @@ If the browser cannot handle a field, leave it, say which one, and give the answ
 
 ## 3. Read it back
 
-Read the values from the page itself, not from memory. Forms cut long answers, reset dropdowns and misread CVs. Check the name, email, phone, job titles, dates and links against the Profile and CV, that each long answer is whole, and that the right files are attached. Fix what is wrong.
+Read the values from the page itself, not from memory. Forms cut long answers, reset dropdowns and misread CVs. Check the name, email, phone, job titles, dates and links against the Profile and CV, that each long answer is whole, and that the right files are attached. Fix what is wrong. If a prepared answer does not fit, shorten it without adding facts and show the new one in full.
 
 Then show it and stop:
 

@@ -6,6 +6,7 @@ import unittest
 import urllib.error
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "job-outreach" / "scripts"))
@@ -87,6 +88,15 @@ class SweepTest(unittest.TestCase):
         for part in ("Open Co", "Backend Engineer", "made-up/Backend-Engineer-1", LONG, "from its location line"):
             self.assertIn(part, report)
         self.assertNotIn("Closed Co", report)
+
+    def test_a_company_that_said_no_is_not_kept_or_added(self):
+        (self.tmp / "hiring_facts.csv").write_text(
+            "Company,Country,Hires,Pays how,Source,Date\n"
+            f"Open Co,Kenya,no,,email from Sam Doe,{date.today().isoformat()}\n", encoding="utf-8")
+        code, _, _ = self.run_sweep(FakeWeb())
+        self.assertEqual((code, self.results()), (0, []))
+        code, _, err = self.run_sweep(FakeWeb(), "--add", "Open Co")
+        self.assertEqual(code, 2, err)
 
     def test_limit_splits_the_sweep_and_finished_boards_are_not_read_again(self):
         web = FakeWeb()

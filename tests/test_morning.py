@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 from unittest import mock
 from xml.etree import ElementTree
@@ -130,6 +131,16 @@ class MorningTest(unittest.TestCase):
         page = self.morning_run({"acme": ["Backend Engineer", "Marketing Lead"]})[2]
         self.assertIn("Acme: Marketing Lead", page)
         self.assertIn("no jobs were left out by kind", page)
+
+    def test_a_company_that_said_no_is_named_with_the_source(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        self.write("profile.md", "- City, country: Nairobi, Kenya\n")
+        self.write("hiring_facts.csv", "Company,Country,Hires,Pays how,Source,Date\n"
+                                       f"Acme,Kenya,no,,email from Sam Doe,{date.today().isoformat()}\n")
+        page = self.morning_run({"acme": ["Backend Engineer", "Platform Engineer"]})[2]
+        self.assertNotIn("Acme: Backend Engineer", page)
+        self.assertEqual(page.count("hidden: Acme said no to hiring in Kenya"), 1)
+        self.assertIn("email from Sam Doe", page)
 
     def test_every_board_failing_or_a_bad_watch_list_still_gives_a_brief(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")

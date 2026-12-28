@@ -267,6 +267,20 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class HiringFactsTest(unittest.TestCase):
+    def test_a_company_that_said_no_is_hidden_and_named_with_its_source(self):
+        posting = boards.Posting(company="Acme", title="Engineer", location="Remote", remote=True, posted="",
+                                 url="https://example.com/1", ats="lever", id="1")
+        fact = {"Company": "Acme", "Country": "Ethiopia", "Hires": "no", "Source": "email from Sam Doe",
+                "Date": date.today().isoformat()}
+        err = io.StringIO()
+        with redirect_stderr(err):
+            kept, hidden = fb.check_eligibility([leads.Lead(posting)], fb.eligibility.Candidate("Ethiopia"),
+                                                False, [fact])
+        self.assertEqual((kept, hidden), ([], 1))
+        self.assertIn("email from Sam Doe", err.getvalue())
+
+
 class TextAndSalaryTest(unittest.TestCase):
     ASHBY_FULL = {"jobs": [{
         "id": "a-1", "title": "Backend Engineer", "location": "Remote", "isRemote": True,

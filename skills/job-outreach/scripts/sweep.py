@@ -14,7 +14,7 @@ import json
 import os
 import sys
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import TextIO
@@ -103,9 +103,10 @@ def qualifying_sentence(posting: Posting, evidence: str) -> tuple[str, str]:
     return " ".join(posting.location.split()), "location"
 
 
-def open_jobs(postings: list[Posting], candidate: eligibility.Candidate) -> list[dict]:
+def open_jobs(postings: list[Posting], candidate: eligibility.Candidate,
+              facts: Sequence[dict[str, str]] = ()) -> list[dict]:
     leads = [Lead(p) for p in fb.select(postings)]
-    fb.check_eligibility(leads, candidate, show_all=True)
+    fb.check_eligibility(leads, candidate, show_all=True, facts=facts)
     jobs = []
     for lead in leads:
         verdict = lead.eligibility
@@ -215,7 +216,7 @@ def add_companies(path: Path, chosen: list[dict]) -> tuple[list[tuple[str, str]]
 # ---------- the sweep ----------
 
 def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Candidate, journal: TextIO,
-               workers: int, verbose: bool) -> bool:
+               workers: int, verbose: bool, facts: Sequence[dict[str, str]] = ()) -> bool:
     """Read one part, recording each board as it finishes. False when nothing could be reached."""
     unreachable: list[dict] = []
     answered = 0
@@ -229,7 +230,7 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
                 unreachable.append(record)  # held back until it is clear the connection works
                 return
         else:
-            record |= {"roles": len(result), "open": open_jobs(result, candidate)}
+            record |= {"roles": len(result), "open": open_jobs(result, candidate, facts)}
         answered += 1
         write_record(journal, record)
 
@@ -302,6 +303,7 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         return 2
     try:
         candidate = eligibility.candidate_from_profile(args.profile)
+        facts = eligibility.facts_beside(args.profile)
         if not Path(args.registry).exists():
             raise ValueError(f"no board list at {args.registry}; save one with registry.py --out {args.registry}")
         boards = read_companies(args.registry)
@@ -330,7 +332,7 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         try:
             for start in range(0, len(todo), size):
                 part = todo[start:start + size]
-                if not sweep_part(part, get_json, candidate, journal, args.workers, args.verbose):
+                if not sweep_part(part, get_json, candidate, journal, args.workers, args.verbose, facts):
                     print("error: none of these boards could be reached; check the connection and run this again",
                           file=sys.stderr)
                     status = 1

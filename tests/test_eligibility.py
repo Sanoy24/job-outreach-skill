@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -318,6 +319,61 @@ class CliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HiringFactsTest(unittest.TestCase):
+    TODAY = date(2030, 6, 1)
+
+    def fact(self, hires, day, company="Acme"):
+        return {"Company": company, "Country": "Ethiopia", "Hires": hires, "Source": "email from Sam Doe", "Date": day}
+
+    def apply(self, facts, location="Remote", text="", company="Acme"):
+        verdict = el.check(ADDIS, location, text, True)
+        return el.apply_facts(verdict, facts, company, "Ethiopia", self.TODAY)
+
+    def test_recent_no_drops_the_role_and_shows_the_source(self):
+        v = self.apply([self.fact("no", "2030-05-01")], text="Work from anywhere in the world.")
+        self.assertEqual(v.verdict, NO)
+        self.assertIn("2030-05-01, email from Sam Doe", v.reason)
+        self.assertNotIn("check again", v.reason)
+
+    def test_old_no_is_marked_not_dropped(self):
+        v = self.apply([self.fact("no", "2029-01-01")], text="Work from anywhere in the world.")
+        self.assertEqual(v.verdict, UNCLEAR)
+        self.assertTrue(v.reason.startswith("check again:"))
+        self.assertEqual(self.apply([self.fact("no", "2029-01-01")], "Remote (US)").verdict, NO)
+
+    def test_yes_is_shown_and_changes_no_verdict(self):
+        for location, want in (("Remote", UNCLEAR), ("Remote (US)", NO)):
+            v = self.apply([self.fact("yes", "2030-05-01")], location)
+            self.assertEqual(v.verdict, want)
+            self.assertIn("said yes", v.reason)
+        self.assertTrue(self.apply([self.fact("yes", "2029-01-01")]).reason.startswith("check again:"))
+
+    def test_newest_answer_decides_and_other_companies_are_left_alone(self):
+        facts = [self.fact("no", "2030-01-01"), self.fact("yes", "2030-05-01")]
+        self.assertEqual(self.apply(facts).verdict, UNCLEAR)
+        self.assertEqual(self.apply(facts, company="Globex").fact, "")
+
+    def run_cli(self, tmp):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = el.main(["--profile", str(Path(tmp) / "profile.md"), "--location", "Remote",
+                            "--company", "acme", "--format", "json"])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_cli_reads_the_table_next_to_the_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "profile.md").write_text("- City, country: Addis Ababa, Ethiopia\n", encoding="utf-8")
+            code, out, _ = self.run_cli(tmp)  # no table: an older tracker
+            self.assertEqual((code, json.loads(out)[0]["eligibility"]["verdict"]), (0, UNCLEAR))
+            (Path(tmp) / "hiring_facts.csv").write_text(
+                "Company,Country,Hires,Pays how,Source,Date\n"
+                f"Acme,ethiopia,no,,email from Sam Doe,{date.today().isoformat()}\n"
+                "Globex,Ethiopia,maybe,,chat,2030-01-01\n", encoding="utf-8")
+            code, out, err = self.run_cli(tmp)
+            self.assertEqual((code, json.loads(out)[0]["eligibility"]["verdict"]), (0, NO))
+            self.assertIn("skipped a row for Globex", err)
 
 
 class ParseUtcTest(unittest.TestCase):

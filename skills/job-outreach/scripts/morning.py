@@ -109,7 +109,14 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str]
     title, exclude = title_words(folder / "profile.md")
     leads = [Lead(p) for p in fetch_boards.select(postings, exclude=exclude, tracked=tracked)]
     if candidate:
-        leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False)
+        facts: list[dict[str, str]] = []
+        try:
+            facts = eligibility.facts_beside(str(folder / "profile.md"))
+        except (OSError, ValueError) as exc:
+            notes.append(f"Your Hiring facts could not be read: {_flat(str(exc))}")
+        checked = leads
+        leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False, facts=facts)
+        notes += fetch_boards.said_no(checked)
     leads, _ = fetch_boards.check_ghosts(leads, history, show_all=False)
     latest = history.days[-1] if history.days else ""  # "" if the snapshot could not be saved
 

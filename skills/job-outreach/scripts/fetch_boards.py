@@ -137,11 +137,26 @@ def fetch_all(boards: list[Board], get_json: GetJson, with_text: bool, workers: 
     return postings, len(failed)
 
 
-def check_eligibility(leads: list[Lead], candidate: eligibility.Candidate, show_all: bool) -> tuple[list[Lead], int]:
-    """Add eligibility verdicts; returns the leads to show and how many were hidden."""
+def said_no(leads: list[Lead]) -> list[str]:
+    """A "hidden:" line for each company ruled out by its own answer, once each."""
+    notes = [lead.eligibility.fact for lead in leads if lead.eligibility and lead.eligibility.fact
+             and lead.eligibility.verdict == eligibility.NOT_ELIGIBLE]
+    return [f"hidden: {note}" for note in dict.fromkeys(notes)]
+
+
+def check_eligibility(leads: list[Lead], candidate: eligibility.Candidate, show_all: bool,
+                      facts: Sequence[dict[str, str]] = ()) -> tuple[list[Lead], int]:
+    """Add eligibility verdicts; returns the leads to show and how many were hidden.
+
+    A company hidden because of its own answer in the Hiring facts table is named, with the source.
+    """
     for lead in leads:
         p = lead.posting
-        lead.eligibility = eligibility.check(candidate, p.location, p.description, p.remote, p.title)
+        verdict = eligibility.check(candidate, p.location, p.description, p.remote, p.title)
+        lead.eligibility = eligibility.apply_facts(verdict, list(facts), p.company, candidate.country)
+    if not show_all:
+        for line in said_no(leads):
+            print(line, file=sys.stderr)
     keep = [lead for lead in leads
             if show_all or (lead.eligibility and lead.eligibility.verdict != eligibility.NOT_ELIGIBLE)]
     return keep, len(leads) - len(keep)
@@ -202,6 +217,7 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
     with_text = bool(args.with_text or args.profile or args.snapshot)  # both checks read the posting text
     try:
         candidate = eligibility.candidate_from_profile(args.profile) if args.profile else None
+        facts = eligibility.facts_beside(args.profile) if args.profile else []
         boards = read_companies(args.companies) if args.companies else []
         boards += [parse_board(spec) for spec in args.board]
         tracked: Tracked = read_tracked(args.targets) if args.targets else (set(), set())
@@ -220,7 +236,7 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
     stats = f"checked {len(boards) - failures} of {len(boards)} boards, {len(postings)} open roles"
     hidden_ineligible = hidden_ghosts = 0
     if candidate:
-        leads, hidden_ineligible = check_eligibility(leads, candidate, args.show_ineligible)
+        leads, hidden_ineligible = check_eligibility(leads, candidate, args.show_ineligible, facts)
     if args.snapshot:
         history = update_history(args.snapshot, postings)
         leads, hidden_ghosts = check_ghosts(leads, history, args.show_ghosts)

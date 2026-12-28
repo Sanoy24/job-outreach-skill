@@ -249,6 +249,17 @@ warning: questions: 2 questions; use one plain question or none
 
 **Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
 
+## Actions: move an old "Next" list
+
+A tracker made before the Actions table keeps its to-dos in the last log row's "Next" text. This shows them as Actions rows and writes nothing until you add `--move`:
+
+```bash
+python scripts/tracker.py --tracker <folder>
+python scripts/tracker.py --tracker <folder> --move
+```
+
+It splits the text at line breaks, semicolons and sentence ends, keeps your words, and fills Target and Due only when a row names one tracked company or one date. Your log stays as it is.
+
 ## Reply rates: what is working?
 
 `reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.

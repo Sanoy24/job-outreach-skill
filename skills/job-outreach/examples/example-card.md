@@ -61,6 +61,14 @@ Tracker: added row, Status = Closed, reason in notes. Nothing drafted.
 
 ## What a log row looks like
 
-| Date | What happened | Lessons / decisions | Next |
-|---|---|---|---|
-| 2026-03-02 | Checked 6 targets, sent 2 (Larkfield form, Ferncroft email to CTO). | Quayside closed (7+ yrs). Ferncroft's CTO email is published on their site; Larkfield is form only. | Follow ups: Larkfield and Ferncroft Mar 7. Next search: HN thread, "remote EMEA". |
+| Date | What happened | Lessons / decisions |
+|---|---|---|
+| 2026-03-02 | Checked 6 targets, sent 2 (Larkfield form, Ferncroft email to CTO). | Quayside closed (7+ yrs). Ferncroft's CTO email is published on their site; Larkfield is form only. |
+
+## What the Actions rows look like
+
+| What | Target | Due | Waiting for | Done |
+|---|---|---|---|---|
+| Follow up | Larkfield | 2026-03-07 | | |
+| Follow up | Ferncroft | 2026-03-07 | | |
+| Search the HN thread for "remote EMEA" | | | | |

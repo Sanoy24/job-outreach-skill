@@ -32,14 +32,15 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 
 - **Profile**: the only facts allowed in messages, plus hard filters and preferences.
 - **Targets**: one row per company and role.
-- **Log**: one row per session. The last row says where to pick up.
+- **Log**: one row per session: what happened and what was decided.
+- **Actions**: to-dos. The open rows say where to pick up.
 - **Companies** (optional): job boards to watch, for the board fetch script.
 - **Master CV**: every true bullet from all of the user's CVs, combined during setup, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
-2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log and optionally Companies. The Profile tab has two columns, Field and Value.
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
+2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log, Actions and optionally Companies. The Profile tab has two columns, Field and Value.
 
 **Say where files go.** When the tracker is not in the current folder, say so in one line at the start ("Using your tracker in D:\Jobs\job-outreach-tracker"). Whenever you save a file for the user, give its full path.
 
@@ -52,15 +53,18 @@ Never ask the user for a link when a search can find it. If two trackers turn up
 The tracker is the memory. Chat history is not.
 
 Read the tracker before anything else:
-- The Log table: the latest rows say what happened, what was decided and what comes next. Follow those decisions. Closed targets stay closed unless the user reopens them.
+- The Log table: the latest rows say what happened, and what was decided. Follow those decisions. Closed targets stay closed unless the user reopens them.
 - The Targets table: statuses, contacts, notes.
+- The Actions table: the open rows (Done is empty) are what comes next.
+
+**A tracker without an Actions table** is an older one and still works: take what comes next from the last log row's "Next". Offer once to move that text into an Actions table, show the proposed rows, and write only after the user says yes. With a local tracker, `python scripts/tracker.py --tracker <tracker>` shows the rows and writes nothing; after the yes, run it again with `--move`, then fill "Waiting for" or fix a row where the text calls for it. With an online tracker, show the rows yourself, then add the Actions tab. If they say no, note that in the log and do not ask again.
 
 "Today" means today in the user's time zone from the profile.
 
 Then open with a short status:
 - Follow-ups due: Status is Sent or Followed up, and Follow-up is on or before today.
 - Targets marked Ready.
-- The "Next" items from the last log row.
+- Open actions, the overdue and due ones first.
 
 Ask which to do, or continue with what the user asked for.
 
@@ -244,9 +248,14 @@ Sources that work well:
 
 For a startup the user wants to work for that has no matching posting: use the product, find one specific, real observation (a missing integration, a broken onboarding step, something they would build), then message the founder with that observation and one proof point. Offer to share the idea and discuss a paid role or contract. Never do free speculative work.
 
-## End of session: write the log
+## End of session: update the actions and the log
 
-Before the session ends, or when the user says they are done, add one row to the Log table: Date, What happened (sent, drafted, found), Lessons / decisions (eligibility failures, missing contacts, rules learned), Next (concrete actions and follow-up dates). Keep it short. The next session starts from this row.
+Before the session ends, or when the user says they are done:
+
+1. In the Actions table, set Done to today on what was finished or dropped, and add a row for each new to-do. Leave open rows where they are; never copy them forward.
+2. Add one row to the Log table: Date, What happened (sent, drafted, found), Lessons / decisions (eligibility failures, missing contacts, rules learned). Keep it short.
+
+In an older tracker without an Actions table, put the concrete next actions and follow-up dates in the log row's "Next" instead.
 
 ## Weekly review
 

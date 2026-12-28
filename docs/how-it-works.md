@@ -19,7 +19,7 @@ flowchart LR
 
 | Step | What happens |
 |---|---|
-| **0. Resume** | Reads the tracker's latest log row, follow-ups due and targets marked Ready |
+| **0. Resume** | Reads the tracker's latest log rows, open actions, follow-ups due and targets marked Ready |
 | **1. Eligibility** | Checks for duplicates, then location, years, time zone, pay model and whether the posting is still live |
 | **2. Apply** | Finds the official route (Ashby, Greenhouse, Lever, Workable, forms) and lists its questions |
 | **3. Contact** | Warm intro, then published email, then confirmed LinkedIn, then "form only". Never guessed. |
@@ -71,7 +71,8 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 |---|---|---|---|
 | Profile | The only facts allowed in messages, plus your filters and preferences | `profile.md` | Profile tab (Field, Value) |
 | Targets | One row per company and role | `targets.csv` | Targets tab |
-| Log | One row per session; the last row is where the next session picks up | `log.csv` | Log tab |
+| Log | One row per session: what happened and what was decided | `log.csv` | Log tab |
+| Actions | To-dos with a target, due date and what they wait for; the next session picks up here | `actions.csv` | Actions tab |
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
 | Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
 

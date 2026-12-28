@@ -1,14 +1,22 @@
-"""Read the Targets table, and match postings against it."""
+"""Read the tracker's Targets and Actions tables, and match postings against the targets.
+
+Run it to move the last log row's "Next" text, from a tracker without an Actions table, into actions.csv:
+
+    python scripts/tracker.py --tracker <folder>           # show the proposed rows, write nothing
+    python scripts/tracker.py --tracker <folder> --move    # write them, only after the user's yes
+"""
 
 from __future__ import annotations
 
+import argparse
 import csv
 import re
+import sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
-from ui import clean_record
+from ui import clean_record, utf8_output
 
 Tracked = tuple[set[str], set[tuple[str, str]]]  # links, and (company, role) pairs
 
@@ -73,3 +81,100 @@ def parse_day(text: str) -> date | None:
         return date.fromisoformat(text[:10])
     except ValueError:
         return None
+
+
+ACTION_COLUMNS = ["What", "Target", "Due", "Waiting for", "Done"]
+
+
+def _read_table(path: str | Path) -> tuple[list[str], list[dict[str, str]]]:
+    """The header and rows of a tracker table, or nothing for a table that does not exist."""
+    if not Path(path).exists():
+        return [], []
+    with Path(path).open(newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        rows = [{k: (v or "").strip() for k, v in clean_record(row).items() if isinstance(k, str)} for row in reader]
+        return list(reader.fieldnames or []), rows
+
+
+def _read_action_rows(path: str | Path) -> tuple[list[str], list[dict[str, str]]]:
+    fields, rows = _read_table(path)
+    if fields and "What" not in fields:
+        raise ValueError(f"{path}: not an Actions table (no What column)")
+    return fields, [row for row in rows if row["What"]]
+
+
+def read_actions(path: str | Path) -> list[dict[str, str]]:
+    """Open to-dos (Done is empty). A tracker without an Actions table has none."""
+    return [row for row in _read_action_rows(path)[1] if not row.get("Done")]
+
+
+def split_next(text: str) -> list[str]:
+    """Cut a log row's "Next" text at line breaks, semicolons and sentence ends. The words stay as written."""
+    parts = re.split(r"[\n;]+|(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!vs\.)\s+(?=[A-Z])", text)
+    cleaned = (re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s+", "", part).strip().rstrip(".") for part in parts)
+    return [part for part in cleaned if part]
+
+
+def propose_actions(folder: str | Path) -> list[dict[str, str]]:
+    """Actions rows for the last log row's "Next" text that are not in the table yet. Writes nothing.
+
+    Target and Due are filled only when the piece names exactly one tracked company or one date.
+    """
+    folder = Path(folder)
+    if not (folder / "log.csv").exists():
+        raise ValueError(f"{folder / 'log.csv'}: no such file")
+    log = [row for row in _read_table(folder / "log.csv")[1] if any(row.values())]
+    companies = {row.get("Company", "") for row in _read_table(folder / "targets.csv")[1]} - {""}
+    known = {normalize(row["What"]) for row in _read_action_rows(folder / "actions.csv")[1]}
+    proposed = []
+    for what in split_next(log[-1].get("Next", "") if log else ""):
+        if normalize(what) in known:
+            continue
+        known.add(normalize(what))
+        named = [c for c in companies if re.search(rf"(?<!\w){re.escape(c)}(?!\w)", what, re.IGNORECASE)]
+        days = {d for d in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", what) if parse_day(d)}
+        proposed.append({"What": what, "Target": named[0] if len(named) == 1 else "",
+                         "Due": days.pop() if len(days) == 1 else "", "Waiting for": "", "Done": ""})
+    return proposed
+
+
+def add_actions(path: str | Path, rows: list[dict[str, str]]) -> None:
+    """Append rows to the Actions table, creating it if needed. Existing rows stay as they are."""
+    path = Path(path)
+    fields = _read_action_rows(path)[0]
+    text = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
+    newline = "\r\n" if "\r\n" in text else "\n"
+    with path.open("a", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fields or ACTION_COLUMNS, lineterminator=newline, extrasaction="ignore")
+        if not fields:
+            writer.writeheader()
+        elif not text.endswith("\n"):
+            f.write(newline)
+        writer.writerows(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description='Move the last log row\'s "Next" text into the Actions table.')
+    ap.add_argument("--tracker", required=True, help="the local tracker folder")
+    ap.add_argument("--move", action="store_true", help="write the rows (only after the user agrees)")
+    args = ap.parse_args(argv)
+    utf8_output()
+    table = Path(args.tracker) / "actions.csv"
+    try:
+        rows = propose_actions(args.tracker)
+        if args.move:
+            add_actions(table, rows)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for row in rows:
+        print(f"- {row['What']} | target: {row['Target'] or '-'} | due: {row['Due'] or '-'}")
+    if args.move:
+        print(f"Added {len(rows)} row(s) to {table}.")
+    else:
+        print(f"{len(rows)} row(s) proposed. Nothing written; after the user agrees, run again with --move.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

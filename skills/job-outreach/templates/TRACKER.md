@@ -1,10 +1,10 @@
 # The Job outreach tracker
 
-The tracker is the skill's memory and the only place your personal data lives. Each session starts by reading it and ends by writing a log row. The skill finds it by name, so you never paste a link.
+The tracker is the skill's memory and the only place your personal data lives. Each session starts by reading it and ends by updating the actions and writing a log row. The skill finds it by name, so you never paste a link.
 
 Pick one of two forms:
 
-- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, in the folder you set it up in. A one-line note in your home folder (`~/.job-outreach-tracker`) holds its path, so sessions opened in any other folder find it too. If you move the folder yourself, update that path or ask the agent to. It holds `profile.md`, `targets.csv`, `log.csv` and optionally `companies.csv`, copied from this folder's templates. The board fetch script adds `board-history/`, one CSV per search day, which the ghost-job radar reads.
+- **Local folder** (coding agents such as Claude Code, Codex, Cursor): a folder named `job-outreach-tracker`, in the folder you set it up in. A one-line note in your home folder (`~/.job-outreach-tracker`) holds its path, so sessions opened in any other folder find it too. If you move the folder yourself, update that path or ask the agent to. It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `companies.csv`, copied from this folder's templates. The board fetch script adds `board-history/`, one CSV per search day, which the ghost-job radar reads.
 - **Online** (the Claude app, or if you prefer a spreadsheet): a spreadsheet or database named exactly **Job outreach tracker** in Google Sheets, Claude Sheets, Notion or Airtable, with one tab per table below. The agent needs a connector that can read and write it.
 
 Keep a local tracker out of git repositories. It holds personal data.
@@ -48,9 +48,22 @@ One row per session.
 | Date | Session date |
 | What happened | Sent, drafted, found |
 | Lessons / decisions | Rules learned, targets closed and why, choices you made |
-| Next | Concrete next actions and follow-up dates |
 
-The "Next" column of the last row is where the next session picks up.
+Older trackers also have a **Next** column. Keep it and its text. Without an Actions table, the last row's "Next" is where the next session picks up; once that table exists, leave "Next" empty.
+
+## Actions
+
+One row per to-do. The open rows are where the next session picks up.
+
+| Column | What goes in it |
+|---|---|
+| What | The action, in a few words |
+| Target | Company (add the role if it has more than one), or empty |
+| Due | Date as YYYY-MM-DD, or empty |
+| Waiting for | Who or what blocks it, such as "their reply" or "your CV review", or empty |
+| Done | Empty while open; the date when done or dropped |
+
+- Local: `actions.csv`. Online: a tab named **Actions**.
 
 ## Master CV (optional)
 

@@ -132,6 +132,32 @@ class FalseMatchTest(unittest.TestCase):
         self.assertEqual(geo.find_places("Athens, GA"), {"United States"})
 
 
+class TitlePlaceTest(unittest.TestCase):
+    def test_a_place_in_the_title_limits_anywhere(self):
+        american = el.Candidate(country="United States")
+        for title in ("Senior Backend Engineer (US)", "Backend Engineer - US", "Engineer (USA)", "Engineer, Remote US",
+                      "US Remote Engineer", "Engineer (Remote - US only)", "Engineer | US-based"):
+            with self.subTest(title):
+                v = el.check(ADDIS, "Anywhere", "Work from anywhere.", True, title=title)
+                self.assertEqual((v.verdict, v.evidence), (NO, title))
+                self.assertEqual(el.check(american, "Anywhere", "", True, title=title).verdict, OK)
+        for title in ("Engineer (UK)", "Engineer [EU]", "Engineer - LATAM", "Engineer (Canada)", "Engineer (US/Canada)"):
+            with self.subTest(title):
+                self.assertEqual(el.check(ADDIS, "Remote", "Open to applicants from Africa.", True, title=title).verdict, NO)
+
+    def test_other_words_in_a_title_are_not_places(self):
+        for title in ("USB Firmware Engineer", "Status Page Engineer", "Engineer (USB)", "Join us - remote",
+                      "Engineer - US Payments", "Engineer (Worldwide)"):
+            with self.subTest(title):
+                self.assertEqual(el.check(ADDIS, "Anywhere", "", True, title=title),
+                                 el.check(ADDIS, "Anywhere", "", True))
+
+    def test_a_named_location_still_decides(self):
+        v = el.check(ADDIS, "Remote (EMEA)", "", True, title="Engineer (US)")
+        self.assertEqual(v, el.check(ADDIS, "Remote (EMEA)", "", True))
+        self.assertEqual(el.check(ADDIS, "San Francisco, CA", "We sponsor visas.", False, title="Engineer (US)").verdict, OK)
+
+
 class CountryListTest(unittest.TestCase):
     TEXT = "This role is open to candidates based in LATAM, Africa, and Eastern Europe."
 

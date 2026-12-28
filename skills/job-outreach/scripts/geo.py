@@ -178,6 +178,12 @@ _CASE_SENSITIVE = {"us", "u.s", "uk", "uae", "ksa", "eu", "drc", "anz", "apac", 
 # One or more names: "US", "the US or Canada".
 _ONE_NAME = r"(?:" + "|".join(re.escape(n) for n in _NAMES_BY_LENGTH) + r")(?![\w])"
 NAME_LIST = _ONE_NAME + r"(?:(?:\s*[,/]\s*|\s+(?:or|and)\s+)(?:the\s+)?" + _ONE_NAME + r")*"
+_WHOLE_LIST_RE = re.compile(NAME_LIST, re.IGNORECASE)
+_TITLE_BRACKET_RE = re.compile(r"[(\[]([^()\[\]]*)[)\]]")
+_TITLE_DASH_RE = re.compile(r"\s+[-\u2013\u2014|]\s+")
+_TITLE_REMOTE_RE = re.compile(r"(?<![\w.])(?:remote[\s,:-]+(?P<after>" + _ONE_NAME + r")|(?P<before>" + _ONE_NAME + r")[\s-]+remote\b)",
+                              re.IGNORECASE)
+_TITLE_FILLER_RE = re.compile(r"\b(?:fully|remote|only|based)\b", re.IGNORECASE)
 _ANYWHERE_IN_RE = re.compile(r"\banywhere\s+(?:in|within|across)\s+(?:the\s+)?(?=(?P<place>" + _ONE_NAME + r"))", re.IGNORECASE)
 _PART_RE = re.compile(r"[;|/\n]")  # between separate locations in one field
 _STATE_RE = re.compile(r",\s*(" + "|".join(US_STATES) + r")\b")
@@ -291,6 +297,18 @@ def names_country(text: str) -> bool:
         if LOOKUP[key] in COUNTRIES and key not in _CITY_KEYS and (key in COUNTRIES_LOWER or key not in states):
             return True
     return False
+
+
+def title_places(title: str) -> set[str]:
+    """Hiring places a job title states: "(US)", "[EU]", "- LATAM", "Remote US". Other words are not read."""
+    parts = _TITLE_BRACKET_RE.findall(title) + _TITLE_DASH_RE.split(_TITLE_BRACKET_RE.sub(" ", title))[1:]
+    parts += [m.group("after") or m.group("before") for m in _TITLE_REMOTE_RE.finditer(title)]
+    found: set[str] = set()
+    for part in parts:
+        bare = _TITLE_FILLER_RE.sub(" ", part).replace("&", "/").strip(" ,:-\u2013\u2014")
+        if _WHOLE_LIST_RE.fullmatch(bare):  # the whole part is places, not "US Payments"
+            found |= find_places(bare)
+    return found - {"Worldwide"}
 
 
 def canonical_country(name: str) -> str | None:

@@ -141,7 +141,7 @@ def check_eligibility(leads: list[Lead], candidate: eligibility.Candidate, show_
     """Add eligibility verdicts; returns the leads to show and how many were hidden."""
     for lead in leads:
         p = lead.posting
-        lead.eligibility = eligibility.check(candidate, p.location, p.description, p.remote)
+        lead.eligibility = eligibility.check(candidate, p.location, p.description, p.remote, p.title)
     keep = [lead for lead in leads
             if show_all or (lead.eligibility and lead.eligibility.verdict != eligibility.NOT_ELIGIBLE)]
     return keep, len(leads) - len(keep)

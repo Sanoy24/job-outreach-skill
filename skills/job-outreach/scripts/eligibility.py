@@ -95,10 +95,15 @@ def requirement_blocker(candidate: Candidate, sentence: str) -> Verdict | None:
     return None
 
 
-def check(candidate: Candidate, location: str, text: str = "", remote: bool | None = None) -> Verdict:
+def check(candidate: Candidate, location: str, text: str = "", remote: bool | None = None,
+          title: str = "") -> Verdict:
     """Decide eligibility for one posting. The first sentence that rules the candidate out decides."""
     location = location or ""
     places, unsure = geo.read_location(location)
+    # A place in the title counts like one in the location, when the location itself names none.
+    title_places = set() if (places | unsure) - {"Worldwide"} else geo.title_places(title)
+    if title_places:
+        places, unsure = title_places, set()
     facts = PostingFacts(location_names_country=bool((places | unsure) - {"Worldwide"}),
                          worldwide_quote=location if WORLDWIDE.search(geo.drop_anywhere_in(location)) else "")
     checks: list[str] = []
@@ -117,9 +122,12 @@ def check(candidate: Candidate, location: str, text: str = "", remote: bool | No
             time_zone_quote = time_zone_quote or sentence
 
     is_remote = (bool(remote) or bool(REMOTE_WORD.search(location))) and not HYBRID.search(location)
+    if title_places:
+        is_remote = (is_remote or bool(REMOTE_WORD.search(title))) and not HYBRID.search(title)
+        location, facts.worldwide_quote = title, ""  # "Anywhere" means anywhere within the title's places
     # A location that lists countries by name means those only: company boilerplate ("open to Africa") cannot widen it.
-    listed_elsewhere = (bool(places) and not unsure and places <= set(geo.COUNTRIES)
-                        and geo.names_country(location) and not candidate.can_work_in(places))
+    listed_elsewhere = (bool(places) and not unsure and not candidate.can_work_in(places)
+                        and (bool(title_places) or places <= set(geo.COUNTRIES) and geo.names_country(location)))
     if facts.allowed and "Worldwide" not in facts.allowed and not listed_elsewhere:
         return _decide_stated_places(candidate, facts, is_remote, checks)
     if unsure and not candidate.can_work_in(places):
@@ -280,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    results = [(p, check(candidate, p.get("location", ""), p.get("description", ""), p.get("remote"))) for p in postings]
+    results = [(p, check(candidate, p.get("location", ""), p.get("description", ""), p.get("remote"),
+                        p.get("title", ""))) for p in postings]
     wanted = {"all": None, "eligible": ELIGIBLE, "not": NOT_ELIGIBLE, "unclear": UNCLEAR}[args.show]
     if wanted:
         results = [r for r in results if r[1].verdict == wanted]

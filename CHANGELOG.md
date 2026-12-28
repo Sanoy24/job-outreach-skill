@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 - After a person at a company replies, the agent offers to look for similar companies. Each suggestion says what it has in common (size, product, tools, where they hire), from sources only, and passes the usual eligibility check; companies already in your tracker are left out.
+- After finding companies that hire from your country, the agent offers to watch their job boards: it reads each Ashby, Greenhouse or Lever board once, shows how many jobs are open, and adds only the ones you say yes to (`sweep.py --check-board` and `--add-board`).
 - Ask which foreign companies already hire people in your country: the agent searches public results for people who live there and work at them now, drops those who seem to have left, shows the link and snippet behind each company, and offers to save it as a hiring fact.
 - The tracker now records why a target was closed. When a company closed for experience, a filled role or timing has a job that fits, the brief suggests another look; a location no never comes back, and nothing reopens without your yes.
 - The eligibility check and the job finder read your Hiring facts first: a company that told you it can't hire in your country is dropped, with the source shown, and an answer over six months old is marked to check again.

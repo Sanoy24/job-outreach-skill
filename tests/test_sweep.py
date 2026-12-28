@@ -226,5 +226,60 @@ class AddTest(unittest.TestCase):
         self.assertFalse(self.table.exists())
 
 
+class BoardByHandTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.table = self.tmp / "companies.csv"
+
+    def run_main(self, *args: str, web: FakeWeb | None = None) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = sweep.main(list(args), web or FakeWeb())
+        return code, out.getvalue() + err.getvalue()
+
+    def test_adds_a_board_from_a_url_or_ats_slug_once(self):
+        profile = self.tmp / "profile.md"
+        args = ["--profile", str(profile),
+                "--add-board", "Ferncroft", "https://job-boards.greenhouse.io/Ferncroft/jobs/123",
+                "--add-board", "Alder Labs", "ashby:alder"]
+        web = FakeWeb()
+        code, out = self.run_main(*args, web=web)
+        self.assertEqual(code, 0)
+        self.assertIn("added: Ferncroft (greenhouse:Ferncroft)", out)
+        self.assertEqual(self.table.read_text(encoding="utf-8").splitlines(),
+                         ["company,board", "Ferncroft,greenhouse:Ferncroft", "Alder Labs,ashby:alder"])
+        self.assertFalse(web.calls)
+        before = self.table.read_bytes()
+        code, out = self.run_main(*args)
+        self.assertEqual(code, 0)
+        self.assertIn("already there: Ferncroft", out)
+        self.assertEqual(self.table.read_bytes(), before)
+        # the same board under another name, and the same name with another board
+        code, out = self.run_main("--companies", str(self.table), "--add-board", "Other Name", "ashby:ALDER",
+                                  "--add-board", "ferncroft", "lever:ferncroft")
+        self.assertIn("0 added", out)
+        self.assertEqual(self.table.read_bytes(), before)
+
+    def test_one_unreadable_board_adds_nothing(self):
+        code, out = self.run_main("--companies", str(self.table), "--add-board", "Alder Labs", "ashby:alder",
+                                  "--add-board", "Ferncroft", "https://apply.workable.com/ferncroft")
+        self.assertEqual(code, 2)
+        self.assertIn("not a supported job board URL", out)
+        self.assertFalse(self.table.exists())
+
+    def test_check_counts_jobs_and_writes_nothing(self):
+        web = FakeWeb()
+        code, out = self.run_main("--check-board", "Open Co", "https://jobs.ashbyhq.com/open",
+                                  "--check-board", "Gone Co", "ashby:gone", web=web)
+        self.assertEqual(code, 1)
+        self.assertIn("readable: Open Co (ashby:open), 2 open jobs", out)
+        self.assertIn("for example: Backend Engineer", out)
+        self.assertIn("not readable: Gone Co", out)
+        self.assertEqual(web.calls, Counter(["open", "gone"]))
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

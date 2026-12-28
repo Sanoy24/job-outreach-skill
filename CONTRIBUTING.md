@@ -55,8 +55,6 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 
 ## Making a change
 
-What comes next is in [docs/plan.md](docs/plan.md), cut into small tasks.
-
 1. Open an issue first for anything bigger than a small fix, so we can agree on the approach.
 2. Create a branch, make the change, and add or update tests. Script changes need tests; rule changes in `SKILL.md` or `workflows/` should come with an example of the behaviour they fix.
 3. Run `python scripts/validate.py` and `python -m unittest discover -s tests`. CI runs both on Linux and Windows.

@@ -177,6 +177,8 @@ The whole list takes hours, so you can stop at any time with Ctrl+C (boards alre
 | `--limit N` | Read at most N boards in this run. |
 | `--report` | Show the companies kept so far, without fetching. `--format json` lists every job. |
 | `--restart` | Forget the progress and sweep again, for example some weeks later. |
+| `--add COMPANY ...` | Add the kept companies you name (name, `ats:slug` or careers URL) to your Companies table, skipping any already there. Fetches nothing, and there is no "add all". |
+| `--companies FILE` | The Companies table for `--add` (default `companies.csv` next to the profile). |
 | `--dir DIR` | Keep progress and results somewhere else. |
 | `--part N` | Boards between saves of `open-companies.json` (default 200). Progress itself is saved after every board. |
 | `--timeout SECONDS`, `--workers N`, `--verbose` | As in the board fetch script. |

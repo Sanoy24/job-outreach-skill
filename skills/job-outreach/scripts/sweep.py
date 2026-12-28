@@ -3,12 +3,13 @@
 Meant for the list registry.py saves. Every finished board is written to a journal as soon as it is
 read, so a sweep that is stopped (Ctrl+C, or the process killed) carries on from there on the next run.
 "Open to the candidate" is the "eligible" verdict of eligibility.py for the profile; "unclear" postings
-are not kept.
+are not kept. Nothing reaches the tracker's Companies table by itself: --add writes only the companies named.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import sys
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eligibility
 import fetch_boards as fb
 import registry
-from boards import Board, Posting, read_companies
+from boards import Board, Posting, parse_board, read_companies
 from leads import Lead
 from posting_facts import sentences
 from ui import strip_control_chars, utf8_output
@@ -118,7 +119,8 @@ def open_jobs(postings: list[Posting], candidate: eligibility.Candidate) -> list
 
 
 def kept_companies(records: Iterable[dict]) -> list[dict]:
-    kept = {r["board"]: {"company": r.get("company", ""), "board": r["board"], "jobs": r["open"]}
+    kept = {r["board"]: {"company": r.get("company", ""), "board": r["board"],
+                         "slug": r.get("slug") or r["board"].partition(":")[2], "jobs": r["open"]}
             for r in records if r.get("open")}
     return sorted(kept.values(), key=lambda c: (c["company"].lower(), c["board"]))
 
@@ -151,6 +153,65 @@ def summary(records: list[dict], total: int, left: int) -> str:
             f"{len(kept_companies(records))} companies with a job open to you.")
 
 
+# ---------- the Companies table ----------
+
+def find_kept(companies: list[dict], choice: str) -> dict:
+    """The one kept company meant by a name, an ats:slug or a careers URL."""
+    wanted = " ".join(choice.split()).lower()
+    try:
+        key = board_key(parse_board(choice))
+    except ValueError:
+        key = ""
+    matches = [c for c in companies if c["board"] == key]
+    matches = matches or [c for c in companies if " ".join(c["company"].split()).lower() == wanted]
+    if not matches:
+        raise ValueError(f"the sweep kept no company called {choice!r}; --report lists them")
+    if len(matches) > 1:
+        raise ValueError(f"{choice!r} has more than one board; name one of: {', '.join(c['board'] for c in matches)}")
+    return matches[0]
+
+
+def add_companies(path: Path, chosen: list[dict]) -> tuple[list[tuple[str, str]], list[str]]:
+    """Append the chosen companies that are not in the table yet, by board or by name. Other rows stay as they are.
+
+    Returns the (company, board) rows added and the names already there.
+    """
+    text = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
+    reader = csv.DictReader(text.splitlines())
+    fields = list(reader.fieldnames or ["company", "board"])
+    if not {"company", "board"} <= set(fields):
+        raise ValueError(f"{path}: not a Companies table (it needs the columns company and board)")
+    names: set[str] = set()
+    keys: set[str] = set()
+    for row in reader:
+        names.add(" ".join((row["company"] or "").split()).lower())
+        try:
+            keys.add(board_key(parse_board(row["board"] or "")))
+        except ValueError:
+            pass
+    added: list[tuple[str, str]] = []
+    present: list[str] = []
+    for c in chosen:
+        company = " ".join(strip_control_chars(c["company"]).split())
+        if c["board"] in keys or company.lower() in names:
+            present.append(company)
+            continue
+        keys.add(c["board"])
+        names.add(company.lower())
+        added.append((company, f"{c['board'].partition(':')[0]}:{c['slug']}"))
+    if added:
+        newline = "\r\n" if "\r\n" in text else "\n"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fields, lineterminator=newline)
+            if not text:
+                writer.writeheader()
+            elif not text.endswith("\n"):
+                f.write(newline)
+            writer.writerows({"company": company, "board": board} for company, board in added)
+    return added, present
+
+
 # ---------- the sweep ----------
 
 def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Candidate, journal: TextIO,
@@ -161,7 +222,7 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
 
     def on_board(board: Board, result: list[Posting] | Exception) -> None:
         nonlocal answered
-        record: dict = {"board": board_key(board), "company": board.company}
+        record: dict = {"board": board_key(board), "slug": board.slug, "company": board.company}
         if isinstance(result, Exception):
             record["error"] = fb.failure_kind(result)
             if record["error"] == "unreachable":
@@ -190,7 +251,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--limit", type=int, metavar="N", help="read at most N boards in this run")
     ap.add_argument("--part", type=int, default=PART, help=f"boards between saves of the results (default {PART})")
     ap.add_argument("--restart", action="store_true", help="forget the progress so far and start again")
-    ap.add_argument("--report", action="store_true", help="only show the companies kept so far; fetch nothing")
+    only = ap.add_mutually_exclusive_group()
+    only.add_argument("--report", action="store_true", help="only show the companies kept so far; fetch nothing")
+    only.add_argument("--add", nargs="+", metavar="COMPANY",
+                      help="add these kept companies (name, ats:slug or careers URL) to the Companies table; "
+                           "fetch nothing. Only after the user said yes to each")
+    ap.add_argument("--companies", help="Companies table for --add (default: companies.csv next to the profile)")
     ap.add_argument("--format", choices=["table", "json"], default="table", help="format of --report")
     ap.add_argument("--timeout", type=float, default=fb.TIMEOUT, help=f"seconds per board (default {fb.TIMEOUT})")
     ap.add_argument("--workers", type=int, default=fb.WORKERS, help=f"boards fetched at once (default {fb.WORKERS})")
@@ -212,6 +278,24 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
             print(json.dumps(companies, indent=2, ensure_ascii=False))
         else:
             print(render_report(companies) or "No company with a job open to you has been found yet.")
+        return 0
+    if args.add:
+        if not args.companies and not args.profile:
+            print("error: give --companies or --profile", file=sys.stderr)
+            return 2
+        table = Path(args.companies) if args.companies else Path(args.profile).parent / "companies.csv"
+        try:
+            companies = kept_companies(read_journal(path))
+            # every name is looked up before anything is written, so one wrong name adds nothing
+            added, present = add_companies(table, [find_kept(companies, choice) for choice in args.add])
+        except (OSError, ValueError, csv.Error) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        for company, board in added:
+            print(f"added: {company} ({board})")
+        for company in present:
+            print(f"already there: {strip_control_chars(company)}")
+        print(f"{len(added)} added to {table.resolve()}")
         return 0
     if not args.profile:
         print("error: give --profile", file=sys.stderr)

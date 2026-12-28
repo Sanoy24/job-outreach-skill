@@ -154,5 +154,67 @@ class SweepTest(unittest.TestCase):
         self.assertIn("registry.py", err)
 
 
+class AddTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.table = self.tmp / "companies.csv"
+        self.state = self.tmp / sweep.STATE_DIR
+        self.keep(("Acme Robotics", "AcmeRobotics"), ("Birch Labs", "birch"), ("Cedar Works", "cedar"))
+
+    def keep(self, *companies: tuple[str, str]) -> None:
+        self.state.mkdir(exist_ok=True)
+        records = [{"board": f"ashby:{slug.lower()}", "slug": slug, "company": name, "open": [{"title": "Writer"}]}
+                   for name, slug in companies]
+        (self.state / sweep.JOURNAL).write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+
+    def add(self, *choices: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = sweep.main(["--dir", str(self.state), "--companies", str(self.table), "--add", *choices])
+        return code, out.getvalue() + err.getvalue()
+
+    def rows(self) -> list[str]:
+        return self.table.read_text(encoding="utf-8").splitlines()
+
+    def test_adds_only_the_companies_named_and_running_twice_changes_nothing(self):
+        code, _ = self.add("acme robotics", "ashby:birch")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.rows(), ["company,board", "Acme Robotics,ashby:AcmeRobotics", "Birch Labs,ashby:birch"])
+        before = self.table.read_bytes()
+        code, out = self.add("acme robotics", "ashby:birch")
+        self.assertEqual(code, 0)
+        self.assertIn("0 added", out)
+        self.assertEqual(self.table.read_bytes(), before)
+
+    def test_skips_a_company_already_there_by_board_url_or_name(self):
+        original = ("company,board,note\r\nAcme,https://jobs.ashbyhq.com/acmerobotics,mine\r\n"
+                    "BIRCH LABS,lever:birch,")  # no newline at the end
+        self.table.write_bytes(original.encode("utf-8"))
+        code, out = self.add("Acme Robotics", "Birch Labs", "Cedar Works", "Cedar Works")
+        self.assertEqual(code, 0)
+        self.assertIn("1 added", out)
+        self.assertEqual(self.table.read_bytes().decode("utf-8"), original + "\r\nCedar Works,ashby:cedar,\r\n")
+
+    def test_one_unknown_or_ambiguous_name_adds_nothing(self):
+        code, out = self.add("Acme Robotics", "Nobody Inc")
+        self.assertEqual(code, 2)
+        self.assertIn("Nobody Inc", out)
+        self.assertFalse(self.table.exists())
+        self.keep(("Twin Co", "twin-us"), ("Twin Co", "twin-eu"))
+        code, out = self.add("Twin Co")
+        self.assertEqual(code, 2)
+        self.assertIn("ashby:twin-eu", out)
+        self.assertFalse(self.table.exists())
+
+    def test_nothing_is_added_when_none_is_chosen(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(sweep.main(["--dir", str(self.state), "--report", "--format", "json"]), 0)
+            with self.assertRaises(SystemExit):
+                sweep.main(["--dir", str(self.state), "--companies", str(self.table), "--add"])
+        self.assertFalse(self.table.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

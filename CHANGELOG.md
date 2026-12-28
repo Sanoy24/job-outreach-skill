@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- The daily brief puts every video or voice intro still to record into one item, with a rough time and one command that opens all the ready scripts on the prompter page; a script that needs fixing is named first.
 - For a form that asks for a video or voice introduction, the agent writes a short script from your CV and the posting, and checks that it fits the time allowed and that its numbers and names have a source (`intro_script.py`). You record and upload it yourself.
 - Recording a video or voice intro: `prompter.py` shows your script on an offline page that scrolls at speaking speed, with adjustable speed and text size. Nothing is uploaded or recorded.
 - After a person at a company replies, the agent offers to look for similar companies. Each suggestion says what it has in common (size, product, tools, where they hire), from sources only, and passes the usual eligibility check; companies already in your tracker are left out.

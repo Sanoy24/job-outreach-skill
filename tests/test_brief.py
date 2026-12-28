@@ -93,7 +93,7 @@ class BriefTest(unittest.TestCase):
         self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\n")
         data = self.data()
         self.assertEqual(set(data), {"today", "nothing_to_do", "follow_ups", "actions", "stuck", "jobs",
-                                     "second_chances", "minutes_shown"})
+                                     "second_chances", "recordings", "minutes_shown"})
         self.assertEqual(data["today"], TODAY)
         job = data["jobs"]["items"][0]
         self.assertEqual(set(job), {"text", "due", "days_late", "minutes", "company", "role", "next", "link"})
@@ -169,6 +169,81 @@ class BriefTest(unittest.TestCase):
     def test_a_company_already_in_progress_is_not_a_second_chance(self):
         self.closed("Acme,A,Closed,role-filled", "Acme,B,Sent,", "Acme,C,Ready,")
         self.assertEqual(self.again(self.data()), [])
+
+    def intro(self, folder, script="I build small tools."):
+        path = self.folder / "applications" / folder
+        path.mkdir(parents=True)
+        (path / "intro.md").write_text(f"# Intro\n- Limit: 60 seconds\n\n## Script\n{script}\n", encoding="utf-8")
+        return (path / "intro.md").as_posix()
+
+    def recording(self):
+        data = self.data()
+        self.assertEqual(len(data["recordings"]["items"]), 1)
+        return data["recordings"]["items"][0]
+
+    def test_three_waiting_applications_are_one_sitting(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\nGlobex Labs,Data Engineer,To research,,\n"
+                   "Initech,QA (Remote),,,\n")
+        paths = [self.intro(name) for name in ("acme-developer", "Globex-Labs-data-engineer", "initech-qa-remote")]
+        item = self.recording()
+        self.assertEqual(item["text"], "Record 3 intros in one sitting: Acme, Globex Labs, Initech")
+        self.assertEqual(item["command"].count("intro.md"), 3)
+        for path in paths:
+            self.assertIn(path, item["command"])
+        self.assertIn("recordings.html", item["command"])
+        self.assertTrue(item["command"].endswith(" --open"))
+        self.assertEqual(item["minutes"], 10)  # 3 short scripts and 3 minutes a take
+        self.assertEqual(item["fix_first"], "")
+        data = self.data()
+        self.assertEqual(data["jobs"]["items"], [])  # listed once
+        self.assertFalse(data["nothing_to_do"])
+        self.assertIn(item["command"], self.run_main()[1])
+
+    def test_sent_and_closed_targets_are_not_recorded(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Sent,2027-01-05,\nGlobex,Dev,Closed,,\n")
+        self.intro("acme-developer")
+        self.intro("globex-dev")
+        self.intro("nobody-writer")
+        data = self.data()
+        self.assertEqual(data["recordings"], {"items": [], "more": 0})
+        self.assertTrue(data["nothing_to_do"])
+        self.assertEqual(self.run_main()[1], "Nothing to do today.\n")
+
+    def test_script_that_is_not_ready_is_named_and_the_rest_grouped(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,\nGlobex,Dev,Ready,,\nInitech,Dev,Ready,,\n"
+                   "Umbrella,Dev,Ready,,\n")
+        good = self.intro("acme-developer")
+        long = self.intro("globex-dev", "word " * 200)
+        self.intro("initech-dev", "I cut costs by 40 percent.")
+        self.intro("umbrella-dev", "")
+        item = self.recording()
+        self.assertEqual(item["text"], "Record 1 intro: Acme")
+        self.assertIn("Globex: too long", item["fix_first"])
+        self.assertIn("Initech: unsourced: 40", item["fix_first"])
+        self.assertIn("Umbrella: empty", item["fix_first"])
+        self.assertIn(good, item["command"])
+        self.assertNotIn(long, item["command"])
+        self.assertIn("fix first: Globex", self.run_main()[1])
+
+    def test_action_waiting_for_a_recording_is_not_shown_twice(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,\nGlobex,Dev,Ready,,\nInitech,Dev,Sent,2027-01-05,\n")
+        self.intro("acme-developer")
+        self.write("actions.csv", ACTIONS + "Send intro,Acme,2026-12-26,your recording,\nAdd intro,Globex,,Your video,\n"
+                   "Send clip,Initech,,your voice note,\nPrepare,Acme,,their video call,\n")
+        data = self.data()
+        item = self.recording()
+        self.assertEqual([(s["company"], s["ready"], s["problem"]) for s in item["scripts"]],
+                         [("Acme", True, ""), ("Globex", False, "no script yet")])
+        self.assertEqual((item["due"], item["days_late"]), ("2026-12-26", 2))
+        self.assertEqual([(i["target"], i["waiting_for"]) for i in data["stuck"]["items"]],
+                         [("Initech", "your voice note"), ("Acme", "their video call")])
+
+    def test_action_naming_a_sent_role_does_not_bring_in_another_role(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Sent,2027-01-05,\nAcme,Designer,Ready,,\n")
+        self.write("actions.csv", ACTIONS + "Add intro,Acme - Developer,,your recording,\n")
+        data = self.data()
+        self.assertEqual(data["recordings"]["items"], [])
+        self.assertEqual(len(data["stuck"]["items"]), 1)
 
     def test_a_folder_that_is_not_a_tracker_is_an_error(self):
         (self.folder / "targets.csv").unlink()

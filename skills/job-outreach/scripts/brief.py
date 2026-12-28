@@ -1,5 +1,5 @@
 """Today's brief: follow-ups due, to-dos due, what is stuck and jobs to work on, with a rough time for each.
-It also names a company you closed that now has a job worth another look.
+It puts every intro waiting to be recorded into one item, and names a company you closed that now has a job worth another look.
 
     python scripts/brief.py --tracker <folder>
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 import sys
 from collections.abc import Sequence
@@ -19,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eligibility import candidate_from_profile
+from intro_script import check
 from shortlist import shortlist
 from tracker import (
     CLOSE_REASONS,
@@ -34,10 +36,14 @@ from ui import Ui, clean_record, display_width, truncate, utf8_output
 
 # Rough minutes by kind of work. A job's kind is its next step on the shortlist.
 MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "apply": 30, "draft": 20, "check": 10}
+TAKE_MINUTES = 3  # setup and retakes, for each intro recorded
+UNSENT = ("", "to research", "ready")  # statuses of an open target that is not sent yet
+# What a to-do's "Waiting for" says when it waits for a recording. A video call is not one.
+RECORDING = re.compile(r"\b(?:record(?:ing)?s?|voice|video(?![ -]?(?:call|chat|interview|meeting)))\b", re.IGNORECASE)
 # (key, heading, most lines shown), so the whole brief fits on one screen.
 SECTIONS = (("follow_ups", "Follow-ups due", 4), ("actions", "To-dos", 3),
             ("stuck", "Stuck: waiting, and the date has come or there is none", 2), ("second_chances", "Worth another look: closed before (nothing reopens without your yes)", 2),
-            ("jobs", "Jobs to work on", 3))
+            ("recordings", "Recordings", 1), ("jobs", "Jobs to work on", 3))
 MAX_WIDTH = 100
 
 
@@ -145,6 +151,97 @@ def second_chances(rows: list[dict[str, str]], postings: Sequence[tuple[str, str
     return items
 
 
+def _key(text: str) -> str:
+    """Letters and digits only, so "applications/acme-developer" is the folder for Acme, Developer."""
+    return re.sub(r"[\W_]+", "", text.casefold())
+
+
+def _pair(row: dict) -> tuple[str, str]:
+    return normalize(row["Company"]), normalize(row["Role"])
+
+
+def _targets_of(action: dict, rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The unsent targets a to-do is about. A role it names narrows them, even to none."""
+    about = [r for r in rows if _about(action, {"company": _flat(r["Company"]), "role": _flat(r["Role"])})]
+    said = _key(f"{action['target']} {action['text']}")
+    named = [r for r in about if _key(r["Role"]) and _key(r["Role"]) in said]
+    return [r for r in named or about if r["Status"].lower() in UNSENT]
+
+
+def _script(path: Path | None) -> tuple[str, int]:
+    """What must be fixed before this intro can be recorded ("" if nothing), and its spoken seconds."""
+    if path is None:
+        return "no script yet", 0
+    try:
+        result = check(path)
+    except (OSError, UnicodeDecodeError):
+        return "cannot be read", 0
+    if not result["words"]:
+        problem = "empty"
+    elif not result["fits"]:
+        problem = "too long"
+    elif result["unsourced"]:
+        problem = f"unsourced: {', '.join(result['unsourced'])}"
+    else:
+        problem = ""
+    return problem, result["seconds_estimated"]
+
+
+def _quoted(path: str) -> str:
+    return path if re.fullmatch(r"[\w./:\\~-]+", path) else f'"{path}"'
+
+
+def recordings(folder: Path, rows: list[dict[str, str]], stuck: list[dict],
+               today: date) -> tuple[list[dict], list[dict], set[tuple[str, str]]]:
+    """One item for every intro still to record, the stuck to-dos it does not cover, and its targets.
+
+    An intro waits when its target has an intro.md, or a to-do waiting for a recording, and is not sent.
+    """
+    files = {_key(path.parent.name): path for path in sorted(folder.glob("applications/*/intro.md"))}
+    waiting = {_pair(r): r for r in rows
+               if r["Status"].lower() in UNSENT and _key(r["Company"] + r["Role"]) in files}
+    rest, dates = [], []
+    for action in stuck:
+        found = _targets_of(action, rows) if RECORDING.search(action["waiting_for"]) else []
+        if not found:
+            rest.append(action)
+            continue
+        if not any(_pair(r) in waiting for r in found):
+            waiting[_pair(found[0])] = found[0]
+        if action["due"]:
+            dates.append(date.fromisoformat(action["due"]))
+    if not waiting:
+        return [], rest, set()
+    scripts = []
+    for row in (r for r in rows if waiting.get(_pair(r)) is r):
+        path = files.get(_key(row["Company"] + row["Role"]))
+        problem, seconds = _script(path)
+        scripts.append({"company": _flat(row["Company"]), "role": _flat(row["Role"]),
+                        "path": path.as_posix() if path else "", "ready": not problem, "problem": problem,
+                        "seconds_estimated": seconds})
+    companies = [s["company"] for s in scripts]
+
+    def name(script: dict) -> str:
+        company = script["company"]
+        return f"{company} ({script['role']})" if companies.count(company) > 1 else company
+
+    ready = [s for s in scripts if s["ready"]]
+    fix = "; ".join(f"{name(s)}: {s['problem']}" for s in scripts if not s["ready"])
+    if ready:
+        many = "s in one sitting" if len(ready) > 1 else ""
+        text = f"Record {len(ready)} intro{many}: {', '.join(name(s) for s in ready)}"
+        paths = " ".join(_quoted(s["path"]) for s in ready)
+        page = _quoted((folder / "applications" / "recordings.html").as_posix())
+        command = f"python scripts/prompter.py {paths} -o {page} --open"
+        minutes = math.ceil(sum(s["seconds_estimated"] for s in ready) / 60) + TAKE_MINUTES * len(ready)
+    else:
+        text = f"Fix before recording: {fix}"
+        command, minutes = "", MINUTES["stuck"] * len(scripts)
+    item = _item(text, "to-do", min(dates, default=None), today, command=command, fix_first=fix, scripts=scripts)
+    item["minutes"] = minutes
+    return [item], rest, set(waiting)
+
+
 def last_next(folder: Path, today: date) -> list[dict]:
     """For a tracker without an Actions table: the last log row's "Next" text, as one to-do.
     A date at its start is the due date."""
@@ -168,15 +265,19 @@ def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = 
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
     due = follow_ups(rows, today)
+    record, stuck, recording = recordings(folder, rows, stuck, today)
     shown = due[:SECTIONS[0][2]]  # a follow-up past the cap must not swallow its to-do
     todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
     if not (folder / "actions.csv").exists():
         todo = last_next(folder, today)  # one long text about many things, so never merged
     again = second_chances(rows, postings, today)
+    again = [i for i in again if (normalize(i["company"]), normalize(i["role"])) not in recording]
     cap = next(cap for key, _, cap in SECTIONS if key == "second_chances")
     listed = {(i["company"], i["role"]) for i in again[:cap]}  # a job is listed once
-    work = [i for i in jobs(rows, today) if (i["company"], i["role"]) not in listed]
-    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "second_chances": again, "jobs": work}
+    work = [i for i in jobs(rows, today) if (i["company"], i["role"]) not in listed
+            and (normalize(i["company"]), normalize(i["role"])) not in recording]
+    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "second_chances": again,
+             "recordings": record, "jobs": work}
     brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
     for key, _, cap in SECTIONS:
         brief[key] = {"items": found[key][:cap], "more": max(0, len(found[key]) - cap)}
@@ -219,6 +320,10 @@ def render_text(brief: dict, ui: Ui) -> str:
             if item.get("actions"):
                 also = "; ".join(a["text"] for a in item["actions"])
                 out.append(f"    {truncate('to-do: ' + also, width - 4, ui.unicode)}")
+            if item.get("command"):
+                if item["fix_first"]:
+                    out.append(f"    {truncate('fix first: ' + item['fix_first'], width - 4, ui.unicode)}")
+                out.append(f"    {item['command']}")  # never cut, so it can be copied
         if more:
             out.append(ui.style(f"  +{more} more", "grey"))
     return "\n".join(out)

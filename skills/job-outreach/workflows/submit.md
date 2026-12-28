@@ -9,7 +9,7 @@ An application cannot be taken back. So the browser does the typing, and the use
 - The target passed the eligibility gate and its files are ready. If not, run `workflows/apply.md` first. Ask for anything it still needs, such as the salary figure, now.
 - The tracker does not already say Sent for this role.
 - **LinkedIn, Easy Apply included, is always filled in by the user.** LinkedIn does not allow tools that automate activity on its site, and an account can be restricted for it. Look for the same role on the company's own page. If a different site shows a rule against automated applications, tell the user and use the paste-ready route there too.
-- You need a browser you can control. If there is none, follow `workflows/browser.md`.
+- You need a clean browser you can control: a separate one with none of the user's accounts. Their everyday browser only if they asked for it. Check with `workflows/browser.md`, step 1, before opening the form.
 
 One application at a time.
 

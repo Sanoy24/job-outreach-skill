@@ -1,5 +1,5 @@
 ---
-description: Fill in a job's application form in your browser, show you what's in it, and submit only after your yes
+description: Fill in a job's application form in a clean browser, show you what's in it, and submit only after your yes
 argument-hint: "[company or application link]"
 ---
 

@@ -10,8 +10,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Ask which foreign companies already hire people in your country: the agent searches public results for people who live there and work at them now, drops those who seem to have left, shows the link and snippet behind each company, and offers to save it as a hiring fact.
 - The tracker now records why a target was closed. When a company closed for experience, a filled role or timing has a job that fits, the brief suggests another look; a location no never comes back, and nothing reopens without your yes.
 - The eligibility check and the job finder read your Hiring facts first: a company that told you it can't hire in your country is dropped, with the source shown, and an answer over six months old is marked to check again.
-- Submit an application: the agent fills in the form in your browser, reads it back to you, and submits only after your yes for that application. Logins, captchas, consent boxes and legal or personal questions stay with you, and so do LinkedIn forms.
-- Connect a browser: when a form needs one and your agent has none, it offers to help you connect one, or gives you the answers to paste.
+- Submit an application: the agent fills in the form in a browser, reads it back to you, and submits only after your yes for that application. Logins, captchas, consent boxes and legal or personal questions stay with you, and so do LinkedIn forms.
+- Connect a browser: when a form needs one and your agent has none, it offers to help you connect one, or gives you the answers to paste. By default it is a clean browser with none of your accounts (Playwright with `--isolated`); your everyday browser is used only if you ask.
 
 ## [2.12.0] - 2026-12-28
 

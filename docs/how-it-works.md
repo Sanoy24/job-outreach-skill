@@ -65,7 +65,7 @@ Name a company and get people to reach out to. No LinkedIn export and no login n
 
 ## Filling in the form
 
-Say "submit the Ferncroft application". The agent opens the form in a browser, uploads your CV, fills in the prepared answers, then reads the form back to you:
+Say "submit the Ferncroft application". The agent opens the form in a clean browser, uploads your CV, fills in the prepared answers, then reads the form back to you:
 
 > **Ferncroft - Platform Engineer: filled in, not submitted**
 >
@@ -81,7 +81,9 @@ Say "submit the Ferncroft application". The agent opens the form in a browser, u
 
 It presses the button only after your yes, and each application needs its own. You handle logins, captchas, consent boxes and legal or personal questions. LinkedIn forms are always yours, since [LinkedIn doesn't allow automated activity](https://www.linkedin.com/help/linkedin/answer/a1341387).
 
-This needs a browser your agent can control. If there isn't one, it asks whether you want to connect one, for example [Claude in Chrome](https://code.claude.com/docs/en/chrome) for Claude Code or [Playwright](https://github.com/microsoft/playwright-mcp) for most other agents. If you'd rather not, you get every answer ready to paste.
+This needs a browser your agent can control. By default it is a clean one: [Playwright](https://github.com/microsoft/playwright-mcp) started with `--isolated`, a separate window with none of your accounts, whose cookies and logins are gone when it closes. Your everyday browser is used only if you ask. If you have no browser to use, it asks whether you want to connect one. If you'd rather not, you get every answer ready to paste.
+
+A clean browser does not protect everything. It still runs on your computer and your internet connection, so sites see your IP address. The agent sees what you type or log into in that window. Files it attaches are your real files. Pages run their own scripts and can try to steer the agent. It is not a sandbox.
 
 ## Your data: the tracker
 

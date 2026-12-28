@@ -84,6 +84,7 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 |---|---|---|
 | "set up my job search" | Your profile, master CV and tracker, built from your CVs | `/job-outreach:init` |
 | "what's due today?" | Follow-ups due and the few jobs worth working on this week | `/job-outreach:today` |
+| "send me this every morning at 8" | The brief run daily on your computer, with new jobs from your watched boards | `/job-outreach:morning` |
 | "find me roles in …" | New postings, checked and added to your tracker | `/job-outreach:find` |
 | "who should I contact at Ferncroft?" | Up to three people, who to write to first, and a note to send | `/job-outreach:people` |
 | "apply to Ferncroft" | A CV for that job, finished form answers, and a cover letter if the form takes one | `/job-outreach:apply` |

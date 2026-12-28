@@ -1,0 +1,168 @@
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+from xml.etree import ElementTree
+
+SKILL = Path(__file__).resolve().parent.parent / "skills" / "job-outreach"
+sys.path.insert(0, str(SKILL / "scripts"))
+import morning
+from web import FetchError
+
+TODAY = "2026-12-28"
+NS = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+
+
+def jobs(*titles):
+    return {"jobs": [{"id": t, "title": t, "jobUrl": f"https://jobs.example.com/{t}", "location": "Remote",
+                      "isRemote": True, "descriptionPlain": "Work from anywhere in the world."} for t in titles]}
+
+
+class MorningTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / "my tracker"
+        self.folder.mkdir()
+        self.write("targets.csv", "Company,Role,Status,Follow-up,Contact\nOld Co,Dev,Sent,2026-12-20,\n")
+        # Every test replaces the scheduler: none may reach the real one.
+        self.crontab, self.task, self.calls = None, None, []
+        patcher = mock.patch.object(morning, "system", self.fake_system)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, name, text):
+        (self.folder / name).write_text(text, encoding="utf-8")
+
+    def fake_system(self, args, stdin=None):
+        self.calls.append(args)
+        if args[:2] == ["crontab", "-l"]:
+            return (1, "", "no crontab for ada\n") if self.crontab is None else (0, self.crontab, "")
+        if args[:2] == ["crontab", "-"]:
+            self.crontab = stdin
+        elif args[1] == "/Create":
+            self.task = Path(args[args.index("/XML") + 1]).read_text(encoding="utf-16")
+        elif args[1] == "/Delete":
+            self.task = None
+        elif args[1] == "/Query":
+            return (1, "", "ERROR: not found") if self.task is None else (0, self.task, "")
+        return 0, "", ""
+
+    def run_main(self, *argv, windows=False, get_json=None):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(morning, "WINDOWS", windows), redirect_stdout(out), redirect_stderr(err):
+            code = morning.main(list(argv), get_json=get_json)
+        return code, out.getvalue() + err.getvalue()
+
+    def morning_run(self, boards, today=TODAY):
+        def get_json(url):
+            for slug, titles in boards.items():
+                if slug in url:
+                    return jobs(*titles)
+            raise FetchError("boom", status=404)
+
+        code, out = self.run_main("run", "--tracker", str(self.folder), "--today", today, get_json=get_json)
+        return code, out, (self.folder / "briefs" / f"{today}.md").read_text(encoding="utf-8")
+
+    def install(self, at="08:00", windows=False):
+        return self.run_main("install", "--tracker", str(self.folder), "--at", at, "--python", "/opt/py 3/python",
+                             windows=windows)
+
+    def test_run_without_a_watch_list(self):
+        code, out, page = self.morning_run({})
+        self.assertEqual(code, 0, out)
+        self.assertIn("Old Co: Dev", page)
+        self.assertNotIn("watched boards", page)
+
+    def test_new_jobs_are_listed_capped_and_a_failed_board_is_counted(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\nGone,ashby:gone\n")
+        code, out, page = self.morning_run({"acme": [f"Developer {n}" for n in range(10)]})
+        self.assertEqual(code, 0, out)
+        self.assertIn("Old Co: Dev", page)
+        self.assertIn("1 of 2 boards could not be read.", page)
+        self.assertEqual(page.count("<https://jobs.example.com/"), morning.NEW_SHOWN)
+        self.assertIn("- +2 more", page)
+
+    def test_only_jobs_not_seen_on_an_earlier_day_are_new(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        history = self.folder / "board-history"
+        history.mkdir()
+        (history / "2026-01-01.csv").write_text(
+            "company,title,location,posted,url,id\nAcme,Seen,Remote,,https://jobs.example.com/Seen,Seen\n",
+            encoding="utf-8")
+        page = self.morning_run({"acme": ["Seen", "Fresh"]})[2]
+        self.assertIn("Acme: Fresh", page)
+        self.assertNotIn("Acme: Seen", page)
+
+    def test_every_board_failing_or_a_bad_watch_list_still_gives_a_brief(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        code, _, page = self.morning_run({})
+        self.assertEqual(code, 0)
+        self.assertIn("1 of 1 boards could not be read.", page)
+        self.assertIn("Old Co: Dev", page)
+        self.write("companies.csv", "company,board\nAcme,not-a-board\n")
+        code, _, page = self.morning_run({})
+        self.assertEqual(code, 0)
+        self.assertIn("could not be checked", page)
+        self.assertIn("Old Co: Dev", page)
+
+    def test_a_broken_tracker_says_so_in_the_file(self):
+        (self.folder / "targets.csv").unlink()
+        code, _, page = self.morning_run({})
+        self.assertEqual(code, 2)
+        self.assertIn("could not be built", page)
+
+    def test_crontab_install_replaces_and_uninstall_keeps_other_lines(self):
+        self.crontab = "MAILTO=ada\n5 4 * * * backup\n"
+        self.assertEqual(self.install("8:05")[0], 0)
+        code, out = self.install("07:30")
+        self.assertEqual(code, 0, out)
+        lines = self.crontab.splitlines()
+        self.assertEqual(lines[:2], ["MAILTO=ada", "5 4 * * * backup"])
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[2].startswith("30 7 * * * '/opt/py 3/python' "), lines[2])
+        self.assertIn(f"run --tracker '{self.folder.resolve()}' >/dev/null", lines[2])
+        self.assertTrue(lines[2].endswith(morning.TAG))
+        self.assertIn(lines[2], out)
+        self.assertIn("at 07:30", self.run_main("status")[1])
+        self.assertIn("Removed", self.run_main("uninstall")[1])
+        self.assertEqual(self.crontab, "MAILTO=ada\n5 4 * * * backup\n")
+
+    def test_crontab_that_cannot_be_read_is_left_alone(self):
+        with mock.patch.object(morning, "system", return_value=(1, "", "permission denied")) as system:
+            code, out = self.install()
+        self.assertEqual(code, 2, out)
+        self.assertEqual(system.call_args_list, [mock.call(["crontab", "-l"])])
+
+    def test_windows_task(self):
+        code, out = self.install("8:00", windows=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.calls[0][:4], ["schtasks", "/Create", "/TN", morning.TASK])
+        self.assertEqual(self.calls[0][-1], "/F")
+        task = ElementTree.fromstring(self.task.split("?>", 1)[1])
+        self.assertEqual(task.find(f".//{NS}Command").text, "/opt/py 3/python")
+        self.assertIn(f'run --tracker "{self.folder.resolve()}"', task.find(f".//{NS}Arguments").text)
+        self.assertIn("at 08:00", self.run_main("status", windows=True)[1])
+        self.assertIn("Removed", self.run_main("uninstall", windows=True)[1])
+        self.assertEqual(self.calls[-1], ["schtasks", "/Delete", "/TN", morning.TASK, "/F"])
+        self.assertIn("not installed", self.run_main("status", windows=True)[1])
+
+    def test_nothing_to_remove(self):
+        for windows in (True, False):
+            code, out = self.run_main("uninstall", windows=windows)
+            self.assertEqual(code, 0)
+            self.assertIn("Nothing to remove", out)
+        self.assertNotIn(["crontab", "-"], self.calls)
+
+    def test_bad_time_or_folder_installs_nothing(self):
+        self.assertEqual(self.install("25:00")[0], 2)
+        (self.folder / "targets.csv").unlink()
+        self.assertEqual(self.install()[0], 2)
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

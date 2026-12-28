@@ -18,6 +18,7 @@ For these requests, read the matching file and follow it exactly:
 |---|---|
 | set up, start a job search, create a profile or tracker, or add or combine their CVs | `workflows/init.md` |
 | see what's due, what's next, today's status | `workflows/today.md` |
+| get the brief every morning, change its time or stop it | `workflows/morning.md` |
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |

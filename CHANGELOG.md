@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- "Send me this every morning at 8" sets up a daily brief, with the agent's own scheduler or the computer's (`morning.py`). It checks your watched boards for new jobs and saves the brief in the tracker; "stop the morning brief" removes it. Nothing is sent.
 - "What's due today?" now shows the daily brief with each follow-up already written, checked and ready to copy. A to-do about the same company is listed under its follow-up, not twice.
 - `brief.py` puts today's follow-ups, to-dos, stuck items and jobs on one screen, with a rough time for each.
 - An Actions table holds your to-dos (what, target, due date, waiting for), so the "Next" text is no longer copied from log row to log row. Older trackers keep working, and the agent offers to move their last "Next" text over after you say yes.

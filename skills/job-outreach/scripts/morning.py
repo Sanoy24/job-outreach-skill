@@ -1,0 +1,278 @@
+"""The morning run: check the watched boards, write today's brief to a file, and do that every day.
+
+    python scripts/morning.py run --tracker <folder>
+    python scripts/morning.py install --tracker <folder> --at 08:00
+    python scripts/morning.py status
+    python scripts/morning.py uninstall
+
+`run` writes <folder>/briefs/YYYY-MM-DD.md. `install` asks this computer to do that daily: Task
+Scheduler on Windows, cron on macOS and Linux. Nothing is ever sent.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brief
+import eligibility
+import fetch_boards
+import ghost_radar
+from boards import read_companies
+from leads import Lead, as_dict
+from tracker import read_tracked
+from ui import Ui, utf8_output
+from web import GetJson, http_get_json
+
+WINDOWS = os.name == "nt"
+TASK = "job-outreach morning brief"  # the Windows task's name
+TAG = f"# {TASK}"  # ends our crontab line
+NEW_SHOWN = 8  # new jobs listed in the file; the rest are counted
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+# ---------- run ----------
+
+def new_jobs(folder: Path, get_json: GetJson) -> list[str]:
+    """Markdown lines on jobs the watched boards did not show before today."""
+    boards = read_companies(str(folder / "companies.csv"))
+    if not boards:
+        return []
+    notes: list[str] = []
+    candidate = None
+    if (folder / "profile.md").exists():
+        try:
+            candidate = eligibility.candidate_from_profile(str(folder / "profile.md"))
+        except (OSError, ValueError) as exc:
+            notes.append(f"Jobs were not checked against your location: {_flat(str(exc))}")
+    tracked = read_tracked(str(folder / "targets.csv"))
+    postings, failed = fetch_boards.fetch_all(boards, get_json, with_text=True)
+    if failed:
+        notes.append(f"{failed} of {len(boards)} boards could not be read.")
+    if failed == len(boards):
+        return notes
+
+    history = fetch_boards.update_history(str(folder / "board-history"), postings)
+    leads = [Lead(p) for p in fetch_boards.select(postings, tracked=tracked)]
+    if candidate:
+        leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False)
+    leads, _ = fetch_boards.check_ghosts(leads, history, show_all=False)
+    latest = history.days[-1] if history.days else ""  # "" if the snapshot could not be saved
+
+    def is_new(lead: Lead) -> bool:
+        p = lead.posting
+        seen = history.roles.get(ghost_radar.role_key(p.company, p.title, p.location), {})
+        sighting = seen.get(ghost_radar.posting_key(as_dict(p, with_text=False)))
+        return sighting is None or sighting.first_seen == latest
+
+    new = sorted((lead for lead in leads if is_new(lead)), key=fetch_boards.rank)
+    if len(history.days) == 1:
+        notes.append("First check of these boards, so every open job counts as new.")
+    if not new:
+        return notes + ["No new jobs."]
+    for lead in new[:NEW_SHOWN]:
+        p = lead.posting
+        parts = [f"{p.company}: {p.title}", p.location, lead.eligibility.verdict if lead.eligibility else ""]
+        notes.append(f"- {' | '.join(_flat(part) for part in parts if part)} <{_flat(p.url)}>")
+    if len(new) > NEW_SHOWN:
+        notes.append(f"- +{len(new) - NEW_SHOWN} more")
+    return notes
+
+
+def run(folder: Path, today: date | None, get_json: GetJson) -> int:
+    today = today or brief.local_today(folder)
+    found: list[str] = []
+    if (folder / "companies.csv").exists():
+        try:
+            found = new_jobs(folder, get_json)
+        except Exception as exc:  # noqa: BLE001 - nobody is watching; the brief must still be written
+            found = [f"The job boards could not be checked: {_flat(str(exc))}"]
+    code = 0
+    try:
+        data = brief.build(folder, today)
+        text = brief.render_text(data, Ui(io.StringIO(), color=False))
+        if data["nothing_to_do"] and found:
+            text = "Nothing due in the tracker."
+    except (OSError, ValueError) as exc:  # said in the file too: a scheduled run has no screen
+        text, code = f"The brief could not be built: {exc}", 2
+    page = f"# Morning brief, {today.isoformat()}\n\n```text\n{text}\n```\n"
+    if found:
+        page += "\n## New on watched boards\n\n" + "\n\n".join(found) + "\n"
+    out = folder / "briefs" / f"{today.isoformat()}.md"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(page, encoding="utf-8")
+    print(page + f"\nSaved to {out}")
+    return code
+
+
+# ---------- every day ----------
+
+def system(args: list[str], stdin: str | None = None) -> tuple[int, str, str]:
+    """Every call to the operating system's scheduler goes through here, so tests can replace it."""
+    done = subprocess.run(args, check=False, input=stdin, capture_output=True, encoding="utf-8", errors="surrogateescape")
+    return done.returncode, done.stdout, done.stderr
+
+
+def _checked(args: list[str], stdin: str | None = None) -> None:
+    code, out, err = system(args, stdin)
+    if code:
+        raise OSError(f"{args[0]} failed: {_flat(err or out)}")
+
+
+def windows_task(python: str, arguments: list[str], at: str) -> str:
+    """A task definition, not /TR: it has no length limit, and can run on battery and after a missed time."""
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>{date.today().isoformat()}T{at}:00</StartBoundary>
+      <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
+    </CalendarTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{escape(python)}</Command>
+      <Arguments>{escape(subprocess.list2cmdline(arguments))}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"""
+
+
+def crontab_lines() -> list[str]:
+    code, out, err = system(["crontab", "-l"])
+    if code and "no crontab" not in err.lower():  # never mistake a failed read for an empty crontab
+        raise OSError(f"could not read your crontab: {_flat(err)}")
+    return [] if code else out.splitlines()
+
+
+def write_crontab(lines: list[str]) -> None:
+    _checked(["crontab", "-"], "".join(f"{line}\n" for line in lines))
+
+
+def installed_at() -> str | None:
+    """The time the daily run is set for, "" if set but unreadable, None if not installed."""
+    if WINDOWS:
+        code, out, _ = system(["schtasks", "/Query", "/TN", TASK, "/XML"])
+        if code:
+            return None
+        found = re.search(r"<StartBoundary>[^<]*T(\d\d:\d\d)", out)
+        return found.group(1) if found else ""
+    for line in crontab_lines():
+        if line.rstrip().endswith(TAG):
+            found = re.match(r"(\d+) (\d+) ", line)
+            return f"{int(found.group(2)):02d}:{int(found.group(1)):02d}" if found else ""
+    return None
+
+
+def default_python() -> str:
+    """This Python; on Windows its windowless twin, so no console flashes up every morning."""
+    quiet = Path(sys.executable).with_name("pythonw.exe")
+    return str(quiet) if WINDOWS and quiet.exists() else sys.executable
+
+
+def install(folder: Path, at: str, python: str) -> None:
+    if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", at):
+        raise ValueError(f"--at must be HH:MM on a 24-hour clock, not {at!r}")
+    folder = folder.resolve()
+    if not (folder / "targets.csv").is_file():
+        raise ValueError(f"{folder} is not a tracker: it has no targets.csv")
+    hour, minute = (int(part) for part in at.split(":"))
+    at = f"{hour:02d}:{minute:02d}"
+    arguments = [str(Path(__file__).resolve()), "run", "--tracker", str(folder)]
+    if WINDOWS:
+        with tempfile.TemporaryDirectory() as tmp:
+            xml = Path(tmp) / "task.xml"
+            xml.write_text(windows_task(python, arguments, at), encoding="utf-16")
+            _checked(["schtasks", "/Create", "/TN", TASK, "/XML", str(xml), "/F"])
+        what = f'Windows task "{TASK}": {subprocess.list2cmdline([python, *arguments])}'
+    else:
+        command = shlex.join([python, *arguments]).replace("%", r"\%")  # cron reads a bare % as a new line
+        line = f"{minute} {hour} * * * {command} >/dev/null 2>&1 {TAG}"
+        if "\n" in line:
+            raise ValueError("a path with a line break cannot go in a crontab")
+        write_crontab([old for old in crontab_lines() if not old.rstrip().endswith(TAG)] + [line])
+        what = f"crontab line: {line}"
+    print(f"Registered to run daily at {at} by this computer's clock.\n{what}")
+
+
+def uninstall() -> None:
+    if installed_at() is None:
+        print("Nothing to remove: the morning brief is not installed.")
+        return
+    if WINDOWS:
+        _checked(["schtasks", "/Delete", "/TN", TASK, "/F"])
+    else:
+        write_crontab([line for line in crontab_lines() if not line.rstrip().endswith(TAG)])
+    print("Removed the morning brief. Briefs already written are kept.")
+
+
+def status() -> None:
+    at = installed_at()
+    if at is None:
+        print("The morning brief is not installed.")
+    else:
+        print(f"The morning brief is installed and runs daily{f' at {at}' if at else ''}.")
+
+
+# ---------- command line ----------
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="Write the daily brief to a file, by hand or every morning.")
+    sub = ap.add_subparsers(dest="command", required=True)
+    one = sub.add_parser("run", help="check the watched boards and write today's brief")
+    one.add_argument("--tracker", required=True, help="the local tracker folder")
+    one.add_argument("--today", type=date.fromisoformat, help="YYYY-MM-DD (default: today)")
+    daily = sub.add_parser("install", help="run it every day on this computer")
+    daily.add_argument("--tracker", required=True, help="the local tracker folder")
+    daily.add_argument("--at", required=True, help="HH:MM, 24-hour, by this computer's clock")
+    daily.add_argument("--python", help="the Python to run it with (default: this one)")
+    sub.add_parser("uninstall", help="stop running it every day")
+    sub.add_parser("status", help="is it installed, and when does it run")
+    return ap
+
+
+def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    utf8_output()
+    try:
+        if args.command == "run":
+            fetch = get_json or (lambda url: http_get_json(url, fetch_boards.USER_AGENT, fetch_boards.TIMEOUT))
+            return run(Path(args.tracker), args.today, fetch)
+        if args.command == "install":
+            install(Path(args.tracker), args.at, args.python or default_python())
+        elif args.command == "uninstall":
+            uninstall()
+        else:
+            status()
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

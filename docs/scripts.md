@@ -337,6 +337,17 @@ python scripts/tracker.py --tracker <folder> --move
 
 It splits the text at line breaks, semicolons and sentence ends, keeps your words, and fills Target and Due only when a row names one tracked company or one date. Your log stays as it is.
 
+## Hiring facts: save one answer
+
+When a company says outright whether it can hire in your country, the agent offers to save it. After your yes:
+
+```bash
+python scripts/tracker.py --tracker <folder> --add-fact --company Acme --country Kenya --hires no \
+    --source "email from their recruiter at Acme" --date 2026-12-20
+```
+
+`--pays` is optional. It creates `hiring_facts.csv` if needed and refuses a row without a source or a date.
+
 ## Reply rates: what is working?
 
 `reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.

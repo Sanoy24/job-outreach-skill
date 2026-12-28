@@ -129,6 +129,31 @@ class HiringFactsTest(unittest.TestCase):
         self.assertEqual([f["Source"] for f in found], ["careers page", "old email"])
         self.assertEqual(tracker.company_facts(facts, "Bolt", "Kenya"), [])
 
+    def test_adding_a_fact_creates_the_table_and_keeps_old_rows(self):
+        first = {"Company": "Acme", "Country": "Kenya", "Hires": "No",
+                 "Source": "email from their recruiter at Acme, 2026-12-20", "Date": "2026-12-20"}
+        tracker.add_hiring_fact(self.table, first)
+        tracker.add_hiring_fact(self.table, {**first, "Hires": "yes", "Pays how": "contractor", "Date": "2026-12-21"})
+        facts, skipped = tracker.read_hiring_facts(self.table)
+        self.assertEqual([(f["Hires"], f["Pays how"], f["Source"]) for f in facts],
+                         [("no", "", first["Source"]), ("yes", "contractor", first["Source"])])
+        self.assertEqual(skipped, [])
+        self.assertTrue(self.table.read_text(encoding="utf-8").startswith(self.HEADER))
+
+    def test_a_fact_without_proof_is_not_saved(self):
+        with self.assertRaisesRegex(ValueError, "no Source, Date is not YYYY-MM-DD"):
+            tracker.add_hiring_fact(self.table, {"Company": "Acme", "Country": "Kenya", "Hires": "no", "Date": "today"})
+        self.assertFalse(self.table.exists())
+
+    def test_add_fact_from_the_command_line(self):
+        args = ["--tracker", str(self.table.parent), "--add-fact", "--company", "Acme", "--country", "Kenya",
+                "--hires", "no", "--source", "https://acme.example/careers", "--date", "2026-12-20"]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tracker.main(args), 0)
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(tracker.main(args[:-2]), 2)
+        self.assertEqual(len(tracker.read_hiring_facts(self.table)[0]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

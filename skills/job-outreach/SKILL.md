@@ -36,12 +36,13 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 - **Log**: one row per session: what happened and what was decided.
 - **Actions**: to-dos. The open rows say where to pick up.
 - **Companies** (optional): job boards to watch, for the board fetch script.
+- **Hiring facts** (optional): what companies have said about hiring in the user's country (Step 5).
 - **Master CV**: every true bullet from all of the user's CVs, combined during setup, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
-2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log, Actions and optionally Companies. The Profile tab has two columns, Field and Value.
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv`, `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
+2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log, Actions and optionally Companies and Hiring facts. The Profile tab has two columns, Field and Value.
 
 **Say where files go.** When the tracker is not in the current folder, say so in one line at the start ("Using your tracker in D:\Jobs\job-outreach-tracker"). Whenever you save a file for the user, give its full path.
 
@@ -96,6 +97,8 @@ python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote,
 - Stack and must-haves: note gaps honestly.
 - Pay model: flag equity-only, commission-only or unpaid trial work. Fail if the profile says the user does not accept it.
 - Still open: check the live job board, not a cached aggregator copy. Postings disappear.
+
+If the posting or careers page says outright whether they can hire in the user's country, offer to save it (Step 5, Hiring facts).
 
 If it fails, set the row to Closed with the reason and move on. Do not draft anything.
 
@@ -154,6 +157,8 @@ Update the row when a step completes:
 - Sent through a form only and the Follow-up date has come: see "Form-only targets" under Follow-ups.
 - Any reply: Status = Replied (or Interview), and note what they said. For an interview, offer the prep brief (`workflows/interview.md`).
 
+**Hiring facts.** When a reply, rejection, careers page or posting says outright whether the company can hire in the user's country ("we can't hire in your country", "we hire in Kenya through Deel"), show one row and ask once whether to save it: Company; Country, from the Profile; Hires, yes or no; Pays how, only if stated; Source, such as "email from their recruiter at Acme, 2026-12-20" or the page's URL; Date of the answer (for a page, the day you read it). Never infer it from silence, "remote worldwide" or a rejection that gives no such reason. Only after a yes, save it: `python scripts/tracker.py --tracker <tracker> --add-fact --company ... --country ... --hires no --pays "..." --source "..." --date YYYY-MM-DD` (leave out `--pays` if not stated; it creates the file). Without Python, append the row to `hiring_facts.csv`, creating it from `templates/hiring_facts.csv`; online, to the Hiring facts tab, creating it if missing.
+
 Read the cells before writing. Never overwrite the user's own edits without asking.
 
 Say a row was updated only after the write succeeded. If a write fails or is not allowed, say so plainly and show the exact change (row, column, new value) for the user to make. Never report a change that did not happen.
@@ -197,7 +202,7 @@ Rules for the card:
 - If there is nothing to apply to (deep-dive track, warm intro), step 1 is the message.
 - End with one plain question about the next action, for example "Tell me when you have applied and sent it."
 
-A target that fails the gate gets a short card: the title line, the Eligibility line and the Tracker line. Nothing else.
+A target that fails the gate gets a short card: the title line, the Eligibility line and the Tracker line, plus the Hiring facts question if there is one (Step 5). Nothing else.
 
 ## Follow-ups
 

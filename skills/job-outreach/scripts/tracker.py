@@ -4,6 +4,11 @@ Run it to move the last log row's "Next" text, from a tracker without an Actions
 
     python scripts/tracker.py --tracker <folder>           # show the proposed rows, write nothing
     python scripts/tracker.py --tracker <folder> --move    # write them, only after the user's yes
+
+Or to save one hiring fact to hiring_facts.csv, also only after the user's yes:
+
+    python scripts/tracker.py --tracker <folder> --add-fact --company Acme --country Kenya --hires no \
+        --source "email from their recruiter at Acme" --date 2026-12-20 [--pays "contractor invoice"]
 """
 
 from __future__ import annotations
@@ -109,6 +114,25 @@ def read_actions(path: str | Path) -> list[dict[str, str]]:
 
 
 FACT_REQUIRED = ["Company", "Country", "Hires", "Source", "Date"]
+FACT_COLUMNS = ["Company", "Country", "Hires", "Pays how", "Source", "Date"]
+
+
+def _fact_problems(row: dict[str, str]) -> list[str]:
+    day = row["Date"]
+    problems = [f"no {column}" for column in FACT_REQUIRED if not row[column]]
+    if row["Hires"] and row["Hires"].lower() not in ("yes", "no"):
+        problems.append("Hires is not yes or no")
+    if day and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and parse_day(day)):
+        problems.append("Date is not YYYY-MM-DD")
+    return problems
+
+
+def _read_fact_rows(path: str | Path) -> tuple[list[str], list[dict[str, str]]]:
+    fields, rows = _read_table(path)
+    missing = [column for column in FACT_REQUIRED if fields and column not in fields]
+    if missing:
+        raise ValueError(f"{path}: not a Hiring facts table (no {', '.join(missing)} column)")
+    return fields, rows
 
 
 def read_hiring_facts(path: str | Path) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
@@ -117,24 +141,15 @@ def read_hiring_facts(path: str | Path) -> tuple[list[dict[str, str]], list[dict
     A fact has a company, a country, Hires as "yes" or "no", a source and a YYYY-MM-DD date.
     Any other row is returned in skipped, as written, with the reason under "Problem".
     """
-    fields, rows = _read_table(path)
-    missing = [column for column in FACT_REQUIRED if fields and column not in fields]
-    if missing:
-        raise ValueError(f"{path}: not a Hiring facts table (no {', '.join(missing)} column)")
     facts, skipped = [], []
-    for row in rows:
+    for row in _read_fact_rows(path)[1]:
         if not any(row.values()):
             continue
-        hires, day = row["Hires"].lower(), row["Date"]
-        problems = [f"no {column}" for column in FACT_REQUIRED if not row[column]]
-        if row["Hires"] and hires not in ("yes", "no"):
-            problems.append("Hires is not yes or no")
-        if day and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and parse_day(day)):
-            problems.append("Date is not YYYY-MM-DD")
+        problems = _fact_problems(row)
         if problems:
             skipped.append({**row, "Problem": ", ".join(problems)})
         else:
-            facts.append({**row, "Hires": hires})
+            facts.append({**row, "Hires": row["Hires"].lower()})
     return facts, skipped
 
 
@@ -178,11 +193,32 @@ def propose_actions(folder: str | Path) -> list[dict[str, str]]:
 def add_actions(path: str | Path, rows: list[dict[str, str]]) -> None:
     """Append rows to the Actions table, creating it if needed. Existing rows stay as they are."""
     path = Path(path)
-    fields = _read_action_rows(path)[0]
+    _append(path, _read_action_rows(path)[0], ACTION_COLUMNS, rows)
+
+
+def add_hiring_fact(path: str | Path, row: dict[str, str]) -> None:
+    """Append one answer to the Hiring facts table, creating it if needed. Existing rows stay as they are.
+
+    ValueError, with nothing written, for a row read_hiring_facts would skip.
+    """
+    path = Path(path)
+    row = {column: (row.get(column) or "").strip() for column in FACT_COLUMNS}
+    row["Hires"] = row["Hires"].lower()
+    problems = _fact_problems(row)
+    if problems:
+        raise ValueError(f"not saved: {', '.join(problems)}")
+    fields = _read_fact_rows(path)[0]
+    if fields and row["Pays how"] and "Pays how" not in fields:
+        raise ValueError(f"{path}: not saved, it has no Pays how column")
+    _append(path, fields, FACT_COLUMNS, [row])
+
+
+def _append(path: Path, fields: list[str], columns: list[str], rows: list[dict[str, str]]) -> None:
+    """Append rows under the table's own header (fields), or write the header first when it has none."""
     text = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
     newline = "\r\n" if "\r\n" in text else "\n"
     with path.open("a", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fields or ACTION_COLUMNS, lineterminator=newline, extrasaction="ignore")
+        writer = csv.DictWriter(f, fields or columns, lineterminator=newline, extrasaction="ignore")
         if not fields:
             writer.writeheader()
         elif not text.endswith("\n"):
@@ -191,11 +227,25 @@ def add_actions(path: str | Path, rows: list[dict[str, str]]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description='Move the last log row\'s "Next" text into the Actions table.')
+    ap = argparse.ArgumentParser(description='Move the last log row\'s "Next" text into the Actions table, '
+                                             "or save one hiring fact.")
     ap.add_argument("--tracker", required=True, help="the local tracker folder")
-    ap.add_argument("--move", action="store_true", help="write the rows (only after the user agrees)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--move", action="store_true", help="write the rows (only after the user agrees)")
+    mode.add_argument("--add-fact", action="store_true", help="save one hiring fact (only after the user agrees)")
+    for column in FACT_COLUMNS:
+        ap.add_argument(f"--{column.split()[0].lower()}", default="", help=f"with --add-fact: {column}")
     args = ap.parse_args(argv)
     utf8_output()
+    if args.add_fact:
+        facts = Path(args.tracker) / "hiring_facts.csv"
+        try:
+            add_hiring_fact(facts, {column: getattr(args, column.split()[0].lower()) for column in FACT_COLUMNS})
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(f"Saved 1 hiring fact to {facts.resolve()}.")
+        return 0
     table = Path(args.tracker) / "actions.csv"
     try:
         rows = propose_actions(args.tracker)

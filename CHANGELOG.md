@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- When a reply or careers page says whether a company can hire in your country, the agent offers to save it in the Hiring facts table; nothing is written without your yes.
 - A Hiring facts table in your tracker holds what companies have really said about hiring in your country and how they pay; each answer needs its source and date.
 - Emails and form answers to companies in another country now carry the hiring note, unless the posting already settles it; the one-page PDF is only offered, and leaves out work authorization where it would hurt.
 - `hiring_note.py` writes two email lines and a one-page PDF draft on how you can be hired and paid and when you overlap, using only your profile; a missing fact is left out.

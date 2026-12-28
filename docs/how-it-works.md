@@ -73,6 +73,7 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 | Targets | One row per company and role | `targets.csv` | Targets tab |
 | Log | One row per session: what happened and what was decided | `log.csv` | Log tab |
 | Actions | To-dos with a target, due date and what they wait for; the next session picks up here | `actions.csv` | Actions tab |
+| Hiring facts | What companies have said about hiring in your country, with source and date | `hiring_facts.csv` | Hiring facts tab |
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
 | Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
 

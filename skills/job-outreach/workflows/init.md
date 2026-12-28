@@ -71,8 +71,8 @@ Rules:
 
 Write everything after that reply, without asking again:
 
-- **Local:** create `job-outreach-tracker/` in the folder chosen in step 2 (if step 2's message was skipped, choose by the same rule and say the full path in the step 4 message) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv`, `actions.csv` and `companies.csv` copied from the templates. Then write the tracker's full path to `~/.job-outreach-tracker`, so sessions in other folders find it.
-- **Online:** create a spreadsheet or database named exactly "Job outreach tracker" with tabs Profile (columns Field, Value), Targets, Log, Actions and Companies, using the columns in `templates/TRACKER.md`, plus a document named "Job outreach CV".
+- **Local:** create `job-outreach-tracker/` in the folder chosen in step 2 (if step 2's message was skipped, choose by the same rule and say the full path in the step 4 message) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv`, `actions.csv`, `hiring_facts.csv` and `companies.csv` copied from the templates. Then write the tracker's full path to `~/.job-outreach-tracker`, so sessions in other folders find it.
+- **Online:** create a spreadsheet or database named exactly "Job outreach tracker" with tabs Profile (columns Field, Value), Targets, Log, Actions, Hiring facts and Companies, using the columns in `templates/TRACKER.md`, plus a document named "Job outreach CV".
 
 The user's own CV files are never edited, moved or deleted.
 

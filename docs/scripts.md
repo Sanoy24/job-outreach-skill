@@ -1,0 +1,229 @@
+# Script reference
+
+[← Back to the README](../README.md)
+
+Your agent runs these for you. You can also run them yourself: they need Python 3.10+ and nothing else. Every company and person in the examples is made up.
+
+| Script | What it answers |
+|---|---|
+| [`eligibility.py`](#eligibility-check-can-you-actually-get-this-job) | Is this job open to me? |
+| [`ghost_radar.py`](#ghost-job-radar-is-this-job-real) | Is this job real? |
+| [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
+| [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
+| [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
+| [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
+| [`lint_message.py`](#message-linter) | Is this message ready to send? |
+| [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
+| [`cv_check.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, and does it look right? |
+
+## Eligibility check: can you actually get this job?
+
+Most "remote" roles are remote within one country, and a lot of applications go to postings that never could have worked out. `eligibility.py` reads a posting's location and full text and answers that before you spend time on it: ✓ open to you, ✗ not open to you, or ? unclear. It quotes the sentence each verdict rests on, so you can check it.
+
+```text
+$ python skills/job-outreach/scripts/eligibility.py --profile profile.md --location "Remote" --remote --text posting.txt
+✗ Not open to you
+  time zones UTC-8 to UTC-6; you are UTC+3
+  evidence  “We're looking for people (in the US/Canada - GMT -8 to GMT -6) that like deep ownership.”
+```
+
+It understands:
+
+- country and region lists ("Remote, Poland", "EMEA", "open to candidates based in North America")
+- work authorization and US-person or clearance requirements
+- visa sponsorship, including "not for every role" hedges
+- time-zone windows and required overlap ("4 hours of overlap with EST")
+- hybrid and on-site roles
+
+Pay-range sentences ("this range is for residents of the US") are not read as hiring limits. Use `fetch_boards.py --profile` to run it on every posting from your boards, or pass `--postings` with that script's JSON. Without a profile, use `--country`, `--utc`, `--authorized` and `--open-to`. Keyword rules miss things, so read a ? yourself, and a ✗ when the stakes are high.
+
+## Ghost-job radar: is this job real?
+
+Some postings stay up for months after the role is filled or frozen. Some are reposted to look new, and some are talent pools that no one is hiring from. `ghost_radar.py` marks each posting ✓ fresh, ! aging or ✗ likely ghost, and gives the reason. An example with made-up companies:
+
+```text
+$ python skills/job-outreach/scripts/ghost_radar.py --history board-history --postings found.json
+Is it real?                              Role                           Company         Posted
+✓ posted 4 days ago                      Data Engineer                  Quillstone      2026-12-19
+! Brightloom roles down 40% in 11 weeks  Platform Engineer              Brightloom      2026-12-03
+! reposted once under a new ID           Backend Engineer               Ferncroft       2026-12-17
+✗ open 1.1 years; talent-pool title      Talent Community: Engineering  Ferncroft       2025-11-18
+✗ open 3.6 years: evergreen              Senior Fullstack Engineer      Northwind Labs  2023-05-23
+
+✓ 1 fresh  ! 2 aging  ✗ 2 likely ghost  (history of 2 snapshots over 2 months)
+→ signals, not proof: before tailoring a CV for a ! or ✗, check the role is still being filled
+```
+
+Signals:
+
+| Signal | What counts |
+|---|---|
+| Age | Open more than 90 days, or 180 days. Past two years, a listing is treated as evergreen rather than a role being filled now. |
+| Reposts | The same company, title and location coming back under a new ID, or a posted date that moved forward while the role stayed open. |
+| Talent-pool wording | "General application", "talent community" or "expression of interest" in the title; "always looking" or "evergreen role" in the text. |
+| A shrinking board | The company's open roles down 30% or more within 90 days. |
+
+Age is measured from the posted date or from your own history, whichever goes further back, because a reset date can hide an old role. Up to two years, age alone only gives a !. A ✗ needs a second signal.
+
+No job board shows how a role's listing changed over time, so the radar builds its own history. Run `fetch_boards.py --snapshot <tracker>/board-history/` each time you search. Each run saves every posting it fetched, not only the ones that matched. Reposts and shrinking boards show from the second run on another day. Before that, only age and wording are used, and the output says so.
+
+These are signals, not proof. Before tailoring a CV for a ! or ✗, check the role is still being filled.
+
+## Weekly shortlist: apply to a few, well
+
+`shortlist.py` reads your Targets table and picks the few worth your time this week: real, open to you, and with a way in. It says what to do next for each, and what it left out and why. The today workflow runs it for you. An example with made-up companies:
+
+```text
+$ python skills/job-outreach/scripts/shortlist.py --targets targets.csv
+Work these 4 this week
+
+1. Ferncroft: Platform Engineer
+   ✓ Remote EMEA, pass   ✓ posted 7 days ago   ✓ Ada Okafor, CTO
+   Next: apply, then send  https://jobs.example.com/ferncroft/platform
+
+2. Larkfield Labs: Backend Engineer (Python)
+   ✓ UTC+0 to UTC+4   ✓ posted 2 weeks ago   ! form only
+   Next: apply  https://jobs.example.com/larkfield/backend
+
+3. Brightloom: Platform Engineer
+   ✓ remote worldwide   ✓ posted 4 days ago   ✓ Lena Fischer, LinkedIn note
+   Next: pick a proof point  https://jobs.example.com/brightloom/platform
+
+4. Quillstone: Data Engineer
+   ? time zone not stated   ! reposted once under a new ID   ? no one yet
+   Next: check it is open to you  https://jobs.example.com/quillstone/data
+
+left out, not open to you: Quayside AI (US only)
+left out, likely ghost: Northwind Labs (open 3.6 years: evergreen)
+```
+
+Targets marked Ready come first, since only the sending is left. Then come the ones with the fewest open questions, then the newest. A posting's age is worked out again on every run, so an old "fresh" verdict doesn't hide a role that has gone stale. Use `--limit N` to show more than 5, or `--format json`.
+
+## Board fetch script
+
+A standalone, standard-library Python script that pulls open roles from **Ashby**, **Greenhouse** and **Lever** (US and EU) job boards through their public APIs and prints only the postings you aren't tracking yet. The find workflow runs it for you when your tracker has a Companies table. It prints UTF-8 and exits non-zero only when nothing could be fetched.
+
+```bash
+python skills/job-outreach/scripts/fetch_boards.py \
+    --companies companies.csv --targets targets.csv \
+    --title backend --title python --exclude senior \
+    --location remote --since 30
+```
+
+`companies.csv` lists one board per row, as a careers URL or `ats:slug`:
+
+```csv
+company,board
+Acme,https://jobs.ashbyhq.com/acme
+Beta,greenhouse:beta
+Gamma,https://jobs.eu.lever.co/gamma
+```
+
+| Option | Effect |
+|---|---|
+| `--companies FILE`, `--board SPEC` | Boards to check. `--board` can be repeated. |
+| `--targets FILE` | Skip postings already in the Targets table (by link, or by company and role). |
+| `--title`, `--exclude` | Keep titles containing any `--title` keyword; drop titles containing any `--exclude` keyword. |
+| `--location` | Keep locations containing any keyword. `remote` also matches postings flagged remote. |
+| `--since DAYS` | Only postings published in the last DAYS days. |
+| `--with-text` | Also fetch each posting's full description, its ID and the salary where the board publishes it (included in `--format json`). |
+| `--profile FILE` | Check every posting against your location, work authorization, time zone and what you're open to (reads the Basics in `profile.md`; implies `--with-text`). Postings not open to you are hidden and counted. |
+| `--show-ineligible` | With `--profile`, also list the postings not open to you, with the reason. |
+| `--snapshot DIR` | Save every fetched posting to `DIR/YYYY-MM-DD.csv` and run the ghost-job radar on the results, using that history (implies `--with-text`). Likely ghosts are hidden and counted. |
+| `--show-ghosts` | With `--snapshot`, also list the likely ghosts, with the reason. |
+| `--format table\|csv\|json` | Output format (default `table`). |
+| `--timeout SECONDS` | Per-board timeout (default 60; large Ashby boards are slow). |
+
+A board that fails prints a warning and the run carries on. The script exits with code 1 only if every board fails.
+
+## HN "Who is hiring" helper
+
+Finds the current month's [Ask HN: Who is hiring?](https://news.ycombinator.com/submitted?id=whoishiring) thread through the public HN Algolia API, runs your saved queries and prints new top-level job posts. Posts matching several queries rank first, and companies already in your tracker are flagged.
+
+```bash
+python skills/job-outreach/scripts/hn_hiring.py \
+    --profile profile.md --targets targets.csv \
+    --exclude "no visa sponsorship" --exclude "us only"
+```
+
+Queries live in your Profile, under Targets (in `profile.md` for a local tracker):
+
+```markdown
+HN "Who is hiring" queries (one per line, used by the HN helper script):
+
+- remote worldwide
+- visa sponsorship
+```
+
+| Option | Effect |
+|---|---|
+| `--profile FILE`, `--query TEXT` | Queries to run. `--query` can be repeated and adds to the profile's list. |
+| `--targets FILE` | Skip posts already tracked by link; flag companies already in the tracker. |
+| `--require`, `--exclude` | Post text must contain every `--require` keyword; drop posts containing any `--exclude` keyword. |
+| `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
+| `--full` | Include the full post text. |
+| `--format table\|csv\|json` | Output format (default `table`). |
+
+## Form reader: what does the application ask for?
+
+Reads an application form before you start on it: every field, which ones are required, and whether there's a place for a cover letter. It works on Ashby, Greenhouse, Lever, Recruitee and Workable.
+
+```bash
+python skills/job-outreach/scripts/form_fields.py https://jobs.ashbyhq.com/<company>/<job>
+```
+
+If the form says not to use AI, it quotes that line. On other sites it exits with code 3, and the form has to be opened in a browser. `--format json` gives the same as data.
+
+## Message linter
+
+Checks a draft against the writing rules before you send it. The agent runs it on every draft, and you can run it yourself.
+
+```bash
+python skills/job-outreach/scripts/lint_message.py --channel email --not-applied --profile profile.md draft.txt
+```
+
+```text
+LinkedIn DM: 46 words, 249 characters
+error: bullets: bullet list on line(s) 4, 5; write sentences
+error: banned-phrase: "I'd love to": "I'd love to"
+error: applied-claim: says an application was sent, but it was not: "I've applied"
+warning: questions: 2 questions; use one plain question or none
+```
+
+| Channel | Limit | Notes |
+|---|---|---|
+| `email` | under 120 words | first line must be `Subject: ...` |
+| `dm` | under 100 words | no subject |
+| `note` | 200 characters (300 with `--premium`) | warns on any ask beyond connecting |
+| `followup` | under 60 words | warns on "just bumping this" |
+| `form` | none | bullet lists allowed |
+
+**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
+
+## Reply rates: what is working?
+
+`reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.
+
+```text
+$ python skills/job-outreach/scripts/reply_rates.py --targets targets.csv
+Reply rates  all time
+
+9 targets, 0 closed before sending, 3 sent, 1 replied, 1 reached an interview
+! 1 follow-up due
+
+Segment  Replied  Waiting  Rate
+Fintech  1 of 3   1        too few
+
+Lead proof        Replied  Waiting  Rate
+Checkout service  0 of 2   1        too few
+Invoice importer  1 of 1   -        too few
+
+Channel    Replied  Waiting  Rate
+email      1 of 1   -        too few
+form only  0 of 1   -        too few
+LinkedIn   0 of 1   1        too few
+
+→ no percentage under 10 sent: one reply would swing it too far
+```
+
+Percentages only appear from 10 messages sent. Below that, one reply would swing the rate too far to mean anything. `--since DAYS` limits it to recent messages. For closed targets, the reply is read from your notes ("rejected after interview", "no reply").

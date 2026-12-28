@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- A logo: a daruma, the Japanese doll that gets its second eye painted when you reach your goal.
+
+### Changed
+- The README is shorter and answers first questions first. The details moved to guides in `docs/`.
+
 ## [2.11.1] - 2026-12-26
 
 ### Changed

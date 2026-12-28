@@ -20,6 +20,39 @@ python -m unittest discover -s tests
 
 To try your changes in an agent, install from your checkout, for example `npx skills add ./ -a claude-code`.
 
+## Project structure
+
+```text
+.
+├── .claude-plugin/
+│   ├── plugin.json           # plugin manifest
+│   └── marketplace.json      # enables /plugin marketplace add
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :interview, :review
+├── skills/job-outreach/      # the Agent Skill (what gets installed)
+│   ├── SKILL.md              # the pipeline
+│   ├── workflows/            # init, today, find, people, apply, interview, review
+│   ├── templates/            # profile, tracker docs, CSV tables
+│   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
+│   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
+│   ├── scripts/ghost_radar.py   # stale, reposted and talent-pool postings, from board history
+│   ├── scripts/shortlist.py     # the few targets worth working on this week
+│   ├── scripts/reply_rates.py   # replies by segment, proof point and channel
+│   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
+│   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
+│   ├── scripts/form_fields.py   # what an application form asks for, cover letter included
+│   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
+│   ├── scripts/check_receipts.py # opens every link on a receipts page and looks for its numbers
+│   ├── scripts/render.py        # Markdown CV or cover letter to a text PDF or .docx
+│   │                            # the other files in scripts/ are shared modules, not commands
+│   └── examples/             # example output cards
+├── scripts/
+│   ├── validate.py           # package checks (run in CI)
+│   └── build.py              # builds the uploadable zip
+├── docs/                     # guides linked from the README, demo and logo
+├── tests/                    # unit tests (no network)
+└── .github/                  # CI and release workflows, issue and PR templates, Dependabot
+```
+
 ## Making a change
 
 1. Open an issue first for anything bigger than a small fix, so we can agree on the approach.
@@ -34,4 +67,10 @@ Docs and messages follow the skill's own rules: plain words, short sentences, no
 
 ## Releases
 
-Maintainers bump the version in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and the README badge, move the changelog entries under the new version, and push a `v<version>` tag. The release workflow builds the zip and publishes the GitHub release.
+For maintainers:
+
+1. Bump `version` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and the README badge.
+2. Move the entries under `## [Unreleased]` in `CHANGELOG.md` to the new version.
+3. Tag and push: `git tag v<version> && git push origin v<version>`.
+
+The release workflow validates the package, checks that the tag matches the version, builds the zip (`python scripts/build.py`) and publishes the GitHub release.

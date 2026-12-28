@@ -1,0 +1,81 @@
+# How it works
+
+[← Back to the README](../README.md)
+
+## The pipeline
+
+```mermaid
+flowchart LR
+    T[(Tracker)] -->|session start| S0[Read log and due follow-ups]
+    S0 --> S1{Eligibility gate}
+    S1 -->|fail| X[Close with reason]
+    S1 -->|pass| S2[Official application route]
+    S2 --> S3[Verified contact route]
+    S3 --> S4[Draft for that channel]
+    S4 --> S5[Update tracker]
+    S5 -->|session end| T
+    X --> T
+```
+
+| Step | What happens |
+|---|---|
+| **0. Resume** | Reads the tracker's latest log row, follow-ups due and targets marked Ready |
+| **1. Eligibility** | Checks for duplicates, then location, years, time zone, pay model and whether the posting is still live |
+| **2. Apply** | Finds the official route (Ashby, Greenhouse, Lever, Workable, forms) and lists its questions |
+| **3. Contact** | Warm intro, then published email, then confirmed LinkedIn, then "form only". Never guessed. |
+| **4. Draft** | Email under 120 words, DM under 100, connection note under 200 characters, or exact form answers |
+| **5. Track** | Status, dates and notes. One follow-up after 5 days, closed after 7 more with no reply. |
+
+Each target produces one card, with clickable links and a single order of actions:
+
+> **Ferncroft - Platform Engineer**
+> Eligibility: pass. Remote EMEA, 2+ years, salary posted. Still open on the live board.
+>
+> **Do this now**
+> 1. Apply: [Platform Engineer at Ferncroft](https://jobs.example.com/ferncroft/platform) (careers page form, no login).
+> 2. Then send: email to Ada Okafor, CTO, cto@ferncroft.example (published on the team page).
+>
+> **Message** (email, 68 words, linter passed)
+> ```
+> Subject: Platform Engineer (remote EMEA)
+>
+> Hi Ada,
+> ...
+> ```
+>
+> Tracker: row set to Ready. Follow up: 5 days after you send it.
+
+More examples in [`example-card.md`](../skills/job-outreach/examples/example-card.md).
+
+## Who to contact
+
+Name a company and get people to reach out to. No LinkedIn export and no login needed: the agent searches the posting, the company's team page and public search results. An example with made-up people:
+
+> **who should I contact at Ferncroft about the Platform Engineer role?**
+>
+> | | Who | Role | Why them |
+> |---|---|---|---|
+> | ✓ | [Ada Okafor](https://www.linkedin.com/in/example) | Engineering Manager, Payments | Runs the team this role is in (company team page) |
+> | ✓ | [Lena Fischer](https://www.linkedin.com/in/example) | Platform Engineer | Does this job today; wrote about the checkout rebuild in October |
+> | ? | [Omar Haddad](https://www.linkedin.com/in/example) | Technical Recruiter | Hires engineers there, from one search result |
+>
+> Start with Ada: the role reports to that team.
+
+✓ means a second source confirms they work there. ? means only one search result does, so check the profile first. People who look like they've left are dropped, and links are never built from a name. If nobody can be confirmed, you get a LinkedIn search link instead of a guess. It needs an agent with web search.
+
+## Your data: the tracker
+
+Everything personal lives in the **Job outreach tracker**. Nothing personal goes in the skill, so updating the skill never touches your data.
+
+| Table | Purpose | Local (`job-outreach-tracker/`) | Online ("Job outreach tracker") |
+|---|---|---|---|
+| Profile | The only facts allowed in messages, plus your filters and preferences | `profile.md` | Profile tab (Field, Value) |
+| Targets | One row per company and role | `targets.csv` | Targets tab |
+| Log | One row per session; the last row is where the next session picks up | `log.csv` | Log tab |
+| Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
+| Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
+
+The skill looks for `./job-outreach-tracker/`, then the path in the note `~/.job-outreach-tracker` (written at setup), then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](../skills/job-outreach/templates/TRACKER.md).
+
+> [!IMPORTANT]
+> Keep a local tracker out of git repositories. It holds personal data. `job-outreach-tracker/` is ignored in this repo.

@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-28
+
 ### Added
 - The daily brief puts every video or voice intro still to record into one item, with a rough time and one command that opens all the ready scripts on the prompter page; a script that needs fixing is named first.
 - For a form that asks for a video or voice introduction, the agent writes a short script from your CV and the posting, and checks that it fits the time allowed and that its numbers and names have a source (`intro_script.py`). You record and upload it yourself.

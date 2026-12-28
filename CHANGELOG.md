@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- Emails and form answers to companies in another country now carry the hiring note, unless the posting already settles it; the one-page PDF is only offered, and leaves out work authorization where it would hurt.
 - `hiring_note.py` writes two email lines and a one-page PDF draft on how you can be hired and paid and when you overlap, using only your profile; a missing fact is left out.
 - `time_zones.py` turns your working hours and a company's time zone into one line, such as "I overlap with your team 11 am to 5 pm Berlin time", with clock changes counted.
 - Setup now asks how you can be hired and paid, your working hours and whether you would start with a paid trial. A payment service is named only after its own country list is checked.

@@ -124,6 +124,10 @@ Never invent an event, person, number, date, motive or feeling to fill a hole. T
 
 **Ask at most once, at the end, and never hold the answers back for it.** Show all the answers first. Then list, in one short message, only: the salary figure to confirm, the questions nothing on file could answer (one plain question each), and at most one finished answer that a story from the user would clearly improve (say in one line that it can be sent as it is). When they reply, write those answers and finish. If nothing is needed, ask nothing.
 
+**Company in another country:** put the `hiring_note.py` note (`SKILL.md` Step 4, same skip rule) in the free-text "anything else" box, after the cover letter if the box holds one, or use its facts where a question asks about contract, pay or hours. If the form sets a length, keep the overlap sentence. Save the note to a file and add it as a `--source` when linting.
+
+The one-page version (`--page hiring.md`, then `render.py`) is only offered, when the form has a spare upload or link field or the company asks about contracts, pay or hours. Add it after the user says yes, and never publish it for them. Its work authorization section stays only if the posting asks or the user needs no sponsorship there; otherwise delete it before rendering.
+
 **Make it sound like a person:**
 
 - The first sentence answers the question. No restating it, no warm-up.

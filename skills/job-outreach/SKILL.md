@@ -122,6 +122,7 @@ When saying why this person, state only what was verified: their title, where th
 - Connection note: under 200 characters (the limit on free LinkedIn accounts; premium allows 300), no ask beyond connecting.
 - Application form: write finished, paste-ready answers, following `workflows/apply.md` step 6. Ask the user only what nothing on file can answer.
 - If the user has not applied yet, the message must not say they have.
+- Email to a company in another country: add the note from `python scripts/hiring_note.py --profile <tracker>/profile.md --their-zone <zone>` before the question (no sourced zone: drop `--their-zone`; exit 2: no note). Skip it when the posting settles this: they hire in the user's country, use an employer of record there, or state the pay arrangement. Over 120 words: keep only the overlap sentence, then drop the note, never the hook, proof or question. Lint with the note saved as one more `--source`. Forms: `workflows/apply.md` step 6.
 
 Writing rules:
 - Plain words, short sentences, the way a person writes to a person.

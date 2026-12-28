@@ -93,7 +93,7 @@ class BriefTest(unittest.TestCase):
         self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\n")
         data = self.data()
         self.assertEqual(set(data), {"today", "nothing_to_do", "follow_ups", "actions", "stuck", "jobs",
-                                     "minutes_shown"})
+                                     "second_chances", "minutes_shown"})
         self.assertEqual(data["today"], TODAY)
         job = data["jobs"]["items"][0]
         self.assertEqual(set(job), {"text", "due", "days_late", "minutes", "company", "role", "next", "link"})
@@ -128,6 +128,47 @@ class BriefTest(unittest.TestCase):
     def test_profile_time_zone_sets_today(self):
         self.write("profile.md", "- City, country: Nairobi, Kenya\n- Time zone (UTC offset): UTC+3\n")
         self.assertIsInstance(brief.local_today(self.folder), date)
+
+    def closed(self, *rows):
+        self.write("targets.csv", "Company,Role,Status,Close reason\n" + "".join(f"{row}\n" for row in rows))
+
+    def again(self, data):
+        return [(i["company"], i["role"], i["reason"]) for i in data["second_chances"]["items"]]
+
+    def test_company_closed_for_experience_comes_back_with_a_new_job(self):
+        self.closed("Acme,Senior Developer,Closed,Experience", "Acme,Developer,To research,")
+        data = self.data()
+        self.assertEqual(self.again(data), [("Acme", "Developer", "experience")])
+        self.assertEqual(data["jobs"]["items"], [])  # listed once
+        self.assertIn("without your yes", self.run_main()[1])
+
+    def test_no_job_no_second_chance(self):
+        self.closed("Acme,Developer,Closed,role-filled")
+        self.assertEqual(self.again(self.data()), [])
+
+    def test_location_and_declined_never_come_back(self):
+        self.closed("Acme,Senior Developer,Closed,experience", "Acme,Lead,Closed,location",
+                    "Acme,Developer,To research,", "Globex,Dev,Closed,user-declined", "Globex,Designer,Ready,")
+        postings = [("Acme", "Junior Developer", ""), ("Globex", "Writer", "")]
+        self.assertEqual(brief.build(self.folder, date(2026, 12, 28), postings)["second_chances"]["items"], [])
+
+    def test_unknown_or_lasting_reasons_stay_closed(self):
+        self.closed("Acme,A,Closed,", "Globex,A,Closed,no-reply", "Initech,A,Closed,other", "Umbrella,A,Closed,moved")
+        postings = [(c, "B", "") for c in ("Acme", "Globex", "Initech", "Umbrella")]
+        self.assertEqual(brief.build(self.folder, date(2026, 12, 28), postings)["second_chances"]["items"], [])
+        self.write("targets.csv", TARGETS + "Acme,A,Closed,,\n")  # an older tracker
+        self.assertEqual(brief.build(self.folder, date(2026, 12, 28), postings)["second_chances"]["items"], [])
+
+    def test_new_board_posting_brings_a_company_back_once(self):
+        self.closed("Acme,Developer,Closed,timing")
+        postings = [("acme", "Engineer", "https://example.com/1"), ("Acme", "Tester", ""), ("Other", "Dev", "")]
+        data = brief.build(self.folder, date(2026, 12, 28), postings)
+        self.assertEqual(self.again(data), [("acme", "Engineer", "timing")])
+        self.assertEqual(data["second_chances"]["items"][0]["link"], "https://example.com/1")
+
+    def test_a_company_already_in_progress_is_not_a_second_chance(self):
+        self.closed("Acme,A,Closed,role-filled", "Acme,B,Sent,", "Acme,C,Ready,")
+        self.assertEqual(self.again(self.data()), [])
 
     def test_a_folder_that_is_not_a_tracker_is_an_error(self):
         (self.folder / "targets.csv").unlink()

@@ -1,4 +1,5 @@
 """Today's brief: follow-ups due, to-dos due, what is stuck and jobs to work on, with a rough time for each.
+It also names a company you closed that now has a job worth another look.
 
     python scripts/brief.py --tracker <folder>
 
@@ -12,20 +13,31 @@ import csv
 import json
 import re
 import sys
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eligibility import candidate_from_profile
 from shortlist import shortlist
-from tracker import parse_day, read_actions, read_rows
+from tracker import (
+    CLOSE_REASONS,
+    FINAL,
+    REOPENABLE,
+    close_reason,
+    normalize,
+    parse_day,
+    read_actions,
+    read_rows,
+)
 from ui import Ui, clean_record, display_width, truncate, utf8_output
 
 # Rough minutes by kind of work. A job's kind is its next step on the shortlist.
 MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "apply": 30, "draft": 20, "check": 10}
 # (key, heading, most lines shown), so the whole brief fits on one screen.
 SECTIONS = (("follow_ups", "Follow-ups due", 4), ("actions", "To-dos", 3),
-            ("stuck", "Stuck: waiting, and the date has come or there is none", 2), ("jobs", "Jobs to work on", 3))
+            ("stuck", "Stuck: waiting, and the date has come or there is none", 2), ("second_chances", "Worth another look: closed before (nothing reopens without your yes)", 2),
+            ("jobs", "Jobs to work on", 3))
 MAX_WIDTH = 100
 
 
@@ -105,6 +117,34 @@ def jobs(rows: list[dict[str, str]], today: date) -> list[dict]:
     return items
 
 
+def second_chances(rows: list[dict[str, str]], postings: Sequence[tuple[str, str, str]], today: date) -> list[dict]:
+    """A job at a company closed for a reason that can go away, one per company.
+
+    The job is an open target on the shortlist, or one of `postings` (company, title, link) just found
+    on the boards. Never a company closed for location or turned down by the user, or one already in
+    progress. An older tracker has no close reasons, so it gets none.
+    """
+    closed: dict[str, str] = {}
+    out: set[str] = set()
+    for row in rows:
+        company, status = normalize(row["Company"]), row["Status"].lower()
+        reason = close_reason(row) if status == "closed" else ""
+        if reason in REOPENABLE:
+            closed[company] = reason
+        elif reason in FINAL or status in ("sent", "followed up", "replied", "interview"):
+            out.add(company)
+    found = [(p.company, p.role, p.link) for p in shortlist(rows, today)[0]]
+    items = []
+    for company, role, link in [*found, *postings]:
+        key = normalize(company)
+        if key in closed and key not in out:
+            out.add(key)
+            reason = closed[key]
+            items.append(_item(f"{company}: {role} - closed before: {CLOSE_REASONS[reason]}", "check", None, today,
+                               company=_flat(company), role=_flat(role), link=_flat(link), reason=reason))
+    return items
+
+
 def last_next(folder: Path, today: date) -> list[dict]:
     """For a tracker without an Actions table: the last log row's "Next" text, as one to-do.
     A date at its start is the due date."""
@@ -123,7 +163,8 @@ def last_next(folder: Path, today: date) -> list[dict]:
     return [_item(f"Last log's Next: {text}", "to-do", due, today, target="", waiting_for="")] if text else []
 
 
-def build(folder: Path, today: date) -> dict:
+def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = ()) -> dict:
+    """`postings` are new jobs that fit, as (company, title, link); only the morning run has them."""
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
     due = follow_ups(rows, today)
@@ -131,7 +172,11 @@ def build(folder: Path, today: date) -> dict:
     todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
     if not (folder / "actions.csv").exists():
         todo = last_next(folder, today)  # one long text about many things, so never merged
-    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "jobs": jobs(rows, today)}
+    again = second_chances(rows, postings, today)
+    cap = next(cap for key, _, cap in SECTIONS if key == "second_chances")
+    listed = {(i["company"], i["role"]) for i in again[:cap]}  # a job is listed once
+    work = [i for i in jobs(rows, today) if (i["company"], i["role"]) not in listed]
+    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "second_chances": again, "jobs": work}
     brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
     for key, _, cap in SECTIONS:
         brief[key] = {"items": found[key][:cap], "more": max(0, len(found[key]) - cap)}

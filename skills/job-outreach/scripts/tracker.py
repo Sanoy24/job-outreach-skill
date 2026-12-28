@@ -81,6 +81,26 @@ def read_rows(path: str) -> list[dict[str, str]]:
     return [row for row in rows if row["Company"]]
 
 
+# Why a target was closed, as written in its "Close reason" cell, and how the brief says it.
+CLOSE_REASONS = {
+    "experience": "more experience or seniority asked than you have",
+    "role-filled": "the role was filled or taken down",
+    "timing": "they were not hiring then",
+    "location": "your location or work permission",
+    "no-reply": "no reply",
+    "user-declined": "you said no",
+    "other": "another reason",
+}
+REOPENABLE = ("experience", "role-filled", "timing")  # reasons that can go away: a new job is worth a look
+FINAL = ("location", "user-declined")  # never suggest the company again
+
+
+def close_reason(row: dict[str, str]) -> str:
+    """The row's close reason, or "" (unknown) for an older tracker, an empty cell or any other word."""
+    value = normalize(row.get("Close reason", ""))
+    return value if value in CLOSE_REASONS else ""
+
+
 def parse_day(text: str) -> date | None:
     try:
         return date.fromisoformat(text[:10])

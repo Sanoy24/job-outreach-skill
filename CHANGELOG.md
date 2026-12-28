@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- The tracker now records why a target was closed. When a company closed for experience, a filled role or timing has a job that fits, the brief suggests another look; a location no never comes back, and nothing reopens without your yes.
+
 ## [2.12.0] - 2026-12-28
 
 ### Added

@@ -86,6 +86,13 @@ class MorningTest(unittest.TestCase):
         self.assertEqual(page.count("<https://jobs.example.com/"), morning.NEW_SHOWN)
         self.assertIn("- +2 more", page)
 
+    def test_a_closed_company_with_a_new_job_is_worth_another_look(self):
+        self.write("targets.csv", "Company,Role,Status,Close reason\nAcme,Lead,Closed,experience\n")
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        page = self.morning_run({"acme": ["Developer"]})[2]
+        self.assertIn("Worth another look", page)
+        self.assertIn("Acme: Developer - closed before", page)
+
     def test_only_jobs_not_seen_on_an_earlier_day_are_new(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
         history = self.folder / "board-history"

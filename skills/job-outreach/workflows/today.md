@@ -51,8 +51,9 @@ In this order, short:
 1. One line: what is due and about how long it takes (`minutes_shown`, rough).
 2. **Follow-ups due**: one block each: company and role, days overdue, channel and who it goes to (name with their address or profile link), then the draft in a code block so it can be copied. Head each draft "Draft, not sent". Under it, the to-dos from the item's `actions`. For a row with no draft, one line with the proposal.
 3. **To-dos** and **Stuck**: a table, What, Due or days late, Waiting for.
-4. **Jobs to work on**: a table, Target (linked), Next.
-5. Where a section has `more`, say how many. One line of counts: how many targets are in each status.
+4. **Worth another look** (`second_chances`): company, job (linked) and why it was closed. Ask before adding it; after a yes, add it to Targets as To research and leave the closed row as it is.
+5. **Jobs to work on**: a table, Target (linked), Next.
+6. Where a section has `more`, say how many. One line of counts: how many targets are in each status.
 
 Finish with one question: to send the first draft (or make changes to it), or, if there is no draft, to start with the first to-do or job.
 

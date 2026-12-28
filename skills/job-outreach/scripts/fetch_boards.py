@@ -120,7 +120,11 @@ def fetch_all(boards: list[Board], get_json: GetJson, with_text: bool, workers: 
         return result
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = list(pool.map(one, boards))
+        try:
+            results = list(pool.map(one, boards))
+        except BaseException:  # Ctrl+C: drop the queued boards, so only those already running are waited for
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     postings: list[Posting] = []
     failed: list[tuple[Board, Exception]] = []
     for board, result in zip(boards, results):

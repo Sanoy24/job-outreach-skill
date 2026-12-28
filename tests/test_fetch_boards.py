@@ -162,6 +162,22 @@ class FetchAllTest(unittest.TestCase):
         self.assertEqual([p.company for p in postings][:4], ["C0", "C0", "C1", "C1"])
         self.assertLessEqual(max(peak.values()), 3)
 
+    def test_interrupt_leaves_queued_boards_unfetched(self):
+        import time
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            time.sleep(0.01)
+            return ASHBY
+
+        many = [boards.Board(f"C{i}", "ashby", f"c{i}") for i in range(50)]
+        with self.assertRaises(KeyboardInterrupt):
+            self.fetch(many, get, workers=1)
+        self.assertLess(len(calls), 10)
+
     def test_busy_site_is_tried_again_once(self):
         calls = Counter()
 

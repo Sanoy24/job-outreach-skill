@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 - After a person at a company replies, the agent offers to look for similar companies. Each suggestion says what it has in common (size, product, tools, where they hire), from sources only, and passes the usual eligibility check; companies already in your tracker are left out.
+- Ask which foreign companies already hire people in your country: the agent searches public results for people who live there and work at them now, drops those who seem to have left, shows the link and snippet behind each company, and offers to save it as a hiring fact.
 
 ## [2.12.0] - 2026-12-28
 

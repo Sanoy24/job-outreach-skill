@@ -1,6 +1,6 @@
 # Workflow: people (who to contact at a company)
 
-Run when the user asks who to contact, message or ask for a referral at a company, and for Step 3 of the pipeline.
+Run when the user asks who to contact, message or ask for a referral at a company, and for Step 3 of the pipeline. When they ask which foreign companies hire people where they live, run only "Companies that already hire from your country" below.
 
 Input: a company, and the role if there is one. If the company is missing, ask for it. The user should not have to supply anything else.
 
@@ -34,3 +34,39 @@ Input: a company, and the role if there is one. If the company is missing, ask f
 If nobody can be confirmed, say so and give a LinkedIn people search the user can open: `https://www.linkedin.com/search/results/people/?keywords=<company>%20<title>`. Never fill the gap with a guess.
 
 Contact one person per company at a time. The others in the table are alternatives, not a mailing list.
+
+## Companies that already hire from your country
+
+Run for "which foreign companies hire people from my country" or "who from here works remotely abroad". Someone who lives in the user's country and works at a foreign company now is evidence that the company has hired there.
+
+Input: the country and the kind of role, from the Profile. Ask only for what is missing. The user's main city helps.
+
+1. Search with your web search tool only. Do not open LinkedIn pages, sign in or run a script on LinkedIn. Run the first searches at the same time and use at most 8 searches and page loads in total:
+   - `site:linkedin.com/in "<country>" "<role>" "remote"`
+   - `site:linkedin.com/in "<city>" "<role>" "remote"`
+   - `site:linkedin.com/in "<country>" "<another title for the role>" contract`
+   - Outside LinkedIn: `"<role>" "based in <city>" remote team`, for company team pages and public posts.
+
+   If the search tool has no `site:`, limit it to the linkedin.com domain.
+2. Keep a result only when its own text shows all of these. Never fill one in from memory or from the query:
+   - **The country:** the person lives there now. A university, a past job or a post that only mentions the country does not count.
+   - **The company:** an employer named in that person's entry. A name under "People also viewed" or in another person's line does not count.
+   - **Current:** nothing says they left.
+3. Drop the company when the snippet suggests the person left it:
+   - "former", "formerly", "ex-<company>", "previously at", "past:", "was at", "worked at", "alumni", "until <date>";
+   - a date range that has ended, such as "Mar 2022 - Nov 2024";
+   - a newer job elsewhere in the snippet: another company as the headline or "Present";
+   - "open to work" or "looking for my next role" with no current job shown.
+
+   "Ex-Acme, now at Ferncroft" rules out Acme, not Ferncroft. When you cannot tell which job is current, drop it.
+4. Keep only foreign companies: one search or page load per company is enough to see where it is based. Drop local companies, self-employment, and freelance marketplaces (being listed on one is not being hired). Say when a company is an outsourcing firm or has an office in the country: it does not show remote hiring from abroad. If you cannot tell where it is based, say so.
+5. Show one row per company, at most 8, strongest first. ✓ means two people or a second source, such as the company's own page. ? means one search result.
+
+   | | Company | Based in | Public result | Snippet, word for word |
+   |---|---|---|---|---|
+   | ? | Ferncroft | Germany | [link](https://www.linkedin.com/in/example) | "Nairobi, Kenya · Backend Engineer at Ferncroft · Remote" |
+
+   Quote the line that shows the country and the company (two short lines if they are apart). If nothing says the job is remote, say so. Then say in one line that this is evidence, not a guarantee: a snippet can be out of date, the person may have joined while living elsewhere, and it does not mean the company is hiring now. Say how many results were dropped as left or unclear. If none qualify, say that, and do not pad the list.
+6. Offer once to save the companies the user picks as hiring facts, showing each row first: Company; Country; Hires, yes; Source, "a person there lives in <country>: <URL>"; Date, the day you read the result. Say that a profile link usually contains the person's name; prefer a company page as the URL when one shows the same thing. Only after a yes, save each with `python scripts/tracker.py --tracker <tracker> --add-fact --company ... --country ... --hires yes --source "..." --date YYYY-MM-DD` (without Python or with an online tracker, as SKILL.md's "Hiring facts" says). Never save "no" because a search found nobody.
+
+Keep no names of these people: nothing about them goes in the tracker beyond the Source link, and they are not contacts. To contact someone at one of these companies, run the steps at the top of this file.

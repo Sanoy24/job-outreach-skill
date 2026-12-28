@@ -21,6 +21,7 @@ For these requests, read the matching file and follow it exactly:
 | get the brief every morning, change its time or stop it | `workflows/morning.md` |
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
+| find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
 | prepare for an interview | `workflows/interview.md` |
 | review the week, see stats or reply rates | `workflows/review.md` |
@@ -37,7 +38,7 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 - **Log**: one row per session: what happened and what was decided.
 - **Actions**: to-dos. The open rows say where to pick up.
 - **Companies** (optional): job boards to watch, for the board fetch script.
-- **Hiring facts** (optional): what companies have said about hiring in the user's country (Step 5).
+- **Hiring facts** (optional): what companies have said about hiring in the user's country (Step 5), and public results showing they already do (`workflows/people.md`).
 - **Master CV**: every true bullet from all of the user's CVs, combined during setup, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
 
 At the start of every session, find it in this order and use the first match:

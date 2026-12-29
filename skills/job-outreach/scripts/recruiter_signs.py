@@ -20,7 +20,10 @@ def _compile(*patterns: str) -> list[re.Pattern]:
 MONEY = r"(?:[$\u20ac\u00a3]\s?\d|\b(?:USD|EUR|GBP)\s?\d|\bfees?\b|\bmoney\b|\bpayment\b|\bdeposit\b)"
 COSTS = (r"(?:training|equipment|visa|work\s+permit|background\s+check|certification|course|software|laptop|"
          r"starter\s+kit|registration|processing)")
-ASKED = r"(?:please|kindly|you\s+(?:must|(?:will\s+)?(?:need|have)\s+to|are\s+(?:required|expected)\s+to)|you['\u2019]ll\s+need\s+to)"
+FILLER = r"(?:(?:just|only|simply|also|first|now|then)\s+)*"
+ASKED = (r"(?:please|kindly|you\s+" + FILLER + r"(?:must|(?:will\s+)?" + FILLER + r"(?:need|have)\s+to|"
+         r"are\s+" + FILLER + r"(?:required|expected)\s+to)|you['\u2019]ll\s+" + FILLER + r"need\s+to)")
+AMOUNT = r"(?:(?:small|refundable|one[-\s]time|upfront|[$\u20ac\u00a3]?\d[\d,.]*|USD|EUR|GBP)\s+){1,3}"
 CHEQUE = r"(?:cashier['\u2019]?s\s+)?(?:che(?:que|ck))(?![-\w]|\s+in\b)"
 CHAT_APP = r"(?:telegram|whats\s?app|(?-i:Signal)(?!\s+processing)|(?:google\s+)?hangouts|wickr)"
 SECRET = (r"(?:passport|(?:photo|national|government)[-\s]?(?:issued\s+)?ID|ID\s+(?:card|scan|copy|document|number)|"
@@ -35,7 +38,8 @@ PATTERNS = {
         r"\bprocessing\s+(?:fee|charge)s?\b",
         r"\b(?:pay|paying)\b.{0,30}?\bfor\s+(?:(?:your|the|a|an|our)\s+)?(?:own\s+)?" + COSTS + r"\b",
         ASKED + r"\s+(?:\w+\s+){0,2}?(?:pay|transfer|wire|remit|deposit)\b.{0,60}?" + MONEY,
-        ASKED + r"\s+send\s+(?:(?:us|me)\s+)?(?:(?:a|the)\s+)?(?:payment|money|fee|deposit|[$\u20ac\u00a3]\s?\d)",
+        ASKED + r"\s+" + FILLER + r"send\s+(?:(?:us|me)\s+)?(?:(?:a|an|the)\s+)?(?:payment|money|fee|deposit|[$\u20ac\u00a3]\s?\d)",
+        r"\bsend\s+(?:(?:us|me)\s+)?(?:(?:a|an|the)\s+)?" + AMOUNT + r"(?:deposit|fee|payment)\b",
         r"\b(?:buy|purchase|order)\b.{0,60}?\b(?:laptop|computer|equipment|software|phone|kit|gift\s?cards?)\b"
         r"(?=.*(?:reimburs|refund|pa(?:y|id)\s+(?:you\s+)?back|(?:approved|certified|preferred|our)\s+(?:vendor|supplier)))",
         ASKED + r"\s+(?:buy|purchase)\s+(?:(?:a|an|the|your)\s+)?(?:\w+\s+)?(?:laptop|equipment|software|gift\s?cards?)\b",
@@ -57,7 +61,8 @@ PATTERNS = {
     ),
     "early_id_or_bank": _compile(
         r"\b(?:send|share|provide|submit|attach|upload|give|forward|email|reply\s+with|need|require|fill\s+in|confirm)\b"
-        r".{0,60}?\b(?:your|(?:copy|scan|photo|picture)\s+of)\b.{0,60}?\b" + SECRET,
+        r".{0,60}?(?:\b(?:your|(?:copy|scan|photo|picture)\s+of)\b.{0,60}?\b" + SECRET +
+        r"|\b(?:your\s+|(?:copy|scan|photo|picture)\s+of\s+(?:(?:your|an?|the)\s+)?)ID\b)",
     ),
     "no_interview": _compile(
         r"\bno\s+interview\s+(?:is\s+)?(?:needed|required|necessary)\b",
@@ -83,6 +88,9 @@ NEGATION = re.compile(r"\b(?:never|not|nobody|no\s+one|without|cannot|\w+n['\u20
 NEGATED_AFTER = re.compile(r"^\W*(?:\w+\s+){0,2}?(?:is|are|will|would)\s*(?:never\b|not\b|n['\u2019]t\b)", re.IGNORECASE)
 CLAUSE = re.compile(r"[;:,(]|\s[-\u2013\u2014]\s|\b(?:but|however)\b", re.IGNORECASE)
 ASIDE = re.compile(r",\s*(?:ever|under\s+any\s+circumstances|at\s+any\s+(?:stage|point|time))\s*,", re.IGNORECASE)
+# Where one statement ends and the next begins, so that an excuse in one does not cover the other.
+TURN = re.compile(r"[;:]|\s[-\u2013\u2014]\s|\b(?:but|however|though)\b|\band\s+(?=you\b|then\b)|"
+                  r",\s*(?=(?:and\s+|so\s+)?(?:you|first|then|please|kindly|just)\b)", re.IGNORECASE)
 # A warning about scams quotes what scammers ask for.
 WARNING = re.compile(r"\bif\s+(?:anyone|someone|somebody)\b|\b(?:is|it['\u2019]s)\s+(?:a\s+)?(?:scam|fraud)\b|\bbeware\b",
                      re.IGNORECASE)
@@ -122,7 +130,9 @@ def _excused(sign: str, sentence: str, m: re.Match) -> bool:
     if NEGATION.search(before) or NEGATION.search(m.group()) or NEGATED_AFTER.search(sentence[m.end():]):
         return True
     if sign == "upfront_fee":
-        return bool(COVERED.search(sentence)) and not PAID_BACK.search(sentence)
+        start = max((t.end() for t in TURN.finditer(sentence) if t.end() <= m.start()), default=0)
+        end = min((t.start() for t in TURN.finditer(sentence) if t.start() >= m.end()), default=len(sentence))
+        return bool(COVERED.search(sentence[start:end])) and not PAID_BACK.search(sentence)
     return sign == "early_id_or_bank" and bool(AFTER_OFFER.search(sentence))
 
 

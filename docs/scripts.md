@@ -116,10 +116,11 @@ Targets marked Ready come first, since only the sending is left. Then come the o
 
 Intros waiting to be recorded are one item: every `applications/<company>-<role>/intro.md` whose target is not sent or closed, and every due or undated to-do "Waiting for" a recording, video or voice on such a target. It shows the companies, a rough time (the spoken length plus 3 minutes a take) and the `prompter.py` command that puts the ready scripts on one page. A script that is missing, empty, too long or has something unsourced is named to fix first. Those targets are not listed again under jobs.
 
-It reads only your files and writes nothing.
+By default it reads only your files. With `--check-postings` it also reads the postings of your open applications over the network, as [`still_alive.py`](#open-applications-is-the-posting-still-up) does. A follow-up whose posting is gone then gets a different suggestion, a reposted one shows the new link, and a changed one shows what changed. A gone posting with no follow-up shown is listed under "Posting taken down". Either way it writes nothing, and nothing is closed without your yes.
 
 ```bash
 python skills/job-outreach/scripts/brief.py --tracker <folder>
+python skills/job-outreach/scripts/brief.py --tracker <folder> --check-postings
 ```
 
 A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
@@ -146,7 +147,7 @@ python skills/job-outreach/scripts/still_alive.py --tracker <folder>
 
 ## Morning run: the brief every day
 
-`morning.py` checks the boards you watch, writes today's brief to `briefs/YYYY-MM-DD.md` in your tracker, and can do that every day. It needs a local tracker. Nothing is sent. To set it up by asking your agent, see the [morning brief workflow](../skills/job-outreach/workflows/morning.md).
+`morning.py` checks the boards you watch and the postings of your open applications, writes today's brief to `briefs/YYYY-MM-DD.md` in your tracker, and can do that every day. It needs a local tracker. Nothing is sent. To set it up by asking your agent, see the [morning brief workflow](../skills/job-outreach/workflows/morning.md).
 
 ```bash
 python skills/job-outreach/scripts/morning.py run --tracker <folder>

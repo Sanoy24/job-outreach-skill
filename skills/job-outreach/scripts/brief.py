@@ -1,9 +1,10 @@
 """Today's brief: follow-ups due, to-dos due, what is stuck and jobs to work on, with a rough time for each.
 It puts every intro waiting to be recorded into one item, and names a company you closed that now has a job worth another look.
+Given the answers of still_alive.py, it says which applications' postings were taken down, reposted or changed.
 
-    python scripts/brief.py --tracker <folder>
+    python scripts/brief.py --tracker <folder> [--check-postings]
 
-Reads only local files and writes nothing.
+Reads only local files, unless --check-postings also reads the postings of open applications. Writes nothing.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eligibility import candidate_from_profile
 from intro_script import check
 from shortlist import shortlist
+from still_alive import CHANGED, GONE, REPOSTED, GetPage, check_applications
 from tracker import (
     APPLIED,
     CLOSE_REASONS,
@@ -34,15 +36,17 @@ from tracker import (
     read_rows,
 )
 from ui import Ui, clean_record, display_width, truncate, utf8_output
+from web import GetJson
 
 # Rough minutes by kind of work. A job's kind is its next step on the shortlist.
-MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "apply": 30, "draft": 20, "check": 10}
+MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "gone": 5, "apply": 30, "draft": 20, "check": 10}
 TAKE_MINUTES = 3  # setup and retakes, for each intro recorded
 UNSENT = ("", "to research", "ready")  # statuses of an open target that is not sent yet
 # What a to-do's "Waiting for" says when it waits for a recording. A video call is not one.
 RECORDING = re.compile(r"\b(?:record(?:ing)?s?|voice|video(?![ -]?(?:call|chat|interview|meeting)))\b", re.IGNORECASE)
 # (key, heading, most lines shown), so the whole brief fits on one screen.
-SECTIONS = (("follow_ups", "Follow-ups due", 4), ("actions", "To-dos", 3),
+SECTIONS = (("follow_ups", "Follow-ups due", 4), ("taken_down", "Posting taken down (nothing closes without your yes)", 3),
+            ("actions", "To-dos", 3),
             ("stuck", "Stuck: waiting, and the date has come or there is none", 2), ("second_chances", "Worth another look: closed before (nothing reopens without your yes)", 2),
             ("recordings", "Recordings", 1), ("jobs", "Jobs to work on", 3))
 MAX_WIDTH = 100
@@ -70,8 +74,49 @@ def follow_ups(rows: list[dict[str, str]], today: date) -> list[dict]:
         if row["Status"].lower() in ("sent", "followed up") and due and due <= today:
             items.append(_item(f"{row['Company']}: {row['Role']}", "follow up", due, today,
                                company=_flat(row["Company"]), role=_flat(row["Role"]),
-                               status=_flat(row["Status"]), actions=[]))
+                               status=_flat(row["Status"]), link=_flat(row.get("Link", "")), actions=[],
+                               posting="", posting_reason="", new_link="", suggestion=""))
     return _oldest_first(items)
+
+
+def check_postings(folder: Path, get_json: GetJson | None = None,
+                   get_page: GetPage | None = None) -> tuple[list[dict[str, str]], str]:
+    """(still_alive answers, "") from the network, or ([], one line saying why there are none)."""
+    try:
+        return check_applications(folder, get_json, get_page), ""
+    except Exception as exc:  # noqa: BLE001 - the brief must still be written
+        return [], f"The postings of your open applications could not be checked: {_flat(str(exc))}"
+
+
+def _suggestion(status: str) -> str:
+    """What to do about a posting that was taken down."""
+    step = {"sent": "do not call it open; check in or ask if it was filled",
+            "followed up": "no second follow-up"}.get(status.lower(), "ask your contact if it is still open")
+    return f"{step}; close as role-filled only on your yes"
+
+
+def _application(row: dict) -> tuple[str, str, str]:
+    """Which application an item or a still_alive answer is about. The link tells two openings apart."""
+    return normalize(row["company"]), normalize(row["role"]), _flat(row["link"])
+
+
+def mark_postings(due: list[dict], alive: Sequence[dict[str, str]]) -> None:
+    """Put each posting's answer on its follow-up. Only a gone posting changes what is suggested."""
+    answers = {_application(a): a for a in alive}
+    for item in due:
+        if answer := answers.get(_application(item)):
+            item.update(posting=answer["answer"], posting_reason=answer["reason"], new_link=answer["new_link"])
+            if answer["answer"] == GONE:
+                item["suggestion"] = _suggestion(item["status"])
+
+
+def taken_down(shown: list[dict], alive: Sequence[dict[str, str]], today: date) -> list[dict]:
+    """Gone postings that no shown follow-up already tells of."""
+    told = {_application(f) for f in shown}
+    return [_item(f"{a['company']}: {a['role']} ({a['status']})", "gone", None, today, company=_flat(a["company"]),
+                  role=_flat(a["role"]), status=_flat(a["status"]), link=_flat(a["link"]), posting=a["answer"],
+                  posting_reason=a["reason"], new_link="", suggestion=_suggestion(a["status"]))
+            for a in alive if a["answer"] == GONE and _application(a) not in told]
 
 
 def actions_and_stuck(actions: list[dict[str, str]], today: date) -> tuple[list[dict], list[dict]]:
@@ -261,11 +306,14 @@ def last_next(folder: Path, today: date) -> list[dict]:
     return [_item(f"Last log's Next: {text}", "to-do", due, today, target="", waiting_for="")] if text else []
 
 
-def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = ()) -> dict:
-    """`postings` are new jobs that fit, as (company, title, link); only the morning run has them."""
+def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = (),
+          alive: Sequence[dict[str, str]] = ()) -> dict:
+    """`postings` are new jobs that fit, as (company, title, link); only the morning run has them.
+    `alive` is what still_alive.check_applications answered, if the postings were checked."""
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
     due = follow_ups(rows, today)
+    mark_postings(due, alive)
     record, stuck, recording = recordings(folder, rows, stuck, today)
     shown = due[:SECTIONS[0][2]]  # a follow-up past the cap must not swallow its to-do
     todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
@@ -277,7 +325,7 @@ def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = 
     listed = {(i["company"], i["role"]) for i in again[:cap]}  # a job is listed once
     work = [i for i in jobs(rows, today) if (i["company"], i["role"]) not in listed
             and (normalize(i["company"]), normalize(i["role"])) not in recording]
-    found = {"follow_ups": due, "actions": todo, "stuck": stuck, "second_chances": again,
+    found = {"follow_ups": due, "taken_down": taken_down(shown, alive, today), "actions": todo, "stuck": stuck, "second_chances": again,
              "recordings": record, "jobs": work}
     brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
     for key, _, cap in SECTIONS:
@@ -304,6 +352,20 @@ def _when(item: dict) -> str:
     return "due today" if days == 0 else f"{days} day{'s' if days > 1 else ''} late"
 
 
+def _posting_lines(item: dict, width: int, ui: Ui) -> list[str]:
+    """What the posting check adds under an item. Nothing for one still up or not checked."""
+    answer, reason = item.get("posting", ""), item.get("posting_reason", "")
+    if answer == GONE:
+        lines = [f"posting gone: {reason}", item["suggestion"]]
+    elif answer == REPOSTED:
+        return ["    posting reposted, the follow-up can point to the new link:", f"    {item['new_link']}"]
+    elif answer == CHANGED:
+        lines = [f"posting changed: {reason}"]
+    else:
+        return []
+    return [f"    {truncate(line, width - 4, ui.unicode)}" for line in lines]
+
+
 def render_text(brief: dict, ui: Ui) -> str:
     if brief["nothing_to_do"]:
         return "Nothing to do today."
@@ -318,6 +380,7 @@ def render_text(brief: dict, ui: Ui) -> str:
             tail = "  ".join(t for t in (_when(item), f"~{item['minutes']} min") if t)
             room = max(20, width - display_width(tail) - 4)
             out.append(f"  {truncate(item['text'], room, ui.unicode)}  {ui.style(tail, 'grey')}")
+            out += _posting_lines(item, width, ui)
             if item.get("actions"):
                 also = "; ".join(a["text"] for a in item["actions"])
                 out.append(f"    {truncate('to-do: ' + also, width - 4, ui.unicode)}")
@@ -335,20 +398,28 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tracker", required=True, help="the local tracker folder")
     ap.add_argument("--today", help="YYYY-MM-DD (default: today in the profile's time zone)")
     ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--check-postings", action="store_true",
+                    help="also read the postings of open applications over the network (default: local files only)")
     return ap
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, get_json: GetJson | None = None, get_page: GetPage | None = None) -> int:
     args = build_parser().parse_args(argv)
     utf8_output()
     folder = Path(args.tracker)
     try:
         today = date.fromisoformat(args.today) if args.today else local_today(folder)
-        brief = build(folder, today)
+        alive, note = check_postings(folder, get_json, get_page) if args.check_postings else ([], "")
+        brief = build(folder, today, alive=alive)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(brief, indent=2, ensure_ascii=False) if args.format == "json" else render_text(brief, Ui()))
+    if note:
+        brief["posting_check_note"] = note
+    if args.format == "json":
+        print(json.dumps(brief, indent=2, ensure_ascii=False))
+    else:
+        print(render_text(brief, Ui()) + (f"\n{note}" if note else ""))
     return 0
 
 

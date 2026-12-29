@@ -224,6 +224,8 @@ A target that fails the gate gets a short card: the title line, the Eligibility 
 
 A follow-up goes on the same channel as the first message, in reply to it when possible. Under 60 words. Add one new thing (a fresh proof point, a relevant update, or a short answer to something in the post). Never just "bumping this". Lint it with `--channel followup`.
 
+**Check the posting first.** Before drafting, run `python scripts/brief.py --tracker <tracker> --format json --check-postings` (or `still_alive.py`); without Python, open the link. If the posting is **gone**, do not write as if it were open: send a short check-in or ask whether the role was filled, say why it counts as gone, and ask whether to close the target. Only after a yes, set Status = Closed and Close reason = role-filled. If **reposted**, give the user the new link, which the follow-up can point to. If **changed**, say what changed. "Still up" and "could not check" change nothing; "could not check" never means gone.
+
 **Form-only targets** have no channel to follow up on. On the Follow-up date:
 1. Run Step 3 once more to look for a person with a verified route. Teams publish contacts, and new people join.
 2. If one is found, the follow-up is a first message on that channel. It follows that channel's limits, not the 60-word follow-up limit. It may say the user applied through the form, since they did. Once the user says it was sent, record the new contact, set Status = Followed up and Follow-up = today + 7 days.

@@ -154,6 +154,23 @@ class MorningTest(unittest.TestCase):
         self.assertIn("could not be checked", page)
         self.assertIn("Old Co: Dev", page)
 
+    def test_a_taken_down_posting_is_told_and_nothing_is_closed(self):
+        targets = ("Company,Role,Status,Follow-up,Link\n"
+                   "Acme,Developer,Sent,2026-01-01,https://jobs.ashbyhq.com/acme/123\n")
+        self.write("targets.csv", targets)
+        code, out, page = self.morning_run({"acme": ["Other"]})
+        self.assertEqual(code, 0, out)
+        self.assertIn("posting gone", page)
+        self.assertIn("only on your yes", page)
+        self.assertEqual((self.folder / "targets.csv").read_text(encoding="utf-8"), targets)
+
+    def test_a_posting_check_that_fails_still_gives_a_brief(self):
+        with mock.patch.object(morning.brief, "check_applications", side_effect=RuntimeError("boom")):
+            code, out, page = self.morning_run({})
+        self.assertEqual(code, 0, out)
+        self.assertIn("could not be checked: boom", page)
+        self.assertIn("Old Co: Dev", page)
+
     def test_a_broken_tracker_says_so_in_the_file(self):
         (self.folder / "targets.csv").unlink()
         code, _, page = self.morning_run({})

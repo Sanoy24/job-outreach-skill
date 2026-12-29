@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 - `still_alive.py` checks the posting of each open application and says still up, gone, reposted, changed or could not check, with the reason; it writes nothing. Board snapshots now save pay, so a change in pay can be seen.
+- The daily brief uses that check in the morning run, and with `brief.py --check-postings`: a taken-down posting changes the suggested follow-up, a reposted one shows the new link, a changed one shows what changed. Nothing is closed without your yes.
 
 ## [3.0.0] - 2026-12-28
 

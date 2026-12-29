@@ -3,9 +3,11 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 SKILL = Path(__file__).resolve().parent.parent / "skills" / "job-outreach"
 sys.path.insert(0, str(SKILL / "scripts"))
@@ -93,7 +95,7 @@ class BriefTest(unittest.TestCase):
         self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\n")
         data = self.data()
         self.assertEqual(set(data), {"today", "nothing_to_do", "follow_ups", "actions", "stuck", "jobs",
-                                     "second_chances", "recordings", "minutes_shown"})
+                                     "second_chances", "recordings", "taken_down", "minutes_shown"})
         self.assertEqual(data["today"], TODAY)
         job = data["jobs"]["items"][0]
         self.assertEqual(set(job), {"text", "due", "days_late", "minutes", "company", "role", "next", "link"})
@@ -248,6 +250,76 @@ class BriefTest(unittest.TestCase):
     def test_a_folder_that_is_not_a_tracker_is_an_error(self):
         (self.folder / "targets.csv").unlink()
         self.assertEqual(self.run_main()[0], 2)
+
+
+def answer(company, answer, status="Sent", role="Dev", link="", reason="why", new_link=""):
+    return {"company": company, "role": role, "status": status, "link": link, "answer": answer,
+            "reason": reason, "new_link": new_link}
+
+
+class PostingTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.targets = ("Company,Role,Status,Follow-up,Link\n"
+                        "Acme,Dev,Sent,2026-12-20,https://acme.example/dev\n")
+        (self.folder / "targets.csv").write_text(self.targets, encoding="utf-8")
+
+    def build(self, *alive):
+        data = brief.build(self.folder, date.fromisoformat(TODAY), alive=alive)
+        return data, brief.render_text(data, brief.Ui(io.StringIO(), color=False))
+
+    def test_a_gone_posting_changes_the_suggested_follow_up(self):
+        data, text = self.build(answer("acme", "gone", link="https://acme.example/dev", reason="answers 410"))
+        item = data["follow_ups"]["items"][0]
+        self.assertEqual((item["posting"], item["posting_reason"]), ("gone", "answers 410"))
+        self.assertIn("ask if it was filled", item["suggestion"])
+        self.assertIn("only on your yes", text)
+        self.assertIn("posting gone: answers 410", text)
+        self.assertEqual(data["taken_down"]["items"], [])  # told once
+
+    def test_reposted_and_changed_are_shown(self):
+        new = "https://acme.example/dev-2?" + "x" * 120
+        data, text = self.build(answer("Acme", "reposted", link="https://acme.example/dev", new_link=new))
+        self.assertEqual(data["follow_ups"]["items"][0]["new_link"], new)
+        self.assertIn(new, text)  # never cut
+        _, text = self.build(answer("Acme", "changed", link="https://acme.example/dev", reason="pay was 1, now 2"))
+        self.assertIn("posting changed: pay was 1, now 2", text)
+
+    def test_still_up_and_unchecked_change_nothing(self):
+        plain = self.build()[1]
+        for said in ("still up", "could not check"):
+            self.assertEqual(self.build(answer("Acme", said, link="https://acme.example/dev"))[1], plain)
+
+    def test_gone_without_a_due_follow_up_is_listed(self):
+        data, text = self.build(answer("Beta", "gone", status="Interview"),
+                                answer("Acme", "gone", link="https://acme.example/other"))  # another opening
+        self.assertEqual([i["company"] for i in data["taken_down"]["items"]], ["Beta", "Acme"])
+        self.assertEqual(data["follow_ups"]["items"][0]["posting"], "")
+        self.assertIn("ask your contact", text)
+        self.assertFalse(data["nothing_to_do"])
+
+    def test_check_postings_flag_and_a_check_that_fails(self):
+        def gone(url):
+            raise urllib.error.HTTPError(url, 410, "Gone", None, None)
+
+        def run(*extra):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = brief.main(["--tracker", str(self.folder), "--today", TODAY, *extra], get_page=gone)
+            self.assertEqual(code, 0)
+            return out.getvalue()
+
+        self.assertNotIn("posting gone", run())  # offline unless asked
+        self.assertIn("posting gone", run("--check-postings"))
+        with mock.patch.object(brief, "check_applications", side_effect=RuntimeError("boom")):
+            text = run("--check-postings")
+            data = json.loads(run("--check-postings", "--format", "json"))
+        self.assertIn("could not be checked: boom", text)
+        self.assertIn("Acme: Dev", text)
+        self.assertIn("boom", data["posting_check_note"])
+        self.assertEqual((self.folder / "targets.csv").read_text(encoding="utf-8"), self.targets)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
-"""The morning run: check the watched boards, write today's brief to a file, and do that every day.
+"""The morning run: check the watched boards and the postings you applied to, write today's brief to a file,
+and do that every day.
 
     python scripts/morning.py run --tracker <folder>
     python scripts/morning.py install --tracker <folder> --at 08:00
@@ -32,6 +33,7 @@ import ghost_radar
 import roles
 from boards import read_companies
 from leads import Lead, as_dict
+from still_alive import GetPage
 from tracker import normalize, read_tracked
 from ui import Ui, utf8_output
 from web import GetJson, http_get_json
@@ -142,7 +144,7 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str]
     return notes + left_out
 
 
-def run(folder: Path, today: date | None, get_json: GetJson) -> int:
+def run(folder: Path, today: date | None, get_json: GetJson, get_page: GetPage | None = None) -> int:
     today = today or brief.local_today(folder)
     found: list[str] = []
     fitting: list[tuple[str, str, str]] = []
@@ -151,15 +153,18 @@ def run(folder: Path, today: date | None, get_json: GetJson) -> int:
             found = new_jobs(folder, get_json, fitting)
         except Exception as exc:  # noqa: BLE001 - nobody is watching; the brief must still be written
             found = [f"The job boards could not be checked: {_flat(str(exc))}"]
+    alive, note = brief.check_postings(folder, get_json, get_page)
     code = 0
     try:
-        data = brief.build(folder, today, fitting)
+        data = brief.build(folder, today, fitting, alive)
         text = brief.render_text(data, Ui(io.StringIO(), color=False))
         if data["nothing_to_do"] and found:
             text = "Nothing due in the tracker."
     except (OSError, ValueError) as exc:  # said in the file too: a scheduled run has no screen
         text, code = f"The brief could not be built: {exc}", 2
     page = f"# Morning brief, {today.isoformat()}\n\n```text\n{text}\n```\n"
+    if note:
+        page += f"\n{note}\n"
     if found:
         page += "\n## New on watched boards\n\n" + "\n\n".join(found) + "\n"
     out = folder / "briefs" / f"{today.isoformat()}.md"
@@ -306,13 +311,13 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
+def main(argv: list[str] | None = None, get_json: GetJson | None = None, get_page: GetPage | None = None) -> int:
     args = build_parser().parse_args(argv)
     utf8_output()
     try:
         if args.command == "run":
             fetch = get_json or (lambda url: http_get_json(url, fetch_boards.USER_AGENT, fetch_boards.TIMEOUT))
-            return run(Path(args.tracker), args.today, fetch)
+            return run(Path(args.tracker), args.today, fetch, get_page)
         if args.command == "install":
             install(Path(args.tracker), args.at, args.python or default_python())
         elif args.command == "uninstall":

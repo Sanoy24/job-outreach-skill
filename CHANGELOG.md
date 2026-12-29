@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `take_home_check.py` reads take-home code (a folder or a .zip) before you open it, running nothing, and points out code that starts by itself, install scripts, hidden text, risky calls and programs inside the project. Finding nothing does not mean the code is safe.
+
 ## [3.1.0] - 2026-12-29
 
 ### Added

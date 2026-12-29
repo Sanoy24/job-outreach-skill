@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 - Paste a recruiter's message and get who they are, what they want and what is missing, what was verified and what was not, and a reply to send. Nobody is called real without a second source, and nothing is sent without your yes.
+- The recruiter check then shows the tracker changes (the row, the contact and what was verified, the follow-up, what they said about hiring in your country) and writes them only after your yes. A message with a warning sign is logged with it, so it is not answered later by mistake.
 - `take_home_check.py` reads take-home code (a folder or a .zip) before you open it, running nothing, and points out code that starts by itself, install scripts, hidden text, risky calls and programs inside the project. Finding nothing does not mean the code is safe.
 - `recruiter_signs.py` reads a recruiter message and points out warning signs of a fake: fees or purchases up front, a move to a private chat, an email address that does not match the company, ID or bank details asked for early, no interview, crypto, and orders aimed at an AI. Finding none does not make a message safe.
 

@@ -88,6 +88,7 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 | "find me roles in …" | New postings, checked and added to your tracker | `/job-outreach:find` |
 | "which foreign companies hire people from my country?" | A short list with the public result behind each one, as evidence, not a guarantee | `/job-outreach:people` |
 | "who should I contact at Ferncroft?" | Up to three people, who to write to first, and a note to send | `/job-outreach:people` |
+| "what do I reply to this recruiter?" | Who they are, what they want, what is missing, warning signs and a reply draft; your tracker changes only after your yes | `/job-outreach:recruiter` |
 | "apply to Ferncroft" | A CV for that job, finished form answers, and a cover letter if the form takes one | `/job-outreach:apply` |
 | "submit the Ferncroft application" | The form filled in in a separate, empty browser, shown to you, and submitted only after your yes | `/job-outreach:submit` |
 | "connect a browser" | Help connecting one your agent can use, or answers to paste if you'd rather not | `/job-outreach:browser` |

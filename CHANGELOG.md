@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- Paste a recruiter's message and get who they are, what they want and what is missing, what was verified and what was not, and a reply to send. Nobody is called real without a second source, and nothing is sent without your yes.
+
 ## [3.1.0] - 2026-12-29
 
 ### Added

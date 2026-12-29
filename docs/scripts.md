@@ -27,6 +27,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`take_home_check.py`](#take-home-check-look-before-you-open-the-code) | Does this take-home code carry a known trick? |
 | [`recruiter_signs.py`](#recruiter-signs-is-this-recruiter-real) | Does this recruiter message look like a scam? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
+| [`reuse_check.py`](#reuse-check-did-i-already-write-this-sentence) | Did I already write this sentence? |
 | [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
 | [`cv_check.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, and does it look right? |
@@ -467,6 +468,22 @@ warning: questions: 2 questions; use one plain question or none
 | `form` | none | bullet lists allowed |
 
 **Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, bump-only follow-ups, and writing that reads as machine-made: stock phrases, two or more different AI words ("robust", "crucial"), a second "X, not Y" ending or "the hardest part", and a closing lesson. A `form` file is checked as one set.
+
+## Reuse check: did I already write this sentence?
+
+Compares the answers, letter and messages in an application folder with each other and with your earlier applications. It reports every run of 6 or more words used before, and where. Give it a folder or one draft file. For a draft kept outside the tracker, add `--tracker` and `--company`.
+
+```bash
+python skills/job-outreach/scripts/reuse_check.py job-outreach-tracker/applications/ferncroft-platform-engineer
+```
+
+```text
+Reuse check: 1 text(s), compared with 4 other application(s)
+warning: reused-phrase: ferncroft-platform-engineer/form-answers.md: "I rebuilt the invoice export so failed rows are retried overnight" is also in quillstone-backend-engineer/cover-letter.md
+0 error(s), 1 warning(s).
+```
+
+A repeat inside one application or for the same company is an error. For another company it is a warning. Short plain facts (years, degree, city, names) are not reported. An intro script and a "short version" answer may repeat their own application, and intro scripts are never compared across applications. `--allow FILE` (repeatable) skips text that is meant to repeat, such as a saved hiring note or `fix.txt`.
 
 ## Intro script: does it fit the time?
 

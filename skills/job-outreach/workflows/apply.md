@@ -95,6 +95,8 @@ Before linting, list each sentence that says something about the user next to th
 python scripts/lint_message.py --channel cover --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> cover-letter.md
 ```
 
+Then run the reuse check (step 6) on the application folder or the letter file, form answers or not.
+
 Do not raise gaps (a missing must-have) in the letter unless the user asks to. Tell the user about them instead.
 
 Lay out `cover-letter.md` like `examples/example-cover-letter.md`, with a blank line between each part:
@@ -162,6 +164,14 @@ python scripts/lint_message.py --channel form --profile <tracker>/profile.md --s
 ```
 
 Leave out `answers.md` if there is none. A salary figure is the one number that may have no source.
+
+Then check that nothing is reused from this or an earlier application (the folder holds the answers and the letter):
+
+```
+python scripts/reuse_check.py <tracker>/applications/<company>-<role>
+```
+
+Add `--allow <file>` for the saved `hiring_note.py` note and for `fix.txt`, when used: their text may repeat. An error: rewrite the sentence from the facts. A warning: rewrite it too, unless it is a plain fact.
 
 **Save what the user tells you.** Any new fact (age they started, notice period, salary by country, a story) goes into `answers.md` in the tracker, or the Profile tab online, as a short note, not a sentence: date, fact in fragments, any limit on its use, numbers as digits. Example (made up): `2026-03-14 | wallet app; several processes; locks | only if asked`. Keep the user's own words only as a marked quote (`templates/TRACKER.md`). Never ask for a fact again. Reuse it, but write the sentence fresh each time. Never rewrite what a file already holds without a yes. You may offer once to turn old sentences into notes; a no is final, so note it.
 

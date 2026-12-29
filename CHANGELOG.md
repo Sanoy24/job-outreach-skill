@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-29
+
 ### Added
 - Paste a recruiter's message and get who they are, what they want and what is missing, what was verified and what was not, and a reply to send. Nobody is called real without a second source, and nothing is sent without your yes.
 - The recruiter check then shows the tracker changes (the row, the contact and what was verified, the follow-up, what they said about hiring in your country) and writes them only after your yes. A message with a warning sign is logged with it, so it is not answered later by mistake.

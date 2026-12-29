@@ -47,7 +47,7 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv`, `companies.csv`, `cv.md` and `answers.md` (facts the user gave for application forms).
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv`, `companies.csv`, `kept_open.csv` (the brief's record of "keep it open" answers), `cv.md` and `answers.md` (facts the user gave for application forms).
 2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log, Actions and optionally Companies and Hiring facts. The Profile tab has two columns, Field and Value.
 
 **Say where files go.** When the tracker is not in the current folder, say so in one line at the start ("Using your tracker in D:\Jobs\job-outreach-tracker"). Whenever you save a file for the user, give its full path.
@@ -106,7 +106,7 @@ Read the full posting before anything else. For location, visa and time zones, r
 python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote, Poland" --text posting.txt --company "Acme"
 ```
 
-The checker and `fetch_boards.py --profile` first read `hiring_facts.csv` next to the profile (online tracker: save the Hiring facts tab there under that name). A company's recent "no" drops the role; an answer over six months old is marked "check again". `--text -` reads the posting text from stdin. Without a local profile, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
+The checker, `fetch_boards.py --profile`, `hn_hiring.py --profile` and the sweep first read `hiring_facts.csv` next to the profile (online tracker: save the Hiring facts tab there under that name). A company's recent "no" drops the role; an answer over six months old is marked "check again". `--text -` reads the posting text from stdin. Without a local profile, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
 - Location: can this company hire someone where the user lives, or does it offer relocation and visa sponsorship? "Remote (US)" or a country list that excludes the user is a fail.
 - Years required: fail if the posting requires clearly more years than the user has, or more than the profile's hard filter, or says it auto-rejects below a threshold.
 - Time zones: fail if the stated hiring window excludes the user's time zone.

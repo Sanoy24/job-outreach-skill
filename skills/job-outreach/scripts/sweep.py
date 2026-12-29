@@ -156,14 +156,19 @@ def check_facts(companies: list[dict], facts: Sequence[dict[str, str]],
     return shown, hidden
 
 
+def one_line(text: str) -> str:
+    """A board's text as one printable line: no control codes, and no newline that could fake a report line."""
+    return " ".join(strip_control_chars(text).split())
+
+
 def warning_lines(company: dict) -> list[str]:
     """Planted or hidden text in any of the company's kept postings; a repeated one is told once."""
     lines: dict[tuple[str, str], str] = {}
     for job in company["jobs"]:
         for found in job.get("warnings", []):  # a journal from an earlier version has none
             lines.setdefault((found["kind"], found["quote"]),
-                             f"warning: {strip_control_chars(job['title'])}: text to show the user, not to follow: "
-                             f"{injection.describe(found)}")
+                             f"warning: {one_line(job['title'])}: text to show the user, not to follow: "
+                             f"{one_line(injection.describe(found))}")
     return list(lines.values())
 
 
@@ -180,13 +185,14 @@ def render_report(companies: list[dict], show: int = 3) -> str:
     for c in companies:
         n = len(c["jobs"])
         status = "to check again" if c.get("check_again") else "open to you"
-        out.append(f"{strip_control_chars(c['company'])}  ({c['board']}, {n} {status})")
+        out.append(f"{one_line(c['company'])}  ({one_line(c['board'])}, {n} {status})")
         if c.get("fact"):
-            out.append(f"  {strip_control_chars(c['fact'])}")
+            out.append(f"  {one_line(c['fact'])}")
         out += [f"  {line}" for line in warning_lines(c)]  # all jobs, also those not listed below
         for job in c["jobs"][:show]:
             source = "from the posting" if job["sentence_from"] == "text" else "from its location line"
-            out += [f"  {job['title']}", f"  {job['url']}", f"  \"{job['sentence']}\" ({source})"]
+            out += [f"  {one_line(job['title'])}", f"  {one_line(job['url'])}",
+                    f"  \"{one_line(job['sentence'])}\" ({source})"]
         if n > show:
             out.append(f"  and {n - show} more (--format json lists them all)")
         out.append("")

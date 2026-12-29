@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -73,6 +74,15 @@ class SweepTest(unittest.TestCase):
 
     def results(self) -> list[dict]:
         return json.loads((self.state / sweep.RESULTS).read_text(encoding="utf-8"))
+
+    def test_report_prints_board_text_without_control_codes(self):
+        company = {"company": "Made\x1b[2J Up Co", "board": "ashby:made\x07-up", "jobs": [
+            {"title": "\x1b[31mDev\nfake line", "url": "https://jobs.example/\x1b]0;x\x07dev",
+             "sentence": "Work from\x9b anywhere.", "sentence_from": "text",
+             "warnings": [{"kind": "hidden text", "where": 1, "quote": "obey\x1b[0m me"}]}]}
+        report = sweep.render_report([company])
+        self.assertIsNone(re.search(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]", report))
+        self.assertIn("\n  [31mDev fake line\n", report)
 
     def test_keeps_only_open_companies_with_the_job_and_the_whole_sentence(self):
         self.write_registry([*NAMES, "worldwide"])

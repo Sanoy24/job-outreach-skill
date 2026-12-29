@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-29
+
 ### Added
 - `reuse_check.py` finds sentences in a draft that were already used in the same application or an earlier one: an error for the same company, a warning for another.
 - An optional `voice.md` in your tracker: drafts take rhythm, sentence length, word choice and formality from your own short texts or writing you like, never facts and never your spelling mistakes. Setup offers it once.

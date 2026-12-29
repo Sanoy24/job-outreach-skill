@@ -1,5 +1,6 @@
 """Find a small open issue worth fixing in a company's public code, before you apply.
 Later, with --pr, check whether the pull request with your fix was merged, for the sentence in your application.
+With --count, list the fixes opened this month from the tracker, for the monthly limit.
 
 Read only: it reads GitHub's public API without a token, and writes and sends nothing.
 """
@@ -7,6 +8,7 @@ Read only: it reads GitHub's public API without a token, and writes and sends no
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -325,6 +327,22 @@ def find_fixes(notes: str) -> list[dict[str, str]]:
     return [{"url": m[1], "opened": m[2] or ""} for m in FIX_LINE.finditer(notes or "")]
 
 
+def month_fixes(folder: str | Path, today: date) -> list[dict[str, str]]:
+    """The fixes in targets.csv opened this month, as {"company", "url", "opened"}, one per pull request.
+
+    Whatever became of them: a merged or closed pull request and a Closed row count like an open one.
+    """
+    path = Path(folder) / "targets.csv"
+    fixes: dict[str, dict[str, str]] = {}
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            for fix in find_fixes(row.get("Reply / notes") or ""):
+                if fix["opened"].startswith(f"{today:%Y-%m}-"):
+                    company = strip_control_chars(row.get("Company") or "").strip()
+                    fixes.setdefault(fix["url"].rstrip("./").casefold(), {"company": company, **fix})
+    return list(fixes.values())
+
+
 def pr_state(url: str, get_json: GetJson | None = None) -> dict[str, str]:
     """What GitHub says about a pull request now: {"url", "state", "title", "merged_at", "reason"}.
 
@@ -419,6 +437,8 @@ def build_parser() -> argparse.ArgumentParser:
     where.add_argument("--org", help="GitHub organization login")
     where.add_argument("--repo", help="one repo, as OWNER/NAME")
     where.add_argument("--pr", help="link to your pull request: is it merged, open or closed?")
+    where.add_argument("--count", action="store_true",
+                       help="with --tracker: the fixes opened this month, merged and closed ones too")
     ap.add_argument("--languages", help="your languages, comma separated; default: the tracker's profile.md")
     ap.add_argument("--tracker", help="the local tracker folder")
     ap.add_argument("--format", choices=["text", "json"], default="text")
@@ -426,8 +446,24 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None, get_json: GetJson | None = None, today: date | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    ap = build_parser()
+    args = ap.parse_args(argv)
     utf8_output()
+    if args.count:
+        if not args.tracker:
+            ap.error("--count needs --tracker")
+        try:
+            fixes = month_fixes(args.tracker, today or date.today())
+        except (OSError, ValueError, csv.Error) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.format == "json":
+            print(json.dumps(fixes, indent=2, ensure_ascii=False))
+        else:
+            print(f"Fixes opened this month: {len(fixes)}")
+            for fix in fixes:
+                print(f"  {fix['company']}: {fix['url']} (opened {fix['opened']})")
+        return 0
     if args.pr is not None:
         checked = pr_state(args.pr, get_json)
         checked["sentence"] = fix_sentence(checked)

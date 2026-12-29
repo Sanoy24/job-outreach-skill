@@ -138,6 +138,34 @@ class SelectionTest(unittest.TestCase):
         self.assertTrue(github.urls[0].endswith("/repos/acme-example/widgets"))
 
 
+class MonthCountTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_merged_and_closed_fixes_count(self):
+        pr = "https://github.com/acme-example/widgets/pull/"
+        rows = ["Company,Status,Reply / notes",
+                f"Acme,Applied,Fix: {pr}1 (opened 2027-03-01); merged",
+                f"Brindlewood,Closed,closed without merging; Fix: {pr}2 (opened 2027-03-01)",
+                f"Acme,Applied,Fix: {pr}1 (opened 2027-03-01)",
+                f"Quillfern,Applied,Fix: {pr}3 (opened 2027-02-27)"]
+        (self.dir / "targets.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self.assertEqual([f["company"] for f in ff.month_fixes(self.dir, TODAY)], ["Acme", "Brindlewood"])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = ff.main(["--count", "--tracker", str(self.dir)], limit, TODAY)
+        self.assertEqual(code, 0)
+        self.assertIn("this month: 2", out.getvalue())
+
+    def test_no_tracker_file_is_an_error_not_zero(self):
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(ff.main(["--count", "--tracker", str(self.dir)], limit, TODAY), 2)
+
+
 class FailureTest(unittest.TestCase):
     def test_rate_limit_on_the_first_request(self):
         github = GitHub(broken=("/orgs/",))

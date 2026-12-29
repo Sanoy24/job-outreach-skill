@@ -111,6 +111,10 @@ ADDED = re.compile(r"(?:careers?|jobs?|hr|recruit(?:ing|ment|er)?|talent|hiring|
                    r"online|global|group|inc|llc|ltd|\d)+")
 LEGAL = re.compile(r"[\s,]+(?:inc|llc|ltd|limited|gmbh|corp|corporation|plc|bv|ag)\.?$", re.IGNORECASE)
 
+# Words a company often leaves out of its domain.
+TRAILING = {"labs", "lab", "ai", "technologies", "tech", "software", "solutions", "systems", "digital", "studio",
+            "studios", "group", "company", "co", "hq", "io", "app"}
+
 
 def _sentences(text: str) -> list[str]:
     """Sentences, with a wrapped line joined to the one before it."""
@@ -136,11 +140,29 @@ def _excused(sign: str, sentence: str, m: re.Match) -> bool:
     return sign == "early_id_or_bank" and bool(AFTER_OFFER.search(sentence))
 
 
+def _names(company: str) -> set[str]:
+    """The ways a company's name may show up in its domain."""
+    words = re.findall(r"[a-z0-9]+", LEGAL.sub("", (company or "").strip()).lower())
+    short = list(words)
+    while len(short) > 1 and short[-1] in TRAILING:
+        short.pop()
+    first = words[0] if words and len(words[0]) >= 5 else ""
+    return {n for n in ("".join(words), "".join(short), first) if n}
+
+
+def _imitates(label: str, name: str) -> bool:
+    """A domain that is not the company's name but is made to look like it."""
+    added = label.startswith(name) and ADDED.fullmatch(label[len(name):])
+    added = added or label.endswith(name) and ADDED.fullmatch(label[:-len(name)])
+    swapped = label.replace("0", "o").replace("1", "l").replace("rn", "m")
+    return bool(added) or swapped == name.replace("rn", "m")
+
+
 def _mismatch(sender: str, company: str) -> str:
     """The sender's address when it does not fit the company named, or ""."""
     address = re.search(r"[^\s<>\"',;]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})", sender or "")
-    name = re.sub(r"[^a-z0-9]", "", LEGAL.sub("", (company or "").strip()).lower())
-    if not address or not name:
+    names = _names(company)
+    if not address or not names:
         return ""
     domain = address[1].lower()
     if domain in FREE_MAIL:
@@ -148,12 +170,9 @@ def _mismatch(sender: str, company: str) -> str:
     labels = domain.split(".")
     second_level = len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in ("co", "com", "org", "net", "ac")
     label = labels[-3 if second_level else -2].replace("-", "")
-    if label == name:
+    if label in names:
         return ""
-    swapped = label.replace("0", "o").replace("1", "l").replace("rn", "m")
-    added = label.startswith(name) and ADDED.fullmatch(label[len(name):])
-    added = added or label.endswith(name) and ADDED.fullmatch(label[:-len(name)])
-    return address[0] if added or swapped == name.replace("rn", "m") else ""
+    return address[0] if any(_imitates(label, name) for name in names) else ""
 
 
 def find(text: str, sender: str = "", company: str = "") -> list[dict]:

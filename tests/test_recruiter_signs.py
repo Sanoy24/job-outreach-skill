@@ -103,6 +103,14 @@ class RecruiterSignTests(unittest.TestCase):
             self.assertEqual(signs("Hello.", sender, "Acme, Inc."), [], sender)
         self.assertEqual(signs("Hello.", "ada@gmail.com"), [])
 
+    def test_shortened_company_name(self):
+        for sender in ("dana@brightfield-careers.example", "dana@brightfieldjobs.example", "dana@brightfield-hr.com",
+                       "dana@brightfieldlabs-careers.com"):
+            self.assertEqual(signs("Hello.", sender, "Brightfield Labs"), ["name_mismatch"], sender)
+        for sender in ("dana@brightfieldlabs.com", "dana@brightfield.com", "dana@brightfield-labs.example",
+                       "dana@quillstone-talent.example"):
+            self.assertEqual(signs("Hello.", sender, "Brightfield Labs"), [], sender)
+
     def test_wrapped_line_and_finding(self):
         found = recruiter_signs.find("Please message me\r\non Telegram today.")
         self.assertEqual([(f["sign"], f["quote"]) for f in found], [("private_chat", "Please message me on Telegram today.")])

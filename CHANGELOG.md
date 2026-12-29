@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- A company you closed for experience is worth another look only when a new job asks for years you have; closing a target now saves the date.
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

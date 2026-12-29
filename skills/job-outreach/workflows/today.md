@@ -77,7 +77,7 @@ If the last log's "Next" is shown because there is no Actions table, offer to mo
 ## 4. After the user answers
 
 - **"Sent"** for a message: update only that row (Step 5 in SKILL.md): Status = Followed up, Follow-up = today + 7 days. For a first message to a new contact, record the contact too. Then set Done to today on the matching action, if sending the message finished it. If it asks for something more, leave it open.
-- **Yes to closing** a row: Status = Closed with the note, "Close reason" (role-filled when the posting is gone, unless they gave another), and set Done on its actions.
+- **Yes to closing** a row: Status = Closed with the note, "Close reason" (role-filled when the posting is gone, unless they gave another) and "Close date", and set Done on its actions.
 - **No to closing** a row whose posting is gone: leave it. The next check shows it again.
 - **Changes**: edit the draft, lint it again, show it again.
 - **No answer about a draft**: leave the row and its action as they are. It comes up again next time.

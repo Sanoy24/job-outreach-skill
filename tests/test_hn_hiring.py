@@ -104,6 +104,23 @@ class CollectTest(unittest.TestCase):
         self.assertTrue(posts[1].tracked_company)
 
 
+class TrackedCompanyTest(unittest.TestCase):
+    def flagged(self, posted_as, tracked_as):
+        def api(url):
+            return {"hits": [comment("1", f"{posted_as} | Engineer | Remote")], "nbPages": 1}
+
+        tracked = (set(), {(tracker.normalize(tracked_as), "engineer")})
+        return hn.collect(api, hn.Thread("301", "t", ""), ["remote"], tracked=tracked)[0].tracked_company
+
+    def test_spelling_does_not_matter(self):
+        self.assertTrue(self.flagged("Acme Inc", "acme-inc"))
+        self.assertTrue(self.flagged("acme-inc", "Acme Inc"))
+
+    def test_every_word_counts(self):
+        self.assertFalse(self.flagged("Acme", "Acme Robotics"))
+        self.assertFalse(self.flagged("Acme Robotics", "Acme"))
+
+
 class MainTest(unittest.TestCase):
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()

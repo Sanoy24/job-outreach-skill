@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eligibility
-from tracker import Tracked, normalize, normalize_url, read_tracked
+from tracker import Tracked, company_key, normalize, normalize_url, read_tracked
 from ui import strip_control_chars, utf8_output
 from web import FetchError, GetJson, fetch_json, http_get_json
 
@@ -132,7 +132,7 @@ def search_thread(get_json: GetJson, thread_id: str, query: str) -> list[dict]:
 def collect(get_json: GetJson, thread: Thread, queries: list[str], *, require: Sequence[str] = (),
             exclude: Sequence[str] = (), tracked: Tracked = (set(), set())) -> list[Post]:
     links, pairs = tracked
-    tracked_companies = {company for company, _ in pairs}
+    tracked_companies = {company_key(company) for company, _ in pairs}
     posts: dict[str, Post] = {}
     for query in queries:
         for hit in search_thread(get_json, thread.id, query):
@@ -151,7 +151,7 @@ def collect(get_json: GetJson, thread: Thread, queries: list[str], *, require: S
                 continue
             headline, company = headline_and_company(text)
             posts[post_id] = Post(post_id, company, headline, (hit.get("created_at") or "")[:10], url,
-                                  hit.get("author", ""), [query], normalize(company) in tracked_companies, text)
+                                  hit.get("author", ""), [query], company_key(company) in tracked_companies, text)
     # Posts matching more queries first, then newest first.
     return sorted(posts.values(), key=lambda p: (len(p.queries), p.posted), reverse=True)
 

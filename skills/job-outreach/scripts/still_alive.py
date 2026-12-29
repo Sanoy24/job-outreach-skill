@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ghost_radar
 from boards import BOARD_HOSTS, Board, Posting, parse_board, read_companies
 from fetch_boards import fetch_one
-from tracker import APPLIED, normalize, normalize_url, parse_day, read_rows
+from tracker import APPLIED, company_key, normalize, normalize_url, parse_day, read_rows
 from ui import Ui, clean_record, utf8_output
 from web import FetchError, GetJson, http_get_json, http_get_page
 
@@ -252,7 +252,7 @@ def check_applications(folder: str | Path, get_json: GetJson | None = None, get_
         found = job_of(link)
         candidates = [found] if found and found[1] else []
         if not found:  # a company's own site: use its watched board when the posting id is known
-            own = [b for b in watched if normalize(b.company) == normalize(row["Company"])]
+            own = [b for b in watched if company_key(b.company) == company_key(row["Company"])]
             jid = parse_qs(parts.query).get("gh_jid", [""])[0]
             candidates = [(b, jid) for b in own if jid and b.ats == "greenhouse"]
             if not candidates:

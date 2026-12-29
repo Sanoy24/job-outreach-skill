@@ -135,6 +135,20 @@ class BoardTest(TrackerCase):
         self.assertEqual(self.one(reply())["answer"], sa.GONE)
 
 
+    def test_watched_board_matches_the_company_however_it_is_spelled(self):
+        self.targets("Acme Inc,Backend Engineer,Sent,https://acme.example/jobs?gh_jid=7,,")
+        (self.dir / "companies.csv").write_text("company,board\nacme-inc,greenhouse:acme-inc\n", encoding="utf-8")
+        self.assertEqual(self.one(lambda url: {"jobs": [{"id": 7, "title": "Backend Engineer"}]})["answer"],
+                         sa.STILL_UP)
+
+    def test_watched_board_of_a_longer_name_is_not_used(self):
+        self.targets(f"Acme,Backend Engineer,Sent,{OWN}?gh_jid=7,,")
+        (self.dir / "companies.csv").write_text("company,board\nAcme Robotics,greenhouse:acmerobotics\n",
+                                                encoding="utf-8")
+        got = self.one(get_page=lambda url: (url, "Backend Engineer"))  # the page, never the other board
+        self.assertEqual(got["answer"], sa.STILL_UP)
+
+
 class PageTest(TrackerCase):
     def setUp(self):
         super().setUp()

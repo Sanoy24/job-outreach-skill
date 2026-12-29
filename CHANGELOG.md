@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- Fix something first: `fix_first.py` looks at a company's public code on GitHub and suggests at most three small open issues in your languages that nobody has taken, each with the reason and a rough size. It writes and sends nothing.
+
 ## [3.1.0] - 2026-12-29
 
 ### Added

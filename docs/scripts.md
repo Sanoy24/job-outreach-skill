@@ -11,6 +11,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
 | [`still_alive.py`](#open-applications-is-the-posting-still-up) | Are the jobs I applied to still posted? |
+| [`fix_first.py`](#fix-something-first-which-issue-is-worth-it) | What could I fix for this company before I apply? |
 | [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
 | [`time_zones.py`](#overlap-when-are-you-both-working) | Which hours would I share with this company? |
 | [`hiring_note.py`](#hiring-note-and-page-hiring-me-is-easy) | How do I tell a company that hiring me is easy? |
@@ -144,6 +145,26 @@ python skills/job-outreach/scripts/still_alive.py --tracker <folder>
 ```
 
 `--format json` gives the same answers as data.
+
+## Fix something first: which issue is worth it?
+
+For a company you care about: fix a small real problem in its public code, then apply with a link to the fix. `fix_first.py` reads its GitHub organization, or one repo, and suggests at most three issues, each with the reason and a rough size.
+
+```bash
+python skills/job-outreach/scripts/fix_first.py --org <login> --tracker <folder>
+python skills/job-outreach/scripts/fix_first.py --repo <owner>/<name> --languages python,typescript
+```
+
+Your languages come from `--languages`, or from the `Languages:` line under Stack in `profile.md`. An issue is suggested only if:
+
+- it is open, has no assignee and no linked pull request, and no comment from the last 60 days says someone is on it
+- it was updated in the last 180 days, is not labeled as large, blocked, being worked on, a question or won't fix, and is not a "bounty proposal"
+- its repo is public, not a fork or archived, pushed to in the last 90 days, mainly in one of your languages, and takes pull requests from outside
+- it is labeled for help ("good first issue", "help wanted") or the repo has a CONTRIBUTING file
+
+The size is small, medium or unknown, from labels, or else from the length of the text and the number of comments, and says which. It is not a time estimate. With `--org`, only the 5 most recently pushed fitting repos are searched, among the latest 100. Claim phrases are matched in English only, so read the thread before you start.
+
+It uses GitHub's public API without a token, which allows 60 requests an hour; at the limit it stops and shows what it has. It writes and sends nothing: commenting on the issue and opening the pull request are yours. `--format json` gives `suggestions` and `notes`.
 
 ## Morning run: the brief every day
 

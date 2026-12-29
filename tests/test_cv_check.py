@@ -26,6 +26,13 @@ class ExampleTest(unittest.TestCase):
         self.assertEqual(stats["keywords_missing"], [])  # "payments" matches "payment"
 
 
+class AiWordTest(unittest.TestCase):
+    def test_two_different_ai_words_warn_and_contrasts_do_not(self):
+        one = EXAMPLE + "\n- Built a robust queue, not a slow one.\n- Built an API, not a UI.\n"
+        self.assertNotIn(("warning", "ai-tell"), rules(one)[0])
+        self.assertIn(("warning", "ai-tell"), rules(one + "- Showcased the results.\n")[0])
+
+
 class LayoutTest(unittest.TestCase):
     def test_missing_contact_and_sections(self):
         found, _ = rules("# Sam\n\n## Summary\n\nText.\n")

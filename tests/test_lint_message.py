@@ -51,6 +51,54 @@ class FormAnswersTest(unittest.TestCase):
         self.assertEqual(rules("I did not write the UI. I wrote the API.", "form"), [])
 
 
+class ShapeAndWordTest(unittest.TestCase):
+    def details(self, text, channel="form"):
+        findings, _ = lm.lint(text, channel)
+        return [f.detail for f in findings if f.rule == "ai-tell"]
+
+    def test_ai_words_and_contrasts_warn_once_each(self):
+        text = ("The work showcases a robust ledger. Additionally, it was crucial in a pivotal quarter,\n"
+                "underscoring the billing landscape.\n\n"
+                "I built the ledger, not the dashboard. I fixed the queue, not the cron job. "
+                "I own the API, not\nthe UI.")
+        words, contrast = self.details(text)
+        for word in ("showcases", "robust", "additionally", "crucial", "pivotal", "underscoring", "landscape"):
+            self.assertIn(word, words)
+        self.assertIn("3 sentences", contrast)
+        self.assertIn('"I own the API, not the UI."', contrast)
+        self.assertTrue(all(level == "warning" for level, rule in rules(text, "form") if rule == "ai-tell"))
+
+    def test_one_of_each_is_fine(self):
+        for text in ("I did not write the UI. I wrote the API.",
+                     "I built the ledger, not the dashboard.",
+                     "I wrote a robust parser. Its robustness held up.",
+                     "The hardest part was the refunds.",
+                     "I fixed it, not Dana, and shipped it. I own it, not them, since May."):
+            with self.subTest(text=text):
+                self.assertEqual(rules(text, "form"), [])
+
+    def test_hard_part_twice(self):
+        text = "The hardest part was retries.\n\nThe interesting part\nis the ledger."
+        (detail,) = self.details(text)
+        self.assertIn('"The interesting part"', detail)
+
+    def test_lesson_endings_warn_on_the_first(self):
+        for text in ("What I took from it was patience.", "That is the real win.", "That's what\nmatters.",
+                     "The lesson was to test first.", "In the end it showed me that retries count."):
+            with self.subTest(text=text):
+                self.assertEqual(len(self.details(text)), 1)
+
+    def test_no_double_warning_and_wrapped_lines(self):
+        self.assertEqual(len(self.details("Your goal aligns with my work.")), 1)
+        self.assertEqual(len(self.details("I made it seamless at the intersection\nof two teams.")), 2)
+        self.assertEqual(self.details("It aligned with the audit and enhanced it.")[0].count(","), 1)
+
+    def test_questions_add_nothing(self):
+        text = ("## Which robust, crucial work was the hardest part, not the easiest?\nI built a ledger, not a UI.\n"
+                "## What was the hardest part, not the easiest?\nThe hardest part was refunds.")
+        self.assertEqual(rules(text, "form"), [])
+
+
 class CleanDraftTest(unittest.TestCase):
     def test_good_email_passes(self):
         self.assertEqual(rules(GOOD_EMAIL, "email"), [])

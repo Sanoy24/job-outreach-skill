@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 - Facts you give for application forms are now saved as short dated notes with any limit on their use, not as finished sentences, so each application is written fresh. An older `answers.md` works as it is and is not rewritten without your yes.
+- The message linter warns on a second "X, not Y" ending or "the hardest part" in one set, on endings that state a lesson, and on two or more AI words ("robust", "crucial"); the CV check warns on the AI words too.
 
 ## [3.4.1] - 2026-12-29
 

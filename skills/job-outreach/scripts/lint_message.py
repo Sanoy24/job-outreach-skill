@@ -16,6 +16,7 @@ from writing_rules import (
     TEMPLATE,
     Finding,
     ai_tell_findings,
+    ai_word_findings,
     banned_findings,
     excess_years_findings,
     filler_findings,
@@ -24,6 +25,7 @@ from writing_rules import (
     phrases,
     profile_years,
     render_report,
+    repeated_shape_findings,
     unsourced_numbers,
 )
 
@@ -152,7 +154,8 @@ def lint(text: str, channel: str, *, premium: bool = False, not_applied: bool = 
     findings += [Finding("warning", "template-phrase", f'sounds like a template: "{found}"')
                  for found in phrases(TEMPLATE, full)]
     findings += filler_findings(full)
-    findings += ai_tell_findings(full)
+    prose = f"{subject or ''}\n\n{body}"  # the subject is not part of the first paragraph
+    findings += ai_tell_findings(prose) + ai_word_findings(prose) + repeated_shape_findings(prose)
     if channel == "cover":
         findings += _cover_findings(full, body)
     if not_applied:

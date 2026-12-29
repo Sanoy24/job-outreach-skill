@@ -15,6 +15,7 @@ from ui import utf8_output
 from writing_rules import (
     TEMPLATE,
     Finding,
+    ai_word_findings,
     banned_findings,
     excess_years_findings,
     filler_findings,
@@ -179,7 +180,7 @@ def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, s
     findings = _structure_findings(lines) + _layout_findings(cv, lines) + _wording_findings(cv)
     findings += _length_findings(n_words, pages, max_pages)
     findings += _bullet_findings(bullets, experience_bullets(lines))
-    findings += filler_findings(cv) + banned_findings(cv)
+    findings += filler_findings(cv) + banned_findings(cv) + ai_word_findings(cv)
     findings += [Finding("warning", "template-phrase", f'"{found}"') for found in phrases(TEMPLATE, cv)]
     if master is not None:
         findings += [Finding("error", "unsourced-number", f'"{value}" is not in your master CV; numbers are never added')

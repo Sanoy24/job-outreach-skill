@@ -466,7 +466,7 @@ warning: questions: 2 questions; use one plain question or none
 | `followup` | under 60 words | warns on "just bumping this" |
 | `form` | none | bullet lists allowed |
 
-**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, and bump-only follow-ups.
+**Errors** (exit code 1): length limits, em dashes, bullet lists, banned phrases ("I'd love to", short-call asks, "passionate", "literally", "world-class"), a missing or unexpected subject, claiming an application with `--not-applied`, and claiming more years than the profile states (`--profile` for a local tracker, `--years N` for an online one). **Warnings**: template phrases, spaced dashes, more than one question, sentences over 30 words, asks in connection notes, bump-only follow-ups, and writing that reads as machine-made: stock phrases, two or more different AI words ("robust", "crucial"), a second "X, not Y" ending or "the hardest part", and a closing lesson. A `form` file is checked as one set.
 
 ## Intro script: does it fit the time?
 

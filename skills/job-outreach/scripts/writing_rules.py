@@ -40,6 +40,29 @@ AI_TELLS = [
     r"\bwhat (?:excites|draws|drew) me\b", r"\b(?:this|that|it|which) (?:experience )?taught me\b",
     r"\bever-(?:evolving|changing)\b", r"\bfast-evolving\b",
 ]
+# Endings that state a lesson instead of stopping at the fact.
+LESSONS = [
+    r"\bwhat I took (?:away )?from\b", r"\bthe (?:real |biggest |main )?lesson (?:was|is|here)\b",
+    r"\b(?:that|this|which)(?:['’]s| is| was) (?:the real win|what (?:really )?matters)\b",
+    r"\b(?:it|this|that|which) (?:really )?showed me that\b",
+]
+# Words that machine-written text leans on (Wikipedia, "Signs of AI writing"). One alone proves
+# nothing, so only two or more different ones warn. One pattern per word, with its forms.
+# Words already in AI_TELLS are left out, and so are "key" and "highlight" (ordinary in software).
+AI_WORDS = [
+    r"\badditionally\b", r"\bboast(?:s|ed|ing)?\b", r"\bbolster(?:s|ed|ing)?\b", r"\bcrucial(?:ly)?\b",
+    r"\bemphasi[sz](?:e|es|ed|ing)\b", r"\benduring\b", r"\benhanc(?:e|es|ed|ing|ements?)\b",
+    r"\bfoster(?:s|ed|ing)?\b", r"\bgarner(?:s|ed|ing)?\b", r"\binterplay\b",
+    r"\bintrica(?:te|tely|cy|cies)\b", r"\blandscapes?\b", r"\bmeticulous(?:ly)?\b", r"\bpivotal\b",
+    r"\brobust(?:ly|ness)?\b", r"\bshowcas(?:e|es|ed|ing)\b", r"\btapestr(?:y|ies)\b",
+    r"\bunderscor(?:e|es|ed|ing)\b", r"\bvibrant\b",
+    # "aligns with my" is in AI_TELLS.
+    r"\balign(?:(?:ed|ing) (?:(?:perfectly|closely|well) )?with|s? (?:(?:perfectly|closely|well) )?with(?! my\b))\b",
+]
+HARD_PART = (r"\bthe (?:(?:most )?(?:interesting|challenging|difficult)|hard(?:est)?|trick(?:y|iest))"
+             r" (?:part|bit)\b")
+# A sentence that ends on a contrast: "X, not Y."
+NOT_Y_ENDING = re.compile(r",\s+not\s+[^,;:]{1,60}?[.!?\"'”’)]*$", re.IGNORECASE)
 # Overused verbs: allowed, but a plainer word usually reads better.
 FILLER_SOFT = [r"\bspearhead(?:ed|ing)?\b", r"\bleverag(?:e|ed|ing)\b", r"\butiliz(?:e|ed|ing)\b"]
 YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
@@ -102,6 +125,11 @@ def phrases(patterns: Iterable[str], text: str) -> list[str]:
     return [m.group(0) for pattern in patterns for m in re.finditer(pattern, text, re.IGNORECASE)]
 
 
+def paragraphs(text: str) -> list[str]:
+    """Paragraphs and list items, each on one line, so a wrapped line does not hide a phrase."""
+    return [" ".join(p.split()) for p in re.split(r"\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)", text)]
+
+
 def banned_findings(text: str) -> list[Finding]:
     return [Finding("error", "banned-phrase", f'{label}: "{found}"')
             for pattern, label in BANNED for found in phrases([pattern], text)]
@@ -115,8 +143,37 @@ def filler_findings(text: str) -> list[Finding]:
 
 
 def ai_tell_findings(text: str) -> list[Finding]:
-    return [Finding("warning", "ai-tell", f'"{found}" reads as machine-written; say the plain fact')
-            for found in phrases(AI_TELLS, text)]
+    flat = "\n".join(paragraphs(text))
+    return ([Finding("warning", "ai-tell", f'"{found}" reads as machine-written; say the plain fact')
+             for found in phrases(AI_TELLS, flat)]
+            + [Finding("warning", "ai-tell", f'"{found}" states a lesson; stop at what happened')
+               for found in phrases(LESSONS, flat)])
+
+
+def ai_word_findings(text: str) -> list[Finding]:
+    flat = "\n".join(paragraphs(text))
+    found = [matches[0].lower() for pattern in AI_WORDS if (matches := phrases([pattern], flat))]
+    if len(found) < 2:
+        return []
+    return [Finding("warning", "ai-tell", f"words that read as machine-written together: {', '.join(found)}; "
+                                          "use plainer ones")]
+
+
+def repeated_shape_findings(text: str) -> list[Finding]:
+    """Sentence shapes that are fine once and read as machine-written from the second time."""
+    flat = paragraphs(text)
+    findings = []
+    contrasts = [s for p in flat for s in re.split(r"(?<=[.!?])\s+", p) if NOT_Y_ENDING.search(s)]
+    if len(contrasts) > 1:
+        quoted = "; ".join(f'"{s}"' for s in contrasts)
+        findings.append(Finding("warning", "ai-tell",
+                                f'{len(contrasts)} sentences end on "X, not Y"; keep one at most: {quoted}'))
+    hard = phrases([HARD_PART], "\n".join(flat))
+    if len(hard) > 1:
+        quoted = ", ".join(f'"{found}"' for found in hard)
+        findings.append(Finding("warning", "ai-tell", f"the same framing {len(hard)} times: {quoted}; "
+                                                      "say what happened"))
+    return findings
 
 
 def hedged_years_findings(text: str, advice: str) -> list[Finding]:

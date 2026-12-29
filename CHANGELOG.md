@@ -11,6 +11,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `recruiter_signs.py` reads a recruiter message and points out warning signs of a fake: fees or purchases up front, a move to a private chat, an email address that does not match the company, ID or bank details asked for early, no interview, crypto, and orders aimed at an AI. Finding none does not make a message safe.
 - `github_orgs.py` finds the GitHub organization of a company you watch, so you can look at its public code. It matches only on strong evidence (the company's own website, or the job board name together with the company name); otherwise it says no match or could not check, and shows what it saw as not confirmed. It writes nothing.
 - Fix something first: `fix_first.py` looks at a company's public code on GitHub and suggests at most three small open issues in your languages that nobody has taken, each with the reason and a rough size. It writes and sends nothing.
+- Ask to fix something first for a favourite company: the agent finds its public code, suggests a small issue, reads the project's rules before any code and stops if the project does not want such a change. You make, understand and open the pull request yourself; the link is saved in your tracker only after your yes.
 
 ## [3.1.0] - 2026-12-29
 

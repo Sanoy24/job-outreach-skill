@@ -23,6 +23,7 @@ For these requests, read the matching file and follow it exactly:
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
 | check a recruiter message or reply to one | `workflows/recruiter.md` |
+| fix something in a company's public code before applying there | `workflows/fix-first.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
 | fill in or submit an application form in the browser | `workflows/submit.md` |
 | connect a browser, or when a form needs one and there is none | `workflows/browser.md` |

@@ -97,6 +97,12 @@ class PdfTest(unittest.TestCase):
         self.assertEqual(pdf_writer.link_target("github.com/me."), "https://github.com/me")
         self.assertEqual(pdf_writer.link_target("https://x.dev"), "https://x.dev")
 
+    def test_slash_does_not_make_a_tool_name_a_link(self):
+        for word in ["Node.js/TypeScript", "Vue.js", "ASP.NET", "ASP.NET/C#"]:
+            self.assertIsNone(pdf_writer.link_target(word), word)
+        self.assertEqual(pdf_writer.link_target("https://example.com"), "https://example.com")
+        self.assertEqual(pdf_writer.link_target("example.com/path"), "https://example.com/path")
+
     def test_escaping(self):
         self.assertIn("(parens)", pdf_text(build("Uses (parens) and a back\\slash.", ".pdf")))
 

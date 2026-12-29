@@ -60,7 +60,9 @@ def link_target(word: str) -> str | None:
         return None
     host = word.split("://")[-1].split("/")[0]
     tld = host.rsplit(".", 1)[-1]
-    if m.group(1) or m.group(2) or "/" in word.split("://")[-1] or (tld in LINK_TLDS and tld.islower()):
+    # A bare name needs a lowercase ending, so "Node.js/TypeScript" and "ASP.NET/C#" stay text.
+    bare = tld.islower() and (tld in LINK_TLDS or ("/" in word and tld not in {"js", "ts"}))
+    if m.group(1) or m.group(2) or bare:
         return word if m.group(1) else "https://" + word
     return None
 

@@ -113,7 +113,7 @@ Hand it over as finished, and add one line: reading it once and changing a sente
 
 Write a finished answer to every question that anything on file can answer, ready to paste. The user should only have to copy, not write. Never hand back a question with "only you can answer this", a fill-in template or a list of prompts.
 
-**Look before asking.** For each question check, in this order: saved answers (`answers.md` in the tracker), the master CV, the Profile, the posting, the user's public repos. Read the whole master, projects and education included, not only the tailored CV.
+**Look before asking.** For each question check, in this order: saved answers (`answers.md` in the tracker), the master CV, the Profile, the posting, the user's public repos. Read the whole master, projects and education included, not only the tailored CV. Saved answers are facts, not wording to paste, finished sentences in an old file included. Obey each note's limit.
 
 **Then write it:**
 
@@ -163,7 +163,7 @@ python scripts/lint_message.py --channel form --profile <tracker>/profile.md --s
 
 Leave out `answers.md` if there is none. A salary figure is the one number that may have no source.
 
-**Save what the user tells you.** Any new fact (age they started, notice period, salary by country, a story) goes into `answers.md` in the tracker, or the Profile tab online, in the user's own meaning, with the date. Never ask for it again. Reuse the fact, but write the answer fresh for each company.
+**Save what the user tells you.** Any new fact (age they started, notice period, salary by country, a story) goes into `answers.md` in the tracker, or the Profile tab online, as a short note, not a sentence: date, fact in fragments, any limit on its use, numbers as digits. Example (made up): `2026-03-14 | wallet app; several processes; locks | only if asked`. Keep the user's own words only as a marked quote (`templates/TRACKER.md`). Never ask for a fact again. Reuse it, but write the sentence fresh each time. Never rewrite what a file already holds without a yes. You may offer once to turn old sentences into notes; a no is final, so note it.
 
 ## 7. Render and hand over
 

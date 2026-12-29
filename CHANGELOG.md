@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Facts you give for application forms are now saved as short dated notes with any limit on their use, not as finished sentences, so each application is written fresh. An older `answers.md` works as it is and is not rewritten without your yes.
+
 ## [3.4.1] - 2026-12-29
 
 ### Changed

@@ -95,8 +95,17 @@ Every true bullet of your career, from `cv.template.md`. Tailored CVs only ever 
 
 Facts you gave for application forms that are not on your CV, such as a salary figure or when you started coding, so you are never asked twice.
 
+Save each as a short note, not a finished sentence, so there is nothing to paste: date, fact in fragments, any limit on its use ("only if asked", "not for roles at X"). Numbers as digits. Keep your own words only as a marked quote, there for your meaning and tone, not to paste again. A made-up example:
+
+```
+- 2026-03-14 | wallet app; 3 processes wrote 1 balance; locks | only if asked
+  quote (meaning and tone, not to paste): "the locks were the fun part"
+```
+
+An older file with finished sentences works as it is: they are read as facts. It is never rewritten without your yes. The agent may offer once to turn it into notes; a no is final.
+
 - Local: `answers.md` in the tracker folder.
-- Online: extra rows in the Profile tab.
+- Online: extra rows in the Profile tab, one note per row, same parts.
 
 ## Companies (optional)
 

@@ -87,9 +87,9 @@ def of_their_kind(leads: list[Lead], folder: Path, also: list[str], notes: list[
     return kept, [f"Left out {total} {'role' if total == 1 else 'roles'} of other kinds of work ({kinds}{more})."]
 
 
-def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str]]) -> list[str]:
+def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str, str]]) -> list[str]:
     """Markdown lines on jobs the watched boards did not show before today.
-    Those jobs are also added to `fitting`, as (company, title, link)."""
+    Those jobs are also added to `fitting`, as (company, title, link, text)."""
     boards = read_companies(str(folder / "companies.csv"))
     if not boards:
         return []
@@ -130,7 +130,8 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str]
 
     new = sorted((lead for lead in leads if is_new(lead)), key=fetch_boards.rank)
     new, left_out = of_their_kind(new, folder, title, notes)
-    fitting += [(lead.posting.company, lead.posting.title, lead.posting.url) for lead in new]
+    fitting += [(lead.posting.company, lead.posting.title, lead.posting.url, lead.posting.description)
+                for lead in new]
     if len(history.days) == 1:
         notes.append("First check of these boards, so every open job counts as new.")
     if not new:
@@ -147,7 +148,7 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str]
 def run(folder: Path, today: date | None, get_json: GetJson, get_page: GetPage | None = None) -> int:
     today = today or brief.local_today(folder)
     found: list[str] = []
-    fitting: list[tuple[str, str, str]] = []
+    fitting: list[tuple[str, str, str, str]] = []
     if (folder / "companies.csv").exists():
         try:
             found = new_jobs(folder, get_json, fitting)

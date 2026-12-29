@@ -137,12 +137,52 @@ class BriefTest(unittest.TestCase):
     def again(self, data):
         return [(i["company"], i["role"], i["reason"]) for i in data["second_chances"]["items"]]
 
+    def years(self, count):
+        self.write("profile.md", f"Total professional experience in years: {count}\n")
+
+    def experience_closed(self, eligibility):
+        self.write("targets.csv", "Company,Role,Status,Close reason,Eligibility\n"
+                   f"Acme,Senior Developer,Closed,experience,\nAcme,Developer,To research,,{eligibility}\n")
+
     def test_company_closed_for_experience_comes_back_with_a_new_job(self):
-        self.closed("Acme,Senior Developer,Closed,Experience", "Acme,Developer,To research,")
+        self.years(4)
+        self.experience_closed('"pass. Remote, 3+ years"')
         data = self.data()
         self.assertEqual(self.again(data), [("Acme", "Developer", "experience")])
         self.assertEqual(data["jobs"]["items"], [])  # listed once
         self.assertIn("without your yes", self.run_main()[1])
+
+    def test_experience_needs_years_the_user_has(self):
+        self.years(4)
+        for said, back in (("requires 8 years", False), ("8+ years", False), ("3-6 years of experience", True),
+                           ("requires 3 years", True), ("pass. Remote", False), ("", False)):
+            self.experience_closed(f'"{said}"')
+            self.assertEqual(bool(self.again(self.data())), back, said)
+
+    def test_experience_stays_closed_when_the_users_years_are_unknown(self):
+        self.experience_closed("3+ years")
+        self.assertEqual(self.again(self.data()), [])
+
+    def test_experience_reads_the_years_in_a_new_posting(self):
+        self.closed("Acme,Senior Developer,Closed,experience", "Acme,Lead,Closed,role-filled")
+
+        def found(*texts):
+            postings = [("Acme", f"Job {n}", "", text) for n, text in enumerate(texts)]
+            return [i["role"] for i in brief.second_chances(brief.read_rows(str(self.folder / "targets.csv")),
+                                                            postings, date(2026, 12, 28), 4)]
+
+        self.assertEqual(found("You have 8+ years of experience.", "At least three years of experience."), ["Job 1"])
+        self.assertEqual(found("1+ years of Go. Minimum eight years of experience."), [])
+
+    def test_years_asked(self):
+        for text, asked in (("5+ yrs", 5), ("Experience: 3 to 5 years", 3), ("We are 10 years old.", None),
+                            ("Requires five years.\n2+ years of SQL", 5), ("", None)):
+            self.assertEqual(brief.years_asked(text), asked, text)
+
+    def test_close_date_is_said_when_saved(self):
+        self.write("targets.csv", "Company,Role,Status,Close reason,Close date\n"
+                   "Acme,A,Closed,timing,2026-11-02\nAcme,B,Ready,,\n")
+        self.assertIn("closed before on 2026-11-02:", self.data()["second_chances"]["items"][0]["text"])
 
     def test_no_job_no_second_chance(self):
         self.closed("Acme,Developer,Closed,role-filled")

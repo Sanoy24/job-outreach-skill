@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eligibility import candidate_from_profile
 from intro_script import check
+from posting_facts import sentences
 from shortlist import shortlist
 from still_alive import CHANGED, GONE, REPOSTED, GetPage, check_applications
 from tracker import (
@@ -37,6 +38,7 @@ from tracker import (
 )
 from ui import Ui, clean_record, display_width, truncate, utf8_output
 from web import GetJson
+from writing_rules import profile_years
 
 # Rough minutes by kind of work. A job's kind is its next step on the shortlist.
 MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "gone": 5, "apply": 30, "draft": 20, "check": 10}
@@ -50,6 +52,12 @@ SECTIONS = (("follow_ups", "Follow-ups due", 4), ("taken_down", "Posting taken d
             ("stuck", "Stuck: waiting, and the date has come or there is none", 2), ("second_chances", "Worth another look: closed before (nothing reopens without your yes)", 2),
             ("recordings", "Recordings", 1), ("jobs", "Jobs to work on", 3))
 MAX_WIDTH = 100
+NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+_COUNT = rf"(?:\d{{1,2}}|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
+# "5 years", "5+ yrs", "3-5 years": the first number is the least asked for.
+YEARS_ASKED = re.compile(rf"(?<![\d.])({_COUNT})\s*(\+|plus\b)?(?:\s*(?:-|\u2013|\u2014|to\b)\s*{_COUNT}\s*\+?)?"
+                         r"\s*(?:years?|yrs?)\b", re.IGNORECASE)
+REQUIREMENT = re.compile(r"\bexperience\b|\brequir|\bminimum\b|\bat least\b", re.IGNORECASE)
 
 
 def _flat(text: str) -> str:
@@ -169,30 +177,55 @@ def jobs(rows: list[dict[str, str]], today: date) -> list[dict]:
     return items
 
 
-def second_chances(rows: list[dict[str, str]], postings: Sequence[tuple[str, str, str]], today: date) -> list[dict]:
+def years_asked(text: str) -> int | None:
+    """The most years a job's text asks for, or None if it states none.
+
+    A number of years counts with a "+" or in a sentence about a requirement or experience.
+    """
+    found = []
+    for sentence in sentences(text):
+        for match in YEARS_ASKED.finditer(sentence):
+            if match.group(2) or REQUIREMENT.search(sentence):
+                count = match.group(1).lower()
+                found.append(int(count) if count.isdigit() else NUMBER_WORDS.index(count) + 1)
+    return max(found, default=None)
+
+
+def second_chances(rows: list[dict[str, str]], postings: Sequence[Sequence[str]], today: date,
+                   years: float | None = None) -> list[dict]:
     """A job at a company closed for a reason that can go away, one per company.
 
     The job is an open target on the shortlist, or one of `postings` (company, title, link) just found
-    on the boards. Never a company closed for location or turned down by the user, or one already in
-    progress. An older tracker has no close reasons, so it gets none.
+    on the boards, with the posting's text as a fourth value if it was read. Never a company closed for
+    location or turned down by the user, or one already in progress. After a close for experience, the
+    job must state years asked (in its Eligibility cell or posting) that are within `years`, the
+    user's own. An older tracker has no close reasons, so it gets none.
     """
-    closed: dict[str, str] = {}
+    closed: dict[str, tuple[str, str]] = {}  # company: (reason, close date or "")
     out: set[str] = set()
     for row in rows:
         company, status = normalize(row["Company"]), row["Status"].lower()
         reason = close_reason(row) if status == "closed" else ""
         if reason in REOPENABLE:
-            closed[company] = reason
+            if closed.get(company, ("",))[0] != "experience":  # the years still have to fit
+                closed[company] = reason, _flat(row.get("Close date", ""))
         elif reason in FINAL or status in APPLIED:
             out.add(company)
-    found = [(p.company, p.role, p.link) for p in shortlist(rows, today)[0]]
+    eligibility = {(r["Company"], r["Role"], r.get("Link", "")): r.get("Eligibility", "") for r in rows}
+    found = [(p.company, p.role, p.link, eligibility.get((p.company, p.role, p.link), ""))
+             for p in shortlist(rows, today)[0]]
     items = []
-    for company, role, link in [*found, *postings]:
+    for company, role, link, *text in [*found, *postings]:
         key = normalize(company)
         if key in closed and key not in out:
+            reason, day = closed[key]
+            if reason == "experience":
+                asked = years_asked(text[0] if text else "")
+                if years is None or asked is None or asked > years:
+                    continue
             out.add(key)
-            reason = closed[key]
-            items.append(_item(f"{company}: {role} - closed before: {CLOSE_REASONS[reason]}", "check", None, today,
+            when = f" on {day}" if parse_day(day) else ""
+            items.append(_item(f"{company}: {role} - closed before{when}: {CLOSE_REASONS[reason]}", "check", None, today,
                                company=_flat(company), role=_flat(role), link=_flat(link), reason=reason))
     return items
 
@@ -306,9 +339,9 @@ def last_next(folder: Path, today: date) -> list[dict]:
     return [_item(f"Last log's Next: {text}", "to-do", due, today, target="", waiting_for="")] if text else []
 
 
-def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = (),
+def build(folder: Path, today: date, postings: Sequence[Sequence[str]] = (),
           alive: Sequence[dict[str, str]] = ()) -> dict:
-    """`postings` are new jobs that fit, as (company, title, link); only the morning run has them.
+    """`postings` are new jobs that fit, as (company, title, link, text); only the morning run has them.
     `alive` is what still_alive.check_applications answered, if the postings were checked."""
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
@@ -319,7 +352,12 @@ def build(folder: Path, today: date, postings: Sequence[tuple[str, str, str]] = 
     todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
     if not (folder / "actions.csv").exists():
         todo = last_next(folder, today)  # one long text about many things, so never merged
-    again = second_chances(rows, postings, today)
+    profile = folder / "profile.md"
+    try:
+        years = profile_years(str(profile)) if profile.exists() else None
+    except (OSError, ValueError):
+        years = None
+    again = second_chances(rows, postings, today, years)
     again = [i for i in again if (normalize(i["company"]), normalize(i["role"])) not in recording]
     cap = next(cap for key, _, cap in SECTIONS if key == "second_chances")
     listed = {(i["company"], i["role"]) for i in again[:cap]}  # a job is listed once

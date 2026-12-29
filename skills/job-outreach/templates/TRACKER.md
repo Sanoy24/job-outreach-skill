@@ -36,7 +36,8 @@ One row per company and role.
 | Follow-up | Date to follow up (Sent + 5 days by default) |
 | Reply / notes | Form questions, what happened, why it was closed |
 | Ghost check | Optional. The ghost-job radar's verdict and reason, for example "! reposted once under a new ID" |
-| Close reason | For a Closed row: experience, role-filled, timing, location, no-reply, user-declined or other. The brief suggests another look only for the first three. Empty or missing means unknown, and is never suggested |
+| Close reason | For a Closed row: experience, role-filled, timing, location, no-reply, user-declined or other. The brief suggests another look only for the first three. Empty or missing means unknown, and is never suggested. After experience, only a job that states years you have (in the Profile) comes back |
+| Close date | For a Closed row: the day it was closed, YYYY-MM-DD |
 
 Tip: make Status a dropdown so you can filter by Ready and Sent.
 

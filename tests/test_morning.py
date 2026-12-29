@@ -17,9 +17,12 @@ TODAY = "2026-12-28"
 NS = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 
 
+DESCRIPTION = "Work from anywhere in the world."
+
+
 def jobs(*titles):
     return {"jobs": [{"id": t, "title": t, "jobUrl": f"https://jobs.example.com/{t}", "location": "Remote",
-                      "isRemote": True, "descriptionPlain": "Work from anywhere in the world."} for t in titles]}
+                      "isRemote": True, "descriptionPlain": DESCRIPTION} for t in titles]}
 
 
 class MorningTest(unittest.TestCase):
@@ -89,8 +92,10 @@ class MorningTest(unittest.TestCase):
 
     def test_a_closed_company_with_a_new_job_is_worth_another_look(self):
         self.write("targets.csv", "Company,Role,Status,Close reason\nAcme,Lead,Closed,experience\n")
+        self.write("profile.md", "Total professional experience in years: 4\n")
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
-        page = self.morning_run({"acme": ["Developer"]})[2]
+        with mock.patch(f"{__name__}.DESCRIPTION", "Work from anywhere in the world. 3+ years."):
+            page = self.morning_run({"acme": ["Developer"]})[2]
         self.assertIn("Worth another look", page)
         self.assertIn("Acme: Developer - closed before", page)
 

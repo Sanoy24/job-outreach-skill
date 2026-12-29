@@ -377,6 +377,7 @@ It points out:
 `node_modules`, git's stored objects, links and files over 2 MB are not read, and the output says which. Ordinary projects do some of these things, so read each line it points at. Finding nothing does not mean the code is safe. If you run a take-home at all, do it in a disposable virtual machine with none of your accounts or keys.
 
 It exits with code 0 when nothing is found, 1 when something is, and 2 when the path cannot be read. `--format json` gives the same as data. Many of the tricks are described in [Microsoft's write-up of fake interview malware](https://www.microsoft.com/en-us/security/blog/2026/03/11/contagious-interview-malware-delivered-through-fake-developer-job-interviews/).
+
 ## Recruiter signs: is this recruiter real?
 
 `recruiter_signs.py` reads a saved message from a recruiter and points out known signs of a fake: a fee or purchase up front, a move to Telegram, WhatsApp or a text chat, a sender address that does not match the company (a free mail address or a look-alike domain), ID or bank details asked for before an offer, a job with no interview, a crypto payment, and orders aimed at an AI. It sends and fetches nothing.

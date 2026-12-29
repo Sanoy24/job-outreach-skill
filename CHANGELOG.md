@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `recruiter_signs.py` reads a recruiter message and points out warning signs of a fake: fees or purchases up front, a move to a private chat, an email address that does not match the company, ID or bank details asked for early, no interview, crypto, and orders aimed at an AI. Finding none does not make a message safe.
+
 ## [3.1.0] - 2026-12-29
 
 ### Added

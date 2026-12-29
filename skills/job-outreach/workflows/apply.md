@@ -42,6 +42,14 @@ For each must-have, find the master CV bullet that proves it. Show the map in on
 
 Do not stop to ask about gaps. Finish the application without them, then list them in one line at the end ("Not on your CV: Kafka, on-call. Tell me if you have done either"). Add one only with a real answer, and add it to the master CV too. Never add a skill, tool or number to make a match.
 
+**A fix for this company.** If the target's "Reply / notes" has a `Fix:` line, check it right before drafting the letter or the answers:
+
+```
+python scripts/fix_first.py --pr <url> --format json
+```
+
+Use its `sentence`, once per letter or answer set, as one of the proofs; add nothing about the fix that the sentence does not say. It states what GitHub shows today, so never reuse an earlier one or call a fix merged yourself. `CLOSED`: leave it out. `UNCHECKED` (or no Python): ask the user or leave it out. When linting, save the sentence to `fix.txt` and add `--source fix.txt`.
+
 ## 3. Write the tailored CV
 
 Start from the master and change only what is listed here:

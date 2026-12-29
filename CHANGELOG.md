@@ -12,6 +12,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `github_orgs.py` finds the GitHub organization of a company you watch, so you can look at its public code. It matches only on strong evidence (the company's own website, or the job board name together with the company name); otherwise it says no match or could not check, and shows what it saw as not confirmed. It writes nothing.
 - Fix something first: `fix_first.py` looks at a company's public code on GitHub and suggests at most three small open issues in your languages that nobody has taken, each with the reason and a rough size. It writes and sends nothing.
 - Ask to fix something first for a favourite company: the agent finds its public code, suggests a small issue, reads the project's rules before any code and stops if the project does not want such a change. You make, understand and open the pull request yourself; the link is saved in your tracker only after your yes.
+- Once your fix is a pull request, applications and messages mention it in one sentence with the link, checked on GitHub right before writing: it says merged only when GitHub does (`fix_first.py --pr`).
 
 ## [3.1.0] - 2026-12-29
 

@@ -10,7 +10,7 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    python scripts/reply_rates.py --targets <tracker>/targets.csv [--since 7]
    ```
 
-   Rows whose Contact says "they wrote first" (a recruiter started them) are listed apart by the script and are in none of its counts except follow-ups due. By hand, do the same.
+   Rows whose Contact says "they wrote first" (a recruiter started them), and Replied or Interview rows with no Sent date, are listed apart by the script and are in none of its counts except follow-ups due. By hand, do the same.
 
    Count only what is in the tracker. If a number cannot be worked out from the data, say so instead of estimating.
 2. Report:

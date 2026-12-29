@@ -47,7 +47,7 @@ class Report:
     segments: list[Rate]
     proofs: list[Rate]
     channels: list[Rate]
-    inbound: list[str]  # rows a recruiter started, in none of the numbers above but overdue
+    inbound: list[str]  # rows the other side started, in none of the numbers above but overdue
 
 
 def was_sent(row: dict[str, str]) -> bool:
@@ -67,6 +67,12 @@ def got_interview(row: dict[str, str]) -> bool:
     return row["Status"].lower() == "interview" or (got_reply(row) and bool(INTERVIEW.search(row.get("Reply / notes", ""))))
 
 
+def wrote_first(row: dict[str, str]) -> bool:
+    """Marked in Contact, or answered with nothing sent: rows saved before the marker existed."""
+    unsent = not row.get("Sent") and row["Status"].lower() in ("replied", "interview")
+    return unsent or bool(INBOUND.search(row.get("Contact", "")))
+
+
 def rates(rows: list[dict[str, str]], name_of: Callable[[dict[str, str]], str]) -> list[Rate]:
     groups: dict[str, Rate] = {}
     for row in rows:
@@ -79,8 +85,8 @@ def rates(rows: list[dict[str, str]], name_of: Callable[[dict[str, str]], str]) 
 
 
 def build_report(rows: list[dict[str, str]], today: date, since_days: int | None = None) -> Report:
-    own = [row for row in rows if not INBOUND.search(row.get("Contact", ""))]
-    inbound = [row for row in rows if INBOUND.search(row.get("Contact", ""))]
+    own = [row for row in rows if not wrote_first(row)]
+    inbound = [row for row in rows if wrote_first(row)]
     sent = [row for row in own if was_sent(row)]
     if since_days is not None:
         start = today - timedelta(days=since_days)
@@ -118,7 +124,7 @@ def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
     if report.overdue:
         out.append(f"{ui.marker('warn')} {report.overdue} follow-up{'s' if report.overdue > 1 else ''} due")
     if report.inbound:
-        out += ["", f"Recruiters wrote first, not counted above ({len(report.inbound)}):",
+        out += ["", f"Recruiters wrote first (or nothing sent), not counted above ({len(report.inbound)}):",
                 *(f"  {line}" for line in report.inbound)]
     if not report.sent:
         return "\n".join([*out, "", "Nothing sent in this period, so there are no rates yet."])

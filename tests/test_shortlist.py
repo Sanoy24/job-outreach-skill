@@ -95,6 +95,14 @@ class ReplyRatesTest(unittest.TestCase):
         self.assertIn("G: Backend Engineer", rr.render_text(report, rr.Ui(io.StringIO()), None))
         self.assertEqual(rr.build_report([inbound], TODAY, since_days=5).inbound, [])
 
+    def test_answered_rows_with_nothing_sent_are_shown_apart(self):
+        unsent = [row("G", status="Replied"), row("H", status="Interview", Sent="")]
+        report = rr.build_report([*self.ROWS, *unsent], TODAY)
+        self.assertEqual((report.found, report.sent, report.replied, report.interviews), (6, 4, 2, 1))
+        self.assertEqual(report.inbound, ["G: Backend Engineer (Replied)", "H: Backend Engineer (Interview)"])
+        dated = rr.build_report([row("I", status="Replied", Sent="2026-12-10")], TODAY)
+        self.assertEqual((dated.sent, dated.replied, dated.inbound), (1, 1, []))
+
     def test_percentage_only_with_enough_sent(self):
         self.assertIn("too few", rr.render_text(rr.build_report(self.ROWS, TODAY), rr.Ui(io.StringIO()), None))
         many = [row(str(i), status="Replied" if i < 3 else "Sent", Sent="2026-12-10") for i in range(12)]

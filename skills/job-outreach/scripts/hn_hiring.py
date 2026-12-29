@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eligibility
 from tracker import Tracked, normalize, normalize_url, read_tracked
 from ui import strip_control_chars, utf8_output
 from web import FetchError, GetJson, fetch_json, http_get_json
@@ -46,6 +47,7 @@ class Post:
     queries: list[str] = field(default_factory=list)
     tracked_company: bool = False
     text: str = ""
+    fact: str = ""  # what the company itself answered, from the Hiring facts table
 
 
 # ---------- inputs ----------
@@ -154,9 +156,25 @@ def collect(get_json: GetJson, thread: Thread, queries: list[str], *, require: S
     return sorted(posts.values(), key=lambda p: (len(p.queries), p.posted), reverse=True)
 
 
+def apply_hiring_facts(posts: list[Post], facts: list[dict[str, str]],
+                       country: str) -> tuple[list[Post], list[str]]:
+    """Note each company's own answer on its posts; returns the posts to show and why the others are hidden."""
+    keep: list[Post] = []
+    hidden: list[str] = []
+    for post in posts:
+        # A post has no eligibility verdict of its own, so only the fact can rule it out.
+        verdict = eligibility.apply_facts(eligibility.Verdict(eligibility.UNCLEAR, ""), facts, post.company, country)
+        post.fact = verdict.fact
+        if verdict.verdict == eligibility.NOT_ELIGIBLE:
+            hidden.append(verdict.fact)
+        else:
+            keep.append(post)
+    return keep, list(dict.fromkeys(hidden))
+
+
 # ---------- output ----------
 
-FIELDS = ["company", "headline", "posted", "url", "queries", "tracked_company", "author", "id"]
+FIELDS = ["company", "headline", "posted", "url", "queries", "tracked_company", "author", "id", "fact"]
 
 
 def render(posts: list[Post], thread: Thread, fmt: str, full: bool) -> str:
@@ -180,6 +198,8 @@ def render(posts: list[Post], thread: Thread, fmt: str, full: bool) -> str:
         flag = "  [company already tracked]" if p.tracked_company else ""
         lines.append(f"{p.posted}  {p.headline}{flag}")
         lines.append(f"            matched: {', '.join(p.queries)}")
+        if p.fact:
+            lines.append(f"            {strip_control_chars(p.fact)}")
         lines.append(f"            {p.url}")
         if full:
             lines += [f"            | {line}" for line in p.text.splitlines()]
@@ -192,7 +212,8 @@ def render(posts: list[Post], thread: Thread, fmt: str, full: bool) -> str:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description='Search the HN "Who is hiring?" thread.')
     ap.add_argument("--query", action="append", default=[], help="search query (repeatable)")
-    ap.add_argument("--profile", help='profile.md with an HN "Who is hiring" queries list')
+    ap.add_argument("--profile", help='profile.md with an HN "Who is hiring" queries list; '
+                                      "hiring_facts.csv beside it is applied")
     ap.add_argument("--targets", help="Targets CSV; posts already tracked are skipped")
     ap.add_argument("--require", action="append", default=[], help="post must contain this (repeatable, all)")
     ap.add_argument("--exclude", action="append", default=[], help="drop posts containing this (repeatable)")
@@ -211,7 +232,10 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
     try:
         queries = list(args.query) + (read_profile_queries(args.profile) if args.profile else [])
         tracked: Tracked = read_tracked(args.targets) if args.targets else (set(), set())
-    except OSError as exc:
+        facts = eligibility.facts_beside(args.profile) if args.profile else []
+        # The country is needed only to apply facts, so a profile without one still searches when there are none.
+        country = eligibility.candidate_from_profile(args.profile).country if facts else ""
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     queries = list(dict.fromkeys(q for q in queries if q.strip()))
@@ -226,6 +250,9 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
     except FetchError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    posts, hidden = apply_hiring_facts(posts, facts, country)
+    for note in hidden:
+        print(f"hidden: {strip_control_chars(note)}", file=sys.stderr)
     print(render(posts, thread, args.format, args.full))
     print(f"Ran {len(queries)} quer{'y' if len(queries) == 1 else 'ies'} on {thread.title}.", file=sys.stderr)
     return 0

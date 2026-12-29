@@ -129,6 +129,14 @@ class HiringFactsTest(unittest.TestCase):
         self.assertEqual([f["Source"] for f in found], ["careers page", "old email"])
         self.assertEqual(tracker.company_facts(facts, "Bolt", "Kenya"), [])
 
+    def test_a_board_slug_matches_the_company_name_but_not_a_longer_one(self):
+        fact = {"Company": "Acme Inc", "Country": "Kenya", "Date": "2026-12-20"}
+        for name in ("acme-inc", "ACME, Inc.", "acme_inc"):
+            self.assertEqual(tracker.company_facts([fact], name, "Kenya"), [fact], name)
+        short = {**fact, "Company": "Acme"}
+        for name in ("Acme Robotics", "acme-robotics"):
+            self.assertEqual(tracker.company_facts([short], name, "Kenya"), [], name)
+
     def test_adding_a_fact_creates_the_table_and_keeps_old_rows(self):
         first = {"Company": "Acme", "Country": "Kenya", "Hires": "No",
                  "Source": "email from their recruiter at Acme, 2026-12-20", "Date": "2026-12-20"}

@@ -136,13 +136,14 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
         notes.append("First check of these boards, so every open job counts as new.")
     if not new:
         return notes + ["No new jobs."] + left_out
+    warnings = [_flat(line) for line in fetch_boards.injection_notes(new)]  # the jobs counted but not listed too
     for lead in new[:NEW_SHOWN]:
         p = lead.posting
         parts = [f"{p.company}: {p.title}", p.location, lead.eligibility.verdict if lead.eligibility else ""]
         notes.append(f"- {' | '.join(_flat(part) for part in parts if part)} <{_flat(p.url)}>")
     if len(new) > NEW_SHOWN:
         notes.append(f"- +{len(new) - NEW_SHOWN} more")
-    return notes + left_out
+    return notes + warnings + left_out
 
 
 def fetched_once(get_json: GetJson) -> GetJson:

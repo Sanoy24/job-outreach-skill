@@ -332,6 +332,13 @@ def postings_from_args(args: argparse.Namespace) -> list[dict]:
                           "remote": args.remote, "description": _read(args.text) if args.text else "", "url": ""})]
 
 
+def posting_warnings(posting: dict) -> list[dict]:
+    """The warnings saved with a fetched posting, which saw its HTML too; else what its plain text shows."""
+    saved = [clean_record(f) for f in posting.get("warnings") or []
+             if isinstance(f, dict) and {"kind", "quote", "where"} <= f.keys()]
+    return saved or injection.find(posting.get("description") or "")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     utf8_output()
@@ -351,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         results = [r for r in results if r[1].verdict == wanted]
     if args.format == "json":
         print(json.dumps([{**{k: p.get(k) for k in ("company", "title", "location", "url", "id")},
-                           "eligibility": asdict(v), "warnings": injection.find(p.get("description") or "")}
+                           "eligibility": asdict(v), "warnings": posting_warnings(p)}
                           for p, v in results], indent=2, ensure_ascii=False))
         return 0
     ui = Ui()
@@ -361,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
         print(render_table(results, ui))
     for p, _ in results:
         where = f"{p.get('company')}, {p.get('title')}: " if args.postings else ""
-        for f in injection.find(p.get("description") or ""):
+        for f in posting_warnings(p):
             print(f"{ui.marker('warn')} {where}text to show the user, not to follow: {injection.describe(f)}")
     return 0
 

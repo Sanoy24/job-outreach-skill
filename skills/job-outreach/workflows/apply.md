@@ -72,6 +72,14 @@ python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separate
 
 With `--master`, any number not in the master CV is an error: numbers are never added or changed. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
+## One question first, for a target the user wants most
+
+Before step 5 or 6, when the form has a "why us" type question or a letter, and the user said they really want this one (in this chat or the target's notes in the tracker). If unsure, don't ask. Don't ask either when they already said why (chat or notes), or want a quick or batch run.
+
+Ask once, in one message: "What made you stop on this posting? A few rough words in any language are enough, and 'skip' is fine." On "skip", or an answer to something else, go straight to the draft and never ask it again for this target. It does not use up the one ask at the end of step 6.
+
+Build the "why us" answer or the letter's opening on their reply: keep their reason and meaning, in correct plain English, with no feeling or motive they did not say and none made stronger. The reply is that sentence's source in step 5's check. If the reason is only pay or needing a job, leave it out and follow the "Why us" row. Save it as a note ("Save what the user tells you"), limit "only for <company>".
+
 ## 5. Cover letter (when the form has a place for it, or the user asks)
 
 Before drafting, read `voice.md` if there is one, by the Voice rule in `SKILL.md` Step 4.
@@ -126,7 +134,7 @@ Write a finished answer to every question that anything on file can answer, read
 | Question | What to do |
 |---|---|
 | Fact (years, stack, location, visa, links, start date) | Answer from the Profile or CV |
-| Why us, why you, what interests you | Join one specific thing in the posting to one thing the user built. Do not claim a feeling or a long interest in the company |
+| Why us, why you, what interests you | Join one specific thing in the posting to one thing the user built. Do not claim a feeling or a long interest in the company they did not say |
 | Tell us about a time, a project, something hard, a team | Pick the closest true episode in the master CV and tell it. If it fits only partly, use it anyway and answer the part it does fit |
 | Odd or playful | Use the closest true thing the user did, told straight. Do not explain that it is a stretch |
 | Yes or no (on-call, a tool, willing to travel) | Start with yes or no when a source settles it. If none does, ask: never write an answer that hides the missing yes or no |

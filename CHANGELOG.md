@@ -9,6 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - An optional `voice.md` in your tracker: drafts take rhythm, sentence length, word choice and formality from your own short texts or writing you like, never facts and never your spelling mistakes. Setup offers it once.
 
 ### Changed
+- For a job you say you really want, you get one question before the letter or "why us" answer is drafted, and your reason shapes it. A few rough words in any language will do, or "skip".
 - Facts you give for application forms are now saved as short dated notes with any limit on their use, not as finished sentences, so each application is written fresh. An older `answers.md` works as it is and is not rewritten without your yes.
 - Cover letters, form answers and messages now get one short edit pass between the draft and the linter: cut what adds no fact, add none and lose none.
 - The message linter warns on a second "X, not Y" ending or "the hardest part" in one set, on endings that state a lesson, and on two or more AI words ("robust", "crucial"); the CV check warns on the AI words too.

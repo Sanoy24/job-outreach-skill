@@ -82,7 +82,7 @@ If something is not in the tracker, treat it as not done.
 
 ## Facts allowed in messages
 
-Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Look in all of those first, then write around it. Ask the user only when the draft cannot be finished truthfully without it, and only once: save the answer in the tracker.
+Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Look in all of those first, then write around it. Ask the user only when the draft cannot be finished truthfully without it, and only once (one exception: the question for a target they want most, `workflows/apply.md`): save the answer in the tracker.
 - Never inflate years of experience. Use the exact number in the profile, with no "about", "around", "almost" or "nearly" in front of it.
 - Check any number the public can verify (downloads, stars, users, traffic) before using it. If the live figure is lower than the profile, leave the number out and tell the user to update the profile.
 - Never claim leadership, titles or results the profile does not state.

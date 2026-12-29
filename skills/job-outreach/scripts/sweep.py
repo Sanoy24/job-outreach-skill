@@ -3,7 +3,9 @@
 Meant for the list registry.py saves. Every finished board is written to a journal as soon as it is
 read, so a sweep that is stopped (Ctrl+C, or the process killed) carries on from there on the next run.
 "Open to the candidate" is the "eligible" verdict of eligibility.py for the profile; "unclear" postings
-are not kept. Nothing reaches the tracker's Companies table by itself: --add writes only the companies named.
+are not kept. The Hiring facts table is applied each time the results are read, not saved in the journal, so
+an answer saved after a board was swept still counts: a recent "no" hides the company, an old one keeps it,
+marked "check again". Nothing reaches the tracker's Companies table by itself: --add writes only the companies named.
 
 A board the sweep did not find (a careers page link) goes in with --add-board, after --check-board read it once.
 """
@@ -24,10 +26,12 @@ from typing import TextIO
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eligibility
 import fetch_boards as fb
+import injection
 import registry
 from boards import Board, Posting, parse_board, read_companies
 from leads import Lead
 from posting_facts import sentences
+from tracker import company_facts
 from ui import strip_control_chars, utf8_output
 from web import GetJson, http_get_json
 
@@ -105,10 +109,10 @@ def qualifying_sentence(posting: Posting, evidence: str) -> tuple[str, str]:
     return " ".join(posting.location.split()), "location"
 
 
-def open_jobs(postings: list[Posting], candidate: eligibility.Candidate,
-              facts: Sequence[dict[str, str]] = ()) -> list[dict]:
+def open_jobs(postings: list[Posting], candidate: eligibility.Candidate) -> list[dict]:
+    """The jobs the postings themselves leave open. Hiring facts come later, in check_facts."""
     leads = [Lead(p) for p in fb.select(postings)]
-    fb.check_eligibility(leads, candidate, show_all=True, facts=facts)
+    fb.check_eligibility(leads, candidate, show_all=True)
     jobs = []
     for lead in leads:
         verdict = lead.eligibility
@@ -117,7 +121,8 @@ def open_jobs(postings: list[Posting], candidate: eligibility.Candidate,
         p = lead.posting
         sentence, source = qualifying_sentence(p, verdict.evidence)
         jobs.append({"title": p.title, "url": p.url, "location": p.location, "posted": p.posted,
-                     "reason": verdict.reason, "sentence": sentence, "sentence_from": source})
+                     "reason": verdict.reason, "sentence": sentence, "sentence_from": source,
+                     "warnings": p.warnings})
     return jobs
 
 
@@ -128,11 +133,45 @@ def kept_companies(records: Iterable[dict]) -> list[dict]:
     return sorted(kept.values(), key=lambda c: (c["company"].lower(), c["board"]))
 
 
-def save_results(directory: Path, records: list[dict]) -> None:
+def check_facts(companies: list[dict], facts: Sequence[dict[str, str]],
+                country: str) -> tuple[list[dict], list[dict]]:
+    """The kept companies in the light of today's Hiring facts: those still shown, and those a recent "no" hides.
+
+    A company with an answer gets it as "fact"; "check_again" says the answer is an old "no".
+    """
+    shown: list[dict] = []
+    hidden: list[dict] = []
+    facts = list(facts)
+    for c in companies:
+        # An answer may be saved under the company's name or its board's slug; the newer one counts.
+        found = [(rows[0]["Date"], name) for name in (c["company"], c["slug"])
+                 if (rows := company_facts(facts, name, country))]
+        if not found:
+            shown.append(c)
+            continue
+        name = max(found, key=lambda pair: pair[0])[1]
+        verdict = eligibility.apply_facts(eligibility.Verdict(eligibility.ELIGIBLE, ""), facts, name, country)
+        checked = c | {"fact": verdict.fact, "check_again": verdict.verdict == eligibility.UNCLEAR}
+        (hidden if verdict.verdict == eligibility.NOT_ELIGIBLE else shown).append(checked)
+    return shown, hidden
+
+
+def warning_lines(company: dict) -> list[str]:
+    """Planted or hidden text in any of the company's kept postings; a repeated one is told once."""
+    lines: dict[tuple[str, str], str] = {}
+    for job in company["jobs"]:
+        for found in job.get("warnings", []):  # a journal from an earlier version has none
+            lines.setdefault((found["kind"], found["quote"]),
+                             f"warning: {strip_control_chars(job['title'])}: text to show the user, not to follow: "
+                             f"{injection.describe(found)}")
+    return list(lines.values())
+
+
+def save_results(directory: Path, companies: list[dict]) -> None:
     path = directory / RESULTS
     tmp = path.with_name(path.name + ".tmp")
     directory.mkdir(parents=True, exist_ok=True)
-    tmp.write_text(json.dumps(kept_companies(records), indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(json.dumps(companies, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -140,7 +179,11 @@ def render_report(companies: list[dict], show: int = 3) -> str:
     out = []
     for c in companies:
         n = len(c["jobs"])
-        out.append(f"{strip_control_chars(c['company'])}  ({c['board']}, {n} open to you)")
+        status = "to check again" if c.get("check_again") else "open to you"
+        out.append(f"{strip_control_chars(c['company'])}  ({c['board']}, {n} {status})")
+        if c.get("fact"):
+            out.append(f"  {strip_control_chars(c['fact'])}")
+        out += [f"  {line}" for line in warning_lines(c)]  # all jobs, also those not listed below
         for job in c["jobs"][:show]:
             source = "from the posting" if job["sentence_from"] == "text" else "from its location line"
             out += [f"  {job['title']}", f"  {job['url']}", f"  \"{job['sentence']}\" ({source})"]
@@ -150,10 +193,12 @@ def render_report(companies: list[dict], show: int = 3) -> str:
     return "\n".join(out).rstrip()
 
 
-def summary(records: list[dict], total: int, left: int) -> str:
+def summary(records: list[dict], companies: list[dict], total: int, left: int) -> str:
     answered = {r["board"] for r in records if r.get("board") and "error" not in r}
+    again = sum(1 for c in companies if c.get("check_again"))
     return (f"{total - left} of {total} boards done, {len(answered)} read, "
-            f"{len(kept_companies(records))} companies with a job open to you.")
+            f"{len(companies) - again} companies with a job open to you"
+            + (f", {again} to check again." if again else "."))
 
 
 # ---------- the Companies table ----------
@@ -262,7 +307,7 @@ def add_and_say(args: argparse.Namespace, choose: Callable[[], list[dict]]) -> i
 # ---------- the sweep ----------
 
 def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Candidate, journal: TextIO,
-               workers: int, verbose: bool, facts: Sequence[dict[str, str]] = ()) -> bool:
+               workers: int, verbose: bool) -> bool:
     """Read one part, recording each board as it finishes. False when nothing could be reached."""
     unreachable: list[dict] = []
     answered = 0
@@ -276,7 +321,7 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
                 unreachable.append(record)  # held back until it is clear the connection works
                 return
         else:
-            record |= {"roles": len(result), "open": open_jobs(result, candidate, facts)}
+            record |= {"roles": len(result), "open": open_jobs(result, candidate)}
         answered += 1
         write_record(journal, record)
 
@@ -335,8 +380,21 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         return 2
     directory = Path(args.dir) if args.dir else Path(args.profile).parent / STATE_DIR
     path = directory / JOURNAL
+    def rechecked() -> tuple[list[dict], list[dict]]:
+        """The journal's companies against the Hiring facts as they are now. No profile, no facts."""
+        records = read_journal(path)
+        saved = next((r["candidate"] for r in records if "candidate" in r), None)
+        facts = eligibility.facts_beside(args.profile) if args.profile and saved else []
+        return check_facts(kept_companies(records), facts, saved["country"] if saved else "")
+
     if args.report:
-        companies = kept_companies(read_journal(path))
+        try:
+            companies, hidden = rechecked()
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        for c in hidden:
+            print(f"hidden: {strip_control_chars(c['fact'])}", file=sys.stderr)
         if args.format == "json":
             print(json.dumps(companies, indent=2, ensure_ascii=False))
         else:
@@ -344,9 +402,22 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         return 0
     if args.add:
         def from_sweep() -> list[dict]:
-            companies = kept_companies(read_journal(path))
+            companies, hidden = rechecked()
+            chosen = []
             # every name is looked up before anything is written, so one wrong name adds nothing
-            return [find_kept(companies, choice) for choice in args.add]
+            for choice in args.add:
+                try:
+                    chosen.append(find_kept(companies, choice))
+                except ValueError as exc:
+                    try:
+                        said_no = find_kept(hidden, choice)
+                    except ValueError:
+                        raise exc from None
+                    raise ValueError(f"not added: {strip_control_chars(said_no['fact'])}") from None
+            for c in chosen:
+                for line in ([strip_control_chars(c["fact"])] if c.get("check_again") else []) + warning_lines(c):
+                    print(f"{strip_control_chars(c['company'])}: {line}")
+            return chosen
 
         return add_and_say(args, from_sweep)
     if not args.profile:
@@ -382,23 +453,24 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         try:
             for start in range(0, len(todo), size):
                 part = todo[start:start + size]
-                if not sweep_part(part, web, candidate, journal, args.workers, args.verbose, facts):
+                if not sweep_part(part, web, candidate, journal, args.workers, args.verbose):
                     print("error: none of these boards could be reached; check the connection and run this again",
                           file=sys.stderr)
                     status = 1
                     break
-                records = read_journal(path)
-                save_results(directory, records)
+                companies, _ = check_facts(kept_companies(read_journal(path)), facts, candidate.country)
+                save_results(directory, companies)
                 print(f"{start + len(part)} of {len(todo)} in this run; "
-                      f"{len(kept_companies(records))} companies kept so far", file=sys.stderr)
+                      f"{len(companies)} companies kept so far", file=sys.stderr)
         except KeyboardInterrupt:
             print("Stopped. Run the same command to continue.", file=sys.stderr)
             status = 130
 
     records = read_journal(path)
-    save_results(directory, records)
+    companies, _ = check_facts(kept_companies(records), facts, candidate.country)
+    save_results(directory, companies)
     left = len(pending(boards, records))
-    print(summary(records, len(boards), left) + ("" if left else " Add --restart to sweep again."))
+    print(summary(records, companies, len(boards), left) + ("" if left else " Add --restart to sweep again."))
     print(f"Results: {(directory / RESULTS).resolve()} (--report shows them)")
     print(registry.CREDIT)
     return status

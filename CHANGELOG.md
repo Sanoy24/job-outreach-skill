@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Changed
+- The board sweep's `--report` and `--add` apply hiring facts saved after the sweep, keep a company with an old "no" marked "check again", and show planted or hidden text in kept postings (run `--restart` once for boards already swept).
 - A saved hiring fact now matches the company however its name is separated ("Acme Inc" matches the `acme-inc` job board), and `hn_hiring.py --profile` applies your hiring facts: a company's recent "no" hides its post and says why.
 - Recruiter check: a visa fee that will be reimbursed, or equipment from a vendor the company pays, no longer counts as a warning sign; rows a recruiter started are listed apart from your reply rate; a Closed scam row no longer hides a real posting with the same company and role.
 - A company you closed for experience is worth another look only when a new job asks for years you have; closing a target now saves the date.

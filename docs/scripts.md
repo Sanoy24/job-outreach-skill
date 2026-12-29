@@ -23,6 +23,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`injection.py`](#injection-check-is-this-text-trying-to-steer-your-agent) | Is this text trying to steer my agent? |
 | [`take_home_check.py`](#take-home-check-look-before-you-open-the-code) | Does this take-home code carry a known trick? |
+| [`recruiter_signs.py`](#recruiter-signs-is-this-recruiter-real) | Does this recruiter message look like a scam? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
 | [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
@@ -376,6 +377,17 @@ It points out:
 `node_modules`, git's stored objects, links and files over 2 MB are not read, and the output says which. Ordinary projects do some of these things, so read each line it points at. Finding nothing does not mean the code is safe. If you run a take-home at all, do it in a disposable virtual machine with none of your accounts or keys.
 
 It exits with code 0 when nothing is found, 1 when something is, and 2 when the path cannot be read. `--format json` gives the same as data. Many of the tricks are described in [Microsoft's write-up of fake interview malware](https://www.microsoft.com/en-us/security/blog/2026/03/11/contagious-interview-malware-delivered-through-fake-developer-job-interviews/).
+## Recruiter signs: is this recruiter real?
+
+`recruiter_signs.py` reads a saved message from a recruiter and points out known signs of a fake: a fee or purchase up front, a move to Telegram, WhatsApp or a text chat, a sender address that does not match the company (a free mail address or a look-alike domain), ID or bank details asked for before an offer, a job with no interview, a crypto payment, and orders aimed at an AI. It sends and fetches nothing.
+
+```text
+$ python skills/job-outreach/scripts/recruiter_signs.py --message message.txt --from hr@brightloom-careers.example --company Brightloom
+! private_chat: "Message our hiring manager on Telegram." - Scammers move the talk to a private chat or text messages, away from company email.
+! name_mismatch: "Brightloom writing from hr@brightloom-careers.example" - The sender's address does not match the company named, so check with the company on its own site.
+```
+
+`--message -` reads stdin, `--format json` gives the same as data, and the exit code is 0 whether or not anything is found. The address check needs both `--from` and `--company`. These are patterns in English, so "No known warning signs found" does not make a message safe.
 
 ## Message linter
 

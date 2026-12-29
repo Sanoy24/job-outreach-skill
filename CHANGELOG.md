@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Recruiter check: it looks up when the sender's domain was registered, no longer makes up a location for the eligibility check when the message states none, and creates `actions.csv` in an older tracker that lacks it, after your yes.
+
 ## [3.3.0] - 2026-12-29
 
 ### Changed

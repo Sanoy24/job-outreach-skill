@@ -59,6 +59,8 @@ Do not fill a gap from memory or a guess. If the tracker has the company already
 
 Search as Step 3 of SKILL.md and `workflows/people.md` say: at most 8 searches and page loads, LinkedIn through search results only, profile links only if they appeared in a result.
 
+**The sender's domain first.** When the address is not on a free mail provider, look up its registration record before searching: `https://rdap.org/domain/<domain>` (it does not count toward the 8). Say when it was registered and by which registrar; a domain registered in the last few months is worth saying, not a verdict. The record shows who registered it only rarely, so it does not prove whose domain it is. If the lookup fails, say so.
+
 A second independent source is required. The message, the sender's signature, links and profile are their own claims. Two pages that copy the same text count once.
 
 - **Company real**: its own site, found by search, and a source it does not control, such as a business registry or a news story. Check that the site and the sender's domain are the same company, not a look-alike.
@@ -73,10 +75,10 @@ Without a second source, write "not verified". Never call the person or the comp
 Run the eligibility gate (Step 1 in SKILL.md) on the location rules that are known, from the posting if one was found, else from the message:
 
 ```
-python scripts/eligibility.py --profile <tracker>/profile.md --location "<as stated>" --text <file> --company "<company>"
+python scripts/eligibility.py --profile <tracker>/profile.md [--location "<as stated>"] --text <file> --company "<company>"
 ```
 
-If nothing is stated, the verdict is "? not stated": ask in the reply. A rule that comes only from the message is what they say, not verified.
+Pass `--location` only with a location they stated; never make one up. Without it the script reads the message alone, and if nothing is stated the verdict is "? location not stated": ask in the reply. A rule that comes only from the message is what they say, not verified.
 
 If it fails, say why and draft no reply, unless the user asks for a short decline.
 
@@ -144,6 +146,8 @@ Show what will change, then stop. Write only after the user says yes, following 
 **Warning sign found.** Log it so it is not answered later by mistake: a new row is Status = Closed, Close reason = other, and Reply / notes starts with "! warning sign:", the sign and its quote. On an existing row, change only Reply / notes, starting the same way: a fake can use a real company's name, so it is not that company's reply. Add no follow-up. The Actions row is to check with the company, through its own site, that this person works there. Reopen only if the user says so.
 
 **Log**: one row (Date, What happened, Lessons / decisions).
+
+**No `actions.csv`** (an older tracker): show it as a new file in the changes, with the header from `templates/actions.csv` and the row below, and create it with the other writes after the yes. In an online tracker, add an Actions tab with the same columns.
 
 **Actions**: with no warning sign, "Send the reply to [Person]", Target = the company, Due = today. When the user says it was sent: set Done, and for a new row Status = Sent, Sent = today, Follow-up = today + 5 days (an existing row keeps Replied or Interview); then add "Follow up with [Person]" with Due = the follow-up date (today + 5 days), and set the row's Follow-up to it.
 

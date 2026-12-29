@@ -23,7 +23,7 @@ If the user already gave CVs (attached, pasted or as file paths), go straight to
 Otherwise send one message, and nothing else:
 
 > Send me your CV. If you have more than one version, send them all and I'll combine them. A LinkedIn PDF export works too.
-> I'll keep everything in this folder: `<full path>/job-outreach-tracker/`. Say "online" if you'd rather use a spreadsheet.
+> I'll keep everything in this folder: `<full path>/job-outreach-tracker/`, plus a one-line note at `~/.job-outreach-tracker` with that path, so other sessions find it. Say "online" if you'd rather use a spreadsheet, or "no note" to skip the note.
 
 Fill in the real path. Use the folder the session was opened in. Only if that is the home folder itself, a temporary or system folder, or a software project unrelated to the job search, use `~/job-outreach-tracker/` and say why in a few words.
 
@@ -71,7 +71,7 @@ Rules:
 
 Write everything after that reply, without asking again:
 
-- **Local:** create `job-outreach-tracker/` in the folder chosen in step 2 (if step 2's message was skipped, choose by the same rule and say the full path in the step 4 message) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv`, `actions.csv`, `hiring_facts.csv` and `companies.csv` copied from the templates. Then write the tracker's full path to `~/.job-outreach-tracker`, so sessions in other folders find it.
+- **Local:** create `job-outreach-tracker/` in the folder chosen in step 2 (if step 2's message was skipped, choose by the same rule and say the full path in the step 4 message) with `profile.md` from `profile.template.md` (drop its first paragraph), `cv.md`, and `targets.csv`, `log.csv`, `actions.csv`, `hiring_facts.csv` and `companies.csv` copied from the templates. Then write the tracker's full path to `~/.job-outreach-tracker` (one line, nothing else), so sessions in other folders find it, unless the user said "no note". Never write anything else outside the tracker folder.
 - **Online:** create a spreadsheet or database named exactly "Job outreach tracker" with tabs Profile (columns Field, Value), Targets, Log, Actions, Hiring facts and Companies, using the columns in `templates/TRACKER.md`, plus a document named "Job outreach CV".
 
 The user's own CV files are never edited, moved or deleted.

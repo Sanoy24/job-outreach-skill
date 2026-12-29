@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- `hn_hiring.py` checks every post for text aimed at an AI or hidden in it, and shows it as a warning to read, not follow (anyone can post in that thread). Setup now names the `~/.job-outreach-tracker` note before writing it, and you can say "no note".
+
 ## [3.4.0] - 2026-12-29
 
 ### Added

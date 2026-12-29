@@ -169,6 +169,23 @@ The size is small, medium or unknown, from labels, or else from the length of th
 
 It uses GitHub's public API without a token, which allows 60 requests an hour; at the limit it stops and shows what it has. It writes and sends nothing: commenting on the issue and opening the pull request are yours. `--format json` gives `suggestions` and `notes`.
 
+Once you have opened the pull request, `--pr` asks GitHub what became of it, and writes the sentence for your application:
+
+```bash
+python skills/job-outreach/scripts/fix_first.py --pr https://github.com/<owner>/<name>/pull/<number> --format json
+```
+
+It gives `url`, `state`, `title`, `merged_at`, `reason` and `sentence`. It cannot be combined with `--org` or `--repo`.
+
+| `state` | Meaning | `sentence` |
+|---|---|---|
+| `MERGED` | GitHub's merged flag is set | `My fix to <owner>/<name>, "<title>", was merged: <url>` |
+| `OPEN` | Open, not merged | `My fix to <owner>/<name>, "<title>", is open and not merged yet: <url>` |
+| `CLOSED` | Closed without merging | empty: leave it out |
+| `UNCHECKED` | Not a github.com pull request link, not found, rate limit or network trouble | empty: ask, or leave it out |
+
+A title with text aimed at an AI is left out of the sentence. The tracker never records "merged": it is looked up each time.
+
 ## Morning run: the brief every day
 
 `morning.py` checks the boards you watch and the postings of your open applications, writes today's brief to `briefs/YYYY-MM-DD.md` in your tracker, and can do that every day. It needs a local tracker. Nothing is sent. To set it up by asking your agent, see the [morning brief workflow](../skills/job-outreach/workflows/morning.md).

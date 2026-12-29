@@ -152,6 +152,7 @@ Writing rules:
 - The question must not ask something the posting or the eligibility check already answered.
 - Also follow any extra writing rules in the profile.
 - Read it aloud. If it sounds like a template, rewrite it.
+- Then run the edit pass in `workflows/apply.md` step 6, once.
 
 Check every draft with this skill's message linter before showing it (if Python is available). Save the draft to a temporary file. Email drafts start with a `Subject:` line.
 

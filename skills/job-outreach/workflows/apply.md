@@ -89,7 +89,7 @@ Then the swap test: replace the company's name with a competitor's. If the lette
 
 Every claim about the user must come from the master CV or the Profile. No invented backstory or color, even when it sounds plausible: "support had been refunding them by hand", "the problem I spent the most time on", "most of what I have done for two years" are inventions unless the master says so. Claims about the company come from the posting.
 
-Before linting, list each sentence that says something about the user next to the master CV line it comes from, and delete or rewrite any sentence without one. Then lint with the sources, so any number not found in them is an error:
+Run the edit pass (step 6). Then, before linting, list each sentence that says something about the user next to the master CV line it comes from, and delete or rewrite any sentence without one. Then lint with the sources, so any number not found in them is an error:
 
 ```
 python scripts/lint_message.py --channel cover --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> cover-letter.md
@@ -140,14 +140,19 @@ Never invent an event, person, number, date, motive or feeling to fill a hole. T
 
 The one-page version (`--page hiring.md`, then `render.py`) is only offered, when the form has a spare upload or link field or the company asks about contracts, pay or hours. Add it after the user says yes, and never publish it for them. Its work authorization section stays only if the posting asks or the user needs no sponsorship there; otherwise delete it before rendering.
 
-**Make it sound like a person:**
+**Edit pass** (letters, form answers and messages): go over the finished draft once, as a separate pass, before linting.
 
-- The first sentence answers the question. No restating it, no warm-up.
-- One concrete thing per answer: what it was, what the user did, what happened. 2 to 4 sentences unless the form sets a length.
-- Stop when the answer is done. No lesson, moral or link back to the company at the end.
-- No groups of three for rhythm, no "not just X but Y", no "at the intersection of", no words like seamless, robust, delve, thrive or resonate.
-- Do not open two answers the same way or use the same project for every answer.
-- Swap test: if another candidate could paste it unchanged, it is too vague. Rewrite it.
+- Make the first sentence answer the question, or carry the match.
+- Keep a sentence only if it adds a fact about the user, the job or their work. The greeting, thanks, sign-off and one question stay.
+- Go straight to what happened: cut set-ups ("The hardest part was"), closing lessons and links back to the company tacked onto the end.
+- Name the one or two things that matter.
+- In answers, tell one concrete thing: what it was, what the user did, what happened. 2 to 4 sentences unless the form sets a length.
+- Across a set, open and build each answer differently, and spread them over different projects.
+- Swap test: rewrite what another candidate could paste unchanged.
+- Keep every fact worth having and add no fact, number, feeling or cause. Where a detail is missing, leave the sentence plain or put it in the one ask.
+
+Before (made up): "Great question. The hardest part was duplicate orders at Tallowby, a bakery supplier. Retried payments created two orders, so I added a unique request ID, and duplicates fell from 30 a week to none. It taught me that details matter."
+After: "At Tallowby, a bakery supplier, retried payments created duplicate orders. I added a unique request ID, and duplicates fell from 30 a week to none."
 
 **A video or voice answer:** write a short spoken script in `intro.md`, next to the CV, laid out like `templates/intro.template.md`. First the fixed part from the master CV (who the user is, what they build, one concrete result), then the company part: one specific thing in the posting joined to one thing the user built, as in the "Why us" row. Plain spoken sentences, numbers as digits, and every number and name listed under Sources. Never invent a fact. Then check it, fix what it flags and show the script:
 

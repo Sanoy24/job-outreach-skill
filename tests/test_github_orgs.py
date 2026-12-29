@@ -13,8 +13,8 @@ import github_orgs as go
 from boards import Board
 
 
-def org(login, name="", blog="", repos=4):
-    return {"login": login, "name": name, "blog": blog, "public_repos": repos,
+def org(login, name="", blog="", repos=4, verified=False):
+    return {"login": login, "name": name, "blog": blog, "public_repos": repos, "is_verified": verified,
             "html_url": f"https://github.com/{login}"}
 
 
@@ -67,10 +67,23 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(len(api.urls), 1)
 
     def test_website_on_the_company_domain(self):
-        api = GitHub(org("quillfern-hq", "Quill Fern Engineering", "https://www.quillfern.example"))
+        api = GitHub(org("quillfern-hq", "Quill Fern Engineering", "https://www.quillfern.example",
+                         verified=True))
         result = go.find_org("Quillfern", api, domain="quillfern.example")
         self.assertEqual((result["answer"], result["org"]), (go.MATCHED, "quillfern-hq"))
         self.assertIn("quillfern.example", result["evidence"])
+
+    def test_unverified_website_on_the_domain_is_not_sure(self):
+        api = GitHub(org("quillfern-hq", "Quillfern", "quillfern.example"))
+        result = go.find_org("Quillfern", api, domain="quillfern.example")
+        self.assertEqual((result["answer"], result["org"], result["url"]), (go.NOT_SURE, "", ""))
+        self.assertIn("not verified", result["evidence"])
+        self.assertEqual([c["org"] for c in result["candidates"]], ["quillfern-hq"])
+
+    def test_verified_org_beats_an_unverified_copy(self):
+        api = GitHub(org("qf-copy", "Quillfern", "quillfern.example"),
+                     org("qf-real", "Tools", "quillfern.example", verified=True))
+        self.assertEqual(go.find_org("Quillfern", api, domain="quillfern.example")["org"], "qf-real")
 
     def test_same_name_wrong_org_is_left_out(self):
         api = GitHub(org("quillfern", "Quillfern", "https://quillfern-bakery.example"))
@@ -100,10 +113,10 @@ class MatchTest(unittest.TestCase):
 
     def test_two_orgs_on_the_domain(self):
         site = "quillfern.example"
-        api = GitHub(org("qf-one", "Tools", site), org("qf-two", "Games", site))
+        api = GitHub(org("qf-one", "Tools", site, verified=True), org("qf-two", "Games", site, verified=True))
         result = go.find_org("Quillfern", api, domain=site)
         self.assertEqual((result["answer"], len(result["candidates"])), (go.NO_MATCH, 2))
-        api = GitHub(org("qf-one", "Tools", site), org("qf-main", "Quillfern", site))
+        api = GitHub(org("qf-one", "Tools", site, verified=True), org("qf-main", "Quillfern", site, verified=True))
         self.assertEqual(go.find_org("Quillfern", api, domain=site)["org"], "qf-main")
 
     def test_few_requests(self):
@@ -175,6 +188,15 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([r["answer"] for r in json.loads(out)], [go.MATCHED])
         self.assertEqual((list(self.dir.iterdir()), path.read_bytes()), ([path], before))
+
+    def test_domain_column_is_used_and_optional(self):
+        path = self.dir / "companies.csv"
+        api = GitHub(org("qf", "Quillfern", "quillfern.example", verified=True))
+        for text, answer in (("company,board,domain\nQuillfern,ashby:quillfern,quillfern.example\n", go.MATCHED),
+                             ("company,board\nQuillfern,ashby:quillfern\n", go.NO_MATCH)):
+            path.write_text(text, encoding="utf-8")
+            code, out, _ = self.run_main("--tracker", str(self.dir), "--format", "json", get_json=api)
+            self.assertEqual((code, json.loads(out)[0]["answer"]), (0, answer), text)
 
     def test_text_output(self):
         code, out, _ = self.run_main("--company", "Quillfern", get_json=GitHub(org("qf", "Quillfern")))

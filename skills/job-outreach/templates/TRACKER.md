@@ -105,3 +105,4 @@ Job boards to watch, for the board fetch script.
 |---|---|
 | company | Company name |
 | board | Careers URL (Ashby, Greenhouse or Lever) or `ats:slug` |
+| domain | Optional: the company's own website domain, e.g. `acme.example`. Used to find its GitHub organization |

@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+- A GitHub organization now needs GitHub's verified mark to be matched by website (else "not sure"), `companies.csv` takes an optional `domain` column, and the fix-first monthly limit counts merged and closed fixes too.
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Find the GitHub organization of a watched company, leaving it out rather than guessing.
 
-A company gets one of three answers:
+A company gets one of four answers:
 
   MATCHED    one organization passes a rule below
   NO_MATCH   no looked-at organization does; those seen are listed as "not confirmed"
+  NOT_SURE   an organization's website is on the company's domain, but GitHub has not verified that it
+             owns the domain (anyone can type any website into a profile), and no rule matches
   UNCHECKED  GitHub could not be read (network, rate limit, odd reply); nothing is concluded
 
 Rules. An organization matches when either is true:
 
-  1. Domain: the company's domain is known (--domain) and the organization's website is on exactly that
+  1. Domain: the company's domain is known (--domain, or the domain column of companies.csv), GitHub
+     marks the organization as verified (is_verified), and its website is on exactly that
      host ("www." ignored). A subdomain or another ending (.io for .com) is not the same host, and sites
      anyone can have a page on (github.io, linkedin.com, ...) never count. If several organizations
      pass, the one whose login is the board slug or whose name is the company's is taken; if that
@@ -30,6 +33,7 @@ Everything GitHub returns was written by others: it is shown as data and never f
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -49,7 +53,7 @@ USER_AGENT = "job-outreach-github-orgs"
 TIMEOUT = 30
 MAX_CANDIDATES = 3
 
-MATCHED, NO_MATCH, UNCHECKED = "MATCHED", "NO_MATCH", "UNCHECKED"
+MATCHED, NO_MATCH, NOT_SURE, UNCHECKED = "MATCHED", "NO_MATCH", "NOT_SURE", "UNCHECKED"
 RATE_LIMITED = "GitHub's rate limit was hit; try again in an hour"
 NOT_TRIED = "not tried: " + RATE_LIMITED
 
@@ -110,7 +114,8 @@ def _get_org(get_json: GetJson, login: str) -> dict | None:
     repos = data.get("public_repos")
     return {"org": login, "name": _line(data.get("name")),
             "url": url if url.startswith("https://github.com/") else f"https://github.com/{login}",
-            "website": _line(data.get("blog")), "public_repos": repos if isinstance(repos, int) else None}
+            "website": _line(data.get("blog")), "verified": data.get("is_verified") is True,
+            "public_repos": repos if isinstance(repos, int) else None}
 
 
 def _search(get_json: GetJson, company: str) -> list[str]:
@@ -128,8 +133,8 @@ def _evidence(org: dict, company: str, slugs: set[str], domain: str) -> str:
     site = _own_site(org["website"])
     same_name = name_key(org["name"]) == name_key(company) != ""
     same_slug = org["org"].casefold() in slugs
-    if domain and site == domain:
-        return f"its website is on {domain}"
+    if domain and site == domain and org["verified"]:
+        return f"its website is on {domain} and GitHub marks the organization as verified"
     if same_slug and same_name and not (domain and site and not _within(site, domain) and not _within(domain, site)):
         return f"its login is the job board slug ({org['org']}) and its name is {org['name']}"
     return ""
@@ -181,6 +186,11 @@ def find_org(company: str, get_json: GetJson, slugs: Sequence[str] = (), domain:
         passing = [o for o in passing if preferred(o)] or passing
     if len(passing) == 1:
         return _result(company, MATCHED, _evidence(passing[0], company, wanted, domain), passing[0])
+    unverified = [o["org"] for o in seen if domain and _own_site(o["website"]) == domain and not o["verified"]]
+    if not passing and unverified:
+        why = (f"the website of {', '.join(unverified)} is on {domain}, "
+               "but GitHub has not verified that it owns the domain")
+        return _result(company, NOT_SURE, why, candidates=seen)
     if passing:
         why = "more than one organization fits, so none is picked"
     elif not seen:
@@ -192,7 +202,19 @@ def find_org(company: str, get_json: GetJson, slugs: Sequence[str] = (), domain:
     return _result(company, NO_MATCH, why, candidates=seen)
 
 
-def find_orgs(boards: Sequence[Board], get_json: GetJson | None = None) -> list[dict[str, Any]]:
+def read_domains(path: str) -> dict[str, str]:
+    """The optional domain column of companies.csv, by company name key; a company's first one counts."""
+    domains: dict[str, str] = {}
+    with Path(path).open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            key, domain = name_key(row.get("company") or ""), _own_site(row.get("domain") or "")
+            if key and domain:
+                domains.setdefault(key, domain)
+    return domains
+
+
+def find_orgs(boards: Sequence[Board], get_json: GetJson | None = None,
+              domains: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """One answer per watched company (several boards of one company count once), in file order."""
     get_json = get_json or (lambda url: http_get_json(url, USER_AGENT, TIMEOUT))
     companies: dict[str, tuple[str, list[str]]] = {}
@@ -201,7 +223,8 @@ def find_orgs(boards: Sequence[Board], get_json: GetJson | None = None) -> list[
     results: list[dict[str, Any]] = []
     limited = False
     for company, slugs in companies.values():
-        result = _result(company, UNCHECKED, NOT_TRIED) if limited else find_org(company, get_json, slugs)
+        domain = (domains or {}).get(name_key(company), "")
+        result = _result(company, UNCHECKED, NOT_TRIED) if limited else find_org(company, get_json, slugs, domain)
         limited = limited or result["evidence"] == RATE_LIMITED
         results.append(result)
     return results
@@ -209,8 +232,8 @@ def find_orgs(boards: Sequence[Board], get_json: GetJson | None = None) -> list[
 
 # ---------- output ----------
 
-MARK = {MATCHED: "ok", NO_MATCH: "no", UNCHECKED: "unclear"}
-LABEL = {MATCHED: "matched", NO_MATCH: "no match", UNCHECKED: "could not check"}
+MARK = {MATCHED: "ok", NO_MATCH: "no", NOT_SURE: "unclear", UNCHECKED: "unclear"}
+LABEL = {MATCHED: "matched", NO_MATCH: "no match", NOT_SURE: "not sure", UNCHECKED: "could not check"}
 
 
 def render_text(results: list[dict[str, Any]], ui: Ui) -> str:
@@ -247,7 +270,8 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         ap.error("--domain goes with --company")
     try:
         if args.company is None:
-            results = find_orgs(read_companies(str(Path(args.tracker) / "companies.csv")), get_json)
+            table = str(Path(args.tracker) / "companies.csv")
+            results = find_orgs(read_companies(table), get_json, read_domains(table))
         else:
             company = _line(args.company)
             if not name_key(company):

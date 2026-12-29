@@ -186,6 +186,8 @@ It gives `url`, `state`, `title`, `merged_at`, `reason` and `sentence`. It canno
 
 A title with text aimed at an AI is left out of the sentence. The tracker never records "merged": it is looked up each time.
 
+`fix_first.py --count --tracker <folder>` lists the fixes opened this month, from the `Fix:` notes in `targets.csv`. Merged and closed ones count too. It reads no network.
+
 ## Morning run: the brief every day
 
 `morning.py` checks the boards you watch and the postings of your open applications, writes today's brief to `briefs/YYYY-MM-DD.md` in your tracker, and can do that every day. It needs a local tracker. Nothing is sent. To set it up by asking your agent, see the [morning brief workflow](../skills/job-outreach/workflows/morning.md).
@@ -374,14 +376,14 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 
 ## GitHub organizations: where is a company's public code?
 
-`github_orgs.py` finds the GitHub organization of each company in your `companies.csv`, or of one company. It takes an organization only when its website is on the company's domain (`--domain`), or when its login is the job board name and its name is the company's. A name alone is not enough: then it says no match and lists what it saw as not confirmed.
+`github_orgs.py` finds the GitHub organization of each company in your `companies.csv`, or of one company. It takes an organization only when its website is on the company's domain and GitHub marks it as verified, or when its login is the job board name and its name is the company's. A name alone is not enough: then it says no match and lists what it saw as not confirmed. A website on the company's domain without GitHub's verified mark is "not sure", since anyone can type any website into a profile.
 
 ```bash
 python skills/job-outreach/scripts/github_orgs.py --tracker <folder>
 python skills/job-outreach/scripts/github_orgs.py --company Acme --domain acme.example
 ```
 
-`companies.csv` holds no domain, so `--tracker` uses the board name rule only. It reads GitHub's public API without a token, which allows about 60 requests an hour; when the limit is hit it stops and says could not check, which never means there is no organization. It writes nothing. `--format json` gives the same as data.
+The domain comes from `--domain`, or with `--tracker` from the optional `domain` column of `companies.csv`; a company without one is matched by the board name rule only. It reads GitHub's public API without a token, which allows about 60 requests an hour; when the limit is hit it stops and says could not check, which never means there is no organization. It writes nothing. `--format json` gives the same as data.
 
 ## Form reader: what does the application ask for?
 

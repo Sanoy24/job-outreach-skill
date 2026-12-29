@@ -500,6 +500,8 @@ python scripts/tracker.py --tracker <folder> --add-fact --company Acme --country
 
 `--pays` is optional. It creates `hiring_facts.csv` if needed and refuses a row without a source or a date.
 
+`--export-facts <out.csv>` writes the facts whose source is a public link to a new file, says what it dropped and sends nothing. To share them, see [CONTRIBUTING.md](../CONTRIBUTING.md#proposing-shared-hiring-facts).
+
 ## Reply rates: what is working?
 
 `reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.

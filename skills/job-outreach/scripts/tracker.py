@@ -9,6 +9,10 @@ Or to save one hiring fact to hiring_facts.csv, also only after the user's yes:
 
     python scripts/tracker.py --tracker <folder> --add-fact --company Acme --country Kenya --hires no \
         --source "email from their recruiter at Acme" --date 2026-12-20 [--pays "contractor invoice"]
+
+Or to write the facts others can use to a new file, to propose by hand (CONTRIBUTING.md); nothing is sent:
+
+    python scripts/tracker.py --tracker <folder> --export-facts <out.csv>
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from ui import clean_record, utf8_output
 
@@ -154,6 +158,13 @@ def read_actions(path: str | Path, done: bool = False) -> list[dict[str, str]]:
 
 FACT_REQUIRED = ["Company", "Country", "Hires", "Source", "Date"]
 FACT_COLUMNS = ["Company", "Country", "Hires", "Pays how", "Source", "Date"]
+SHARED_COLUMNS = [*FACT_COLUMNS, "Proof"]
+SHARED_FACTS = Path(__file__).resolve().parent.parent / "data" / "shared_hiring_facts.csv"
+# Words that show an answer came to someone privately, and hosts only their owner can open.
+PRIVATE_WORDS = re.compile(r"(?<![a-z])(recruiters?|e-?mail(s|ed|ing)?|messag(e|es|ed|ing)|call(s|ed|ing)?|"
+                           r"dms?|inbox|chat)(?![a-z])")
+PRIVATE_HOSTS = ("mail.google.com", "docs.google.com", "drive.google.com", "outlook.live.com", "outlook.office.com",
+                 "slack.com", "discord.com", "teams.microsoft.com", "t.me", "wa.me", "web.whatsapp.com")
 
 
 def _fact_problems(row: dict[str, str]) -> list[str]:
@@ -193,10 +204,86 @@ def read_hiring_facts(path: str | Path) -> tuple[list[dict[str, str]], list[dict
 
 
 def company_facts(facts: list[dict[str, str]], company: str, country: str) -> list[dict[str, str]]:
-    """The facts about one company and country, newest first. Names are compared by company_key."""
+    """The facts about one company and country: your own newest first, then shared ones, newest first.
+
+    Names are compared by company_key.
+    """
     wanted = (company_key(company), normalize(country))
     found = [fact for fact in facts if (company_key(fact["Company"]), normalize(fact["Country"])) == wanted]
-    return sorted(found, key=lambda fact: fact["Date"], reverse=True)
+    return sorted(found, key=lambda fact: (not fact.get("Shared"), fact["Date"]), reverse=True)
+
+
+def is_public_url(text: str) -> bool:
+    """Whether the whole text is one web link that anyone could open, judged from the link alone."""
+    if not re.fullmatch(r"https?://\S+", text or "", re.IGNORECASE):
+        return False
+    try:
+        parts = urlsplit(text)
+        host = (parts.hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    if parts.username is not None or not re.search(r"\.[a-z]{2,}$", host) or host.endswith((".local", ".internal")):
+        return False
+    return not any(host == private or host.endswith(f".{private}") for private in PRIVATE_HOSTS)
+
+
+def _unshareable(row: dict[str, str]) -> str:
+    """Why a fact must not be shared, or "". It errs on the side of keeping a fact to yourself."""
+    problems = _fact_problems(row)
+    if problems:
+        return ", ".join(problems)
+    if not is_public_url(row["Source"]) or (row.get("Proof") and not is_public_url(row["Proof"])):
+        return "the proof is not just a public web link"
+    text = unquote(" ".join(value for value in row.values() if value)).lower()
+    if "@" in text:
+        return 'it has an "@", as in an email address or a handle'
+    if found := PRIVATE_WORDS.search(text):
+        return f'it says "{found.group()}", which suggests a private message or a person'
+    if "linkedin.com/in/" in text:
+        return "it links to a person's profile"
+    return ""
+
+
+def read_shared_facts(path: str | Path = SHARED_FACTS) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """The shared list as (facts, skipped), each fact marked "Shared" with its "Proof" link.
+
+    It is other people's text, so a row an export would not write is skipped, with the reason under "Problem".
+    """
+    facts, skipped = read_hiring_facts(path)
+    shared = []
+    for fact in facts:
+        problem = _unshareable(fact)
+        if problem:
+            skipped.append({**fact, "Problem": problem})
+        else:
+            shared.append({**fact, "Proof": fact.get("Proof") or fact["Source"], "Shared": "yes"})
+    return shared, skipped
+
+
+def export_facts(table: str | Path, out: str | Path) -> tuple[list[dict[str, str]], list[tuple[dict[str, str], str]]]:
+    """Write the facts that can be shared to a new file, in the shared list's columns.
+
+    Returns the rows written and the (row, reason) pairs left out. With nothing to write, no file is made.
+    An existing file is never overwritten: FileExistsError.
+    """
+    if Path(out).exists():
+        raise FileExistsError(f"{out} already exists; name a new file")
+    kept, dropped = [], []
+    for row in _read_fact_rows(table)[1]:
+        if not any(row.values()):
+            continue
+        reason = _unshareable(row)
+        if reason:
+            dropped.append((row, reason))
+        else:
+            kept.append({**{column: row.get(column, "") for column in FACT_COLUMNS},
+                         "Hires": row["Hires"].lower(), "Proof": row["Source"]})
+    if kept:
+        with Path(out).open("x", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, SHARED_COLUMNS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(kept)
+    return kept, dropped
 
 
 def split_next(text: str) -> list[str]:
@@ -265,13 +352,33 @@ def _append(path: Path, fields: list[str], columns: list[str], rows: list[dict[s
         writer.writerows(rows)
 
 
+def _export(table: Path, out: Path) -> int:
+    try:
+        kept, dropped = export_facts(table, out)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for row, reason in dropped:
+        print(f"dropped: {row['Company'] or '(no company)'}, {row['Country'] or '(no country)'}: {reason}")
+    if not kept:
+        print("No fact can be shared, so no file was written. A shared fact needs a date and a public link as Source.")
+        return 0
+    print(f"Wrote {len(kept)} fact(s) to {out.resolve()}. Nothing was sent.")
+    print("Read every row: it must be about the company only, and its link must show the answer to anyone.")
+    print('To propose them, follow "Proposing shared hiring facts" in CONTRIBUTING.md: add the rows to '
+          "skills/job-outreach/data/shared_hiring_facts.csv in your fork and open a pull request.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description='Move the last log row\'s "Next" text into the Actions table, '
-                                             "or save one hiring fact.")
+                                             "save one hiring fact, or export facts to share.")
     ap.add_argument("--tracker", required=True, help="the local tracker folder")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--move", action="store_true", help="write the rows (only after the user agrees)")
     mode.add_argument("--add-fact", action="store_true", help="save one hiring fact (only after the user agrees)")
+    mode.add_argument("--export-facts", metavar="OUT.CSV",
+                      help="write the hiring facts others can use to a new file; nothing is sent")
     for column in FACT_COLUMNS:
         ap.add_argument(f"--{column.split()[0].lower()}", default="", help=f"with --add-fact: {column}")
     args = ap.parse_args(argv)
@@ -285,6 +392,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"Saved 1 hiring fact to {facts.resolve()}.")
         return 0
+    if args.export_facts:
+        return _export(Path(args.tracker) / "hiring_facts.csv", Path(args.export_facts))
     table = Path(args.tracker) / "actions.csv"
     try:
         rows = propose_actions(args.tracker)

@@ -6,6 +6,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "job-outreach" / "scripts"))
@@ -392,6 +393,51 @@ class HiringFactsTest(unittest.TestCase):
             code, out, err = self.run_cli(tmp)
             self.assertEqual((code, json.loads(out)[0]["eligibility"]["verdict"]), (0, NO))
             self.assertIn("skipped a row for Globex", err)
+
+
+class SharedFactsTest(unittest.TestCase):
+    TODAY = date(2030, 6, 1)
+
+    def shared(self, hires, day="2030-05-01", company="Acme"):
+        url = "https://acme.example/careers"
+        return {"Company": company, "Country": "Ethiopia", "Hires": hires, "Source": url, "Proof": url, "Date": day,
+                "Shared": "yes"}
+
+    def apply(self, facts, location="Remote", text="Work from anywhere in the world."):
+        verdict = el.check(el.Candidate("Ethiopia"), location, text, True)
+        return el.apply_facts(verdict, facts, "Acme", "Ethiopia", self.TODAY)
+
+    def test_a_shared_no_is_unclear_and_shown_as_shared(self):
+        for day in ("2030-05-01", "2020-01-01"):
+            v = self.apply([self.shared("no", day)])
+            self.assertEqual(v.verdict, UNCLEAR)
+            for part in ("? check: shared fact says no", "shared by others, not verified by you", day,
+                         "https://acme.example/careers"):
+                self.assertIn(part, v.fact)
+
+    def test_a_shared_yes_changes_no_verdict(self):
+        v = self.apply([self.shared("yes")], "Remote (US)", "")
+        self.assertEqual(v.verdict, NO)
+        self.assertIn("not verified by you", v.reason)
+
+    def test_your_own_fact_wins_whatever_the_dates(self):
+        own = {"Company": "Acme", "Country": "Ethiopia", "Hires": "yes", "Source": "careers page", "Date": "2020-01-01"}
+        v = self.apply([self.shared("no"), own])
+        self.assertEqual(v.verdict, OK)
+        self.assertNotIn("shared", v.fact)
+
+    def test_the_shared_list_is_read_beside_your_own(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = Path(tmp) / "shared.csv"
+            shared.write_text("Company,Country,Hires,Pays how,Source,Date,Proof\n"
+                              "Acme,Ethiopia,no,,https://acme.example/jobs,2030-05-01,\n"
+                              "Bolt,Ethiopia,no,,a recruiter email,2030-05-01,\n", encoding="utf-8")
+            read = el.read_shared_facts
+            err = io.StringIO()
+            with patch.object(el, "read_shared_facts", lambda: read(shared)), redirect_stderr(err):
+                facts = el.facts_beside(str(Path(tmp) / "profile.md"))
+        self.assertEqual([(f["Company"], f["Proof"]) for f in facts], [("Acme", "https://acme.example/jobs")])
+        self.assertIn("skipped a row for Bolt", err.getvalue())
 
 
 class ParseUtcTest(unittest.TestCase):

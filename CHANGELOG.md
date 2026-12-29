@@ -5,6 +5,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Added
+- Shared hiring facts: `tracker.py --export-facts` writes your publicly proven facts to propose by pull request, and facts in the shared list are shown as not verified by you; a shared "no" marks a posting unclear and never hides it or overrides your own answer.
 - The weekly review asks "What did you finish this week?" (skippable), saves the answer in your tracker's Log and proposes at most two master CV lines from it, adding them only after your yes.
 - `/job-outreach:pitch`: for a company with no posting that fits you, one sourced need from its public work, one proof of yours, the person to write to and a short linted message that you send.
 

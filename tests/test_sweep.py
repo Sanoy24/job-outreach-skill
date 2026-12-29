@@ -141,6 +141,18 @@ class SweepTest(unittest.TestCase):
         self.assertIn("check again: ", out)
         self.assertIn("added: Open Co", out)
 
+    def test_your_own_answer_beats_a_newer_shared_one_under_the_slug(self):
+        fact = {"Country": "Ethiopia", "Source": "https://acme.example/jobs"}
+        own = {**fact, "Company": "Acme Labs", "Hires": "yes", "Date": "2020-01-01"}
+        shared = {**fact, "Company": "acme", "Hires": "no", "Date": "2030-01-01", "Shared": "yes",
+                  "Proof": fact["Source"]}
+        company = {"company": "Acme Labs", "slug": "acme"}
+        shown, hidden = sweep.check_facts([company], [own, shared], "Ethiopia")
+        self.assertEqual((hidden, shown[0]["check_again"]), ([], False))
+        shown, hidden = sweep.check_facts([company], [shared], "Ethiopia")
+        self.assertEqual((hidden, shown[0]["check_again"]), ([], True))
+        self.assertIn("shared fact says no", shown[0]["fact"])
+
     def test_an_answer_replaced_after_the_sweep_brings_the_company_back(self):
         self.write_fact("Open Co", 0)
         self.run_sweep(FakeWeb())

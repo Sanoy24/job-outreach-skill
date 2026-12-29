@@ -80,7 +80,7 @@ What a company has really said about hiring in a country, or a public result sho
 | Source | Where the answer came from, such as "email reply from their recruiter" or a careers page link |
 | Date | Date of the answer as YYYY-MM-DD |
 
-A row needs a company, country, yes or no, source and date. Without them it is not used.
+A row needs a company, country, yes or no, source and date. Without them it is not used. A fact whose Source is just a public link can be shared with other users (`tracker.py --export-facts`).
 
 - Local: `hiring_facts.csv`. Online: a tab named **Hiring facts**.
 

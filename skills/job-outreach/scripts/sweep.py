@@ -169,14 +169,15 @@ def check_facts(companies: list[dict], facts: Sequence[dict[str, str]],
                 country: str) -> tuple[list[dict], list[dict]]:
     """The kept companies in the light of today's Hiring facts: those still shown, and those a recent "no" hides.
 
-    A company with an answer gets it as "fact"; "check_again" says the answer is an old "no".
+    A company with an answer gets it as "fact"; "check_again" says the answer is an old or a shared "no".
     """
     shown: list[dict] = []
     hidden: list[dict] = []
     facts = list(facts)
     for c in companies:
         # An answer may be saved under the company's name or its board's slug; the newer one counts.
-        found = [(rows[0]["Date"], name) for name in (c["company"], c["slug"])
+        # Your own answer under either name beats a shared one.
+        found = [((not rows[0].get("Shared"), rows[0]["Date"]), name) for name in (c["company"], c["slug"])
                  if (rows := company_facts(facts, name, country))]
         if not found:
             shown.append(c)

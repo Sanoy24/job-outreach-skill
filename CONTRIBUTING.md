@@ -32,6 +32,7 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 │   ├── SKILL.md              # the pipeline
 │   ├── workflows/            # init, today, find, people, apply, submit, browser, interview, review
 │   ├── templates/            # profile, tracker docs, CSV tables
+│   ├── data/                 # shared hiring facts, proposed by pull request
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
 │   ├── scripts/eligibility.py   # location, visa and time-zone check with quoted evidence
 │   ├── scripts/ghost_radar.py   # stale, reposted and talent-pool postings, from board history
@@ -60,6 +61,22 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 3. Run `python scripts/validate.py` and `python -m unittest discover -s tests`. CI runs both on Linux and Windows.
 4. Add a line under `## [Unreleased]` in `CHANGELOG.md`.
 5. Open a pull request and fill in the template.
+
+## Proposing shared hiring facts
+
+`skills/job-outreach/data/shared_hiring_facts.csv` lists whether a company hires in a country, for every user of the skill. Users see each row as "shared by others, not verified by you". To propose rows:
+
+1. Run `python skills/job-outreach/scripts/tracker.py --tracker <your tracker> --export-facts proposed.csv`. It reads your `hiring_facts.csv`, keeps the rows it can share, says what it dropped and why, and sends nothing.
+2. Read every row yourself. The script cannot spot a person's name.
+3. Fork the repo, add the rows under the header of the shared list, and open a pull request. Commit only those rows, never your tracker.
+
+Rules for each row:
+
+- **Proof URL required.** `Source` and `Proof` are the public link that shows the answer, readable without your account.
+- **Public sources only,** such as a careers page or a posting. Nothing from an email, a message, a call or a private group.
+- **Nothing about people:** no names, no profile links, no email addresses or handles. Facts about companies only.
+- **One fact per row:** one company, one country, `yes` or `no`.
+- **Date** as `YYYY-MM-DD`: the day you read the page.
 
 ## Writing style
 

@@ -162,6 +162,48 @@ class HiringFactsTest(unittest.TestCase):
             self.assertEqual(tracker.main(args[:-2]), 2)
         self.assertEqual(len(tracker.read_hiring_facts(self.table)[0]), 1)
 
+    def test_export_keeps_only_dated_facts_with_a_public_link(self):
+        ok = "https://acme.example/careers"
+        self.table.write_text(
+            "Company,Country,Hires,Pays how,Source,Date,Notes\n"
+            f"Acme,Kenya,Yes,contractor,{ok},2026-12-20,\n"
+            f"Nodate,Kenya,no,,{ok},,\n"
+            "Nolink,Kenya,no,,their careers page,2026-12-20,\n"
+            f"Extra,Kenya,no,,seen at {ok},2026-12-20,\n"
+            f"Mail,Kenya,no,,{ok},2026-12-20,ask jo@mail.example\n"
+            f"Recruit,Kenya,no,,{ok},2026-12-20,their Recruiter said\n"
+            f"Emailed,Kenya,no,,{ok},2026-12-20,emailed them\n"
+            f"Msg,Kenya,no,{'messaged me'},{ok},2026-12-20,\n"
+            f"Called,Kenya,no,,{ok},2026-12-20,call with them\n"
+            "Private,Kenya,no,,https://mail.google.com/x,2026-12-20,\n"
+            "Person,Kenya,no,,https://www.linkedin.com/in/someone,2026-12-20,\n"
+            "Local,Kenya,no,,http://localhost/x,2026-12-20,\n", encoding="utf-8")
+        out = self.table.with_name("proposed.csv")
+        printed = io.StringIO()
+        with redirect_stdout(printed):
+            self.assertEqual(tracker.main(["--tracker", str(self.table.parent), "--export-facts", str(out)]), 0)
+        self.assertEqual(out.read_text(encoding="utf-8"),
+                         "Company,Country,Hires,Pays how,Source,Date,Proof\n"
+                         f"Acme,Kenya,yes,contractor,{ok},2026-12-20,{ok}\n")
+        self.assertEqual(printed.getvalue().count("dropped: "), 11)
+        self.assertIn("CONTRIBUTING.md", printed.getvalue())
+
+    def test_export_never_overwrites_and_writes_nothing_when_nothing_can_be_shared(self):
+        self.table.write_text(self.HEADER + "Acme,Kenya,no,,their email,2026-12-20\n", encoding="utf-8")
+        before = self.table.read_bytes()
+        args = ["--tracker", str(self.table.parent), "--export-facts"]
+        out = self.table.with_name("proposed.csv")
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(tracker.main([*args, str(out)]), 0)
+            self.assertEqual(tracker.main([*args, str(self.table)]), 2)
+        self.assertFalse(out.exists())
+        self.assertEqual(self.table.read_bytes(), before)
+
+    def test_the_shipped_shared_list_holds_only_usable_rows(self):
+        header = tracker.SHARED_FACTS.read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(header.split(","), tracker.SHARED_COLUMNS)
+        self.assertEqual(tracker.read_shared_facts()[1], [])
+
 
 if __name__ == "__main__":
     unittest.main()

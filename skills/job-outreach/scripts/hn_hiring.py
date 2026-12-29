@@ -233,8 +233,16 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
         queries = list(args.query) + (read_profile_queries(args.profile) if args.profile else [])
         tracked: Tracked = read_tracked(args.targets) if args.targets else (set(), set())
         facts = eligibility.facts_beside(args.profile) if args.profile else []
-        # The country is needed only to apply facts, so a profile without one still searches when there are none.
-        country = eligibility.candidate_from_profile(args.profile).country if facts else ""
+        # The country is needed only to apply facts, so a profile without one still searches when it has none of
+        # its own; shared facts are then left out.
+        country = ""
+        if facts:
+            try:
+                country = eligibility.candidate_from_profile(args.profile).country
+            except ValueError:
+                if not all(fact.get("Shared") for fact in facts):
+                    raise
+                facts = []
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

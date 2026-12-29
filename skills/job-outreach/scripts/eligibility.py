@@ -23,7 +23,7 @@ from posting_facts import (
     sentences,
 )
 from time_zones import parse_utc, time_zone_check
-from tracker import company_facts, parse_day, read_hiring_facts
+from tracker import company_facts, parse_day, read_hiring_facts, read_shared_facts
 from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
@@ -202,7 +202,7 @@ def _decide_on_site(candidate: Candidate, location: str, places: set[str], facts
 # ---------- hiring facts ----------
 
 def facts_beside(profile: str) -> list[dict[str, str]]:
-    """The Hiring facts table in the profile's folder; none if there is no such file.
+    """The Hiring facts table in the profile's folder, and the shared list that comes with the skill.
 
     Unusable rows are reported, not guessed at. A later row comes first, so it wins over one of the same date.
     """
@@ -211,7 +211,16 @@ def facts_beside(profile: str) -> list[dict[str, str]]:
     for row in skipped:
         print(f"warning: {path.name}: skipped a row for {row['Company'] or '(no company)'}: {row['Problem']}",
               file=sys.stderr)
-    return [{**f, "Country": geo.canonical_country(f["Country"]) or f["Country"]} for f in reversed(facts)]
+    own = [{k: v for k, v in f.items() if k != "Shared"} for f in reversed(facts)]
+    try:
+        shared, skipped = read_shared_facts()
+    except (OSError, ValueError) as exc:  # a bad shared list must not stop the user's own check
+        shared, skipped = [], []
+        print(f"warning: the shared hiring facts were not read: {exc}", file=sys.stderr)
+    for row in skipped:
+        print(f"warning: shared hiring facts: skipped a row for {row['Company'] or '(no company)'}: {row['Problem']}",
+              file=sys.stderr)
+    return [{**f, "Country": geo.canonical_country(f["Country"]) or f["Country"]} for f in own + shared]
 
 
 def apply_facts(verdict: Verdict, facts: list[dict[str, str]], company: str, country: str,
@@ -220,6 +229,7 @@ def apply_facts(verdict: Verdict, facts: list[dict[str, str]], company: str, cou
 
     A recent "no" rules the posting out. An old "no" only casts doubt: it is marked to be asked again.
     A "yes" is shown but changes no verdict, since it need not cover this role.
+    A shared fact counts only without one of your own, and its "no" never rules a posting out.
     """
     found = company_facts(facts, company, country)
     if not found:
@@ -227,6 +237,8 @@ def apply_facts(verdict: Verdict, facts: list[dict[str, str]], company: str, cou
     newest = found[0]
     day = parse_day(newest["Date"])
     old = day is not None and ((today or date.today()) - day).days > FACT_MAX_AGE_DAYS
+    if newest.get("Shared"):
+        return _apply_shared(verdict, newest, country, old)
     note = (f"{newest['Company']} said {newest['Hires']} to hiring in {country} "
             f"({newest['Date']}, {newest['Source']})")
     if old:
@@ -236,6 +248,19 @@ def apply_facts(verdict: Verdict, facts: list[dict[str, str]], company: str, cou
     if newest["Hires"] == "no" and verdict.verdict != NOT_ELIGIBLE:
         return replace(verdict, verdict=UNCLEAR, reason=note, fact=note)
     reason = f"{note}; {verdict.reason}" if old else f"{verdict.reason}; {note}"
+    return replace(verdict, reason=reason, fact=note)
+
+
+def _apply_shared(verdict: Verdict, fact: dict[str, str], country: str, old: bool) -> Verdict:
+    note = (f"shared by others, not verified by you: {fact['Company']} {fact['Hires']} to hiring in {country} "
+            f"({fact['Date']}, proof {fact['Proof']})")
+    if old:
+        note = f"old, {note}"
+    if fact["Hires"] == "no":
+        note = f"? check: shared fact says no. {note}"
+        if verdict.verdict != NOT_ELIGIBLE:
+            return replace(verdict, verdict=UNCLEAR, reason=note, fact=note)
+    reason = f"{verdict.reason}; {note}" if verdict.reason else note
     return replace(verdict, reason=reason, fact=note)
 
 
@@ -259,6 +284,8 @@ def render_card(v: Verdict, ui: Ui) -> str:
         out.append(f"  {ui.style('checked ', 'grey')}  {note}")
     if v.verdict == UNCLEAR:
         why = "that answer is old" if v.fact else "the posting does not say"
+        if v.fact.startswith("? check"):
+            why = "nobody has told you this"
         out.append(ui.hint(f"{why}; ask the recruiter before tailoring a CV"))
     return "\n".join(out)
 

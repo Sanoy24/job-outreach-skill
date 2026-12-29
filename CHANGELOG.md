@@ -9,6 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Recruiter check: a visa fee that will be reimbursed, or equipment from a vendor the company pays, no longer counts as a warning sign; rows a recruiter started are listed apart from your reply rate; a Closed scam row no longer hides a real posting with the same company and role.
 - A company you closed for experience is worth another look only when a new job asks for years you have; closing a target now saves the date.
 - Say no to closing an application whose posting is gone and the brief stops asking until the row or the posting changes (kept in `kept_open.csv` in your tracker). The morning run fetches a board you both watch and applied to only once.
+- A GitHub organization now needs GitHub's verified mark to be matched by website (else "not sure"), `companies.csv` takes an optional `domain` column, and the fix-first monthly limit counts merged and closed fixes too.
 
 ### Fixed
 - "Node.js/TypeScript" and similar tool names are no longer turned into web links in the PDF.

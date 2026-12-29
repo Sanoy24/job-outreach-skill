@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ui import Ui, clean_record, utf8_output
 
 FRESH, AGING, GHOST, UNKNOWN = "fresh", "aging", "likely ghost", "unknown"
-SNAPSHOT_FIELDS = ["company", "ats", "id", "title", "location", "posted", "url"]
+SNAPSHOT_FIELDS = ["company", "ats", "id", "title", "location", "posted", "url", "salary"]
 SNAPSHOT_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.csv$")
 
 # Score at which a posting turns aging or likely ghost. Up to two years, age alone reaches only

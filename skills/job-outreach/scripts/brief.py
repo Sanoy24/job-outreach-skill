@@ -23,6 +23,7 @@ from eligibility import candidate_from_profile
 from intro_script import check
 from shortlist import shortlist
 from tracker import (
+    APPLIED,
     CLOSE_REASONS,
     FINAL,
     REOPENABLE,
@@ -137,7 +138,7 @@ def second_chances(rows: list[dict[str, str]], postings: Sequence[tuple[str, str
         reason = close_reason(row) if status == "closed" else ""
         if reason in REOPENABLE:
             closed[company] = reason
-        elif reason in FINAL or status in ("sent", "followed up", "replied", "interview"):
+        elif reason in FINAL or status in APPLIED:
             out.add(company)
     found = [(p.company, p.role, p.link) for p in shortlist(rows, today)[0]]
     items = []

@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `still_alive.py` checks the posting of each open application and says still up, gone, reposted, changed or could not check, with the reason; it writes nothing. Board snapshots now save pay, so a change in pay can be seen.
+
 ## [3.0.0] - 2026-12-28
 
 ### Added

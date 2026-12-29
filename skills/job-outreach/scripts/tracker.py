@@ -81,6 +81,9 @@ def read_rows(path: str) -> list[dict[str, str]]:
     return [row for row in rows if row["Company"]]
 
 
+# Statuses of an application that was sent and is not closed.
+APPLIED = ("sent", "followed up", "replied", "interview")
+
 # Why a target was closed, as written in its "Close reason" cell, and how the brief says it.
 CLOSE_REASONS = {
     "experience": "more experience or seniority asked than you have",

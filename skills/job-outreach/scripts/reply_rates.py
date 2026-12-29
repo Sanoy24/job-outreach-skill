@@ -12,10 +12,10 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tracker import contact_channel, parse_day, read_rows
+from tracker import APPLIED, contact_channel, parse_day, read_rows
 from ui import Cell, Ui, utf8_output
 
-SENT_STATUSES = {"sent", "followed up", "replied", "interview"}
+SENT_STATUSES = set(APPLIED)
 WAITING_STATUSES = {"sent", "followed up"}
 NO_REPLY = re.compile(r"\bno (?:reply|response|answer)\b|\bnever replied\b", re.IGNORECASE)
 REPLY = re.compile(r"\brepl(?:y|ied)\b|\breject(?:ed|ion)\b|\bdeclined\b|\binterview", re.IGNORECASE)

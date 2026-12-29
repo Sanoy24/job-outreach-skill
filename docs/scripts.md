@@ -10,6 +10,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`ghost_radar.py`](#ghost-job-radar-is-this-job-real) | Is this job real? |
 | [`shortlist.py`](#weekly-shortlist-apply-to-a-few-well) | What should I work on this week? |
 | [`brief.py`](#daily-brief-what-is-due-today) | What should I do today? |
+| [`still_alive.py`](#open-applications-is-the-posting-still-up) | Are the jobs I applied to still posted? |
 | [`morning.py`](#morning-run-the-brief-every-day) | Can this run by itself every morning? |
 | [`time_zones.py`](#overlap-when-are-you-both-working) | Which hours would I share with this company? |
 | [`hiring_note.py`](#hiring-note-and-page-hiring-me-is-easy) | How do I tell a company that hiring me is easy? |
@@ -122,6 +123,26 @@ python skills/job-outreach/scripts/brief.py --tracker <folder>
 ```
 
 A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
+
+## Open applications: is the posting still up?
+
+`still_alive.py` checks the posting of every application you sent and have not closed (Status sent, followed up, replied or interview) and answers one of:
+
+| Answer | What it means |
+|---|---|
+| still up | The posting is on its board, or its page reads and shows the role title |
+| gone | The board answered and the posting is not on it; or the page answers 410, or 404 while the rest of the site loads |
+| reposted | The same title and location is up under a new id, or the posting's date moved forward |
+| changed | Its title, location or pay differs from the copy in `board-history/` from when you applied |
+| could not check | It could not be read: network or server error, rate limit, unknown board, login wall, a page without the role title, or no link |
+
+Every answer comes with its reason. Ashby, Greenhouse and Lever links are read through the board APIs; a link on a company's own site uses that company's board in `companies.csv` when the posting id is known. "Changed" needs a saved copy, so without board history a posting that is up is "still up". It reads your files and the postings, and writes nothing.
+
+```bash
+python skills/job-outreach/scripts/still_alive.py --tracker <folder>
+```
+
+`--format json` gives the same answers as data.
 
 ## Morning run: the brief every day
 

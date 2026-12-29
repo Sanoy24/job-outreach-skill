@@ -21,6 +21,8 @@ Works with **Claude Code**, **OpenAI Codex**, **Gemini CLI**, **GitHub Copilot**
 
 <br>
 
+In the demo it skips a ghost job and a US-only one, tailors a CV without inventing a missing skill, and fixes a message before it is sent.
+
 <img src="docs/demo.gif" alt="Demo: Claude Code picks which of six jobs are worth applying to and skips a ghost job and a US-only one, then tailors a CV without inventing a missing skill, and fixes a message before it is sent" width="800">
 
 </div>
@@ -52,6 +54,8 @@ left out, likely ghost: Northwind Labs (open 3.6 years: evergreen)
 ## Quick start
 
 **1. Install**
+
+Your CVs stay in a folder on your computer, or in your own spreadsheet if you choose one. This project has no server and collects nothing. (Your AI agent reads the files, so its provider's privacy terms apply.)
 
 ```bash
 npx skills add Sanoy24/job-outreach-skill
@@ -113,6 +117,7 @@ The scripts need Python 3.10+ where the agent runs commands. The rest of the ski
 
 ## What it won't do
 
+- **No server.** Your CVs, profile and tracker stay with you; this project collects nothing.
 - **No invented facts.** Years, titles and numbers come only from your Profile. Anything missing is asked, never assumed.
 - **No guessed emails.** Only addresses seen published on a real page.
 - **No scraping.** Public job board APIs and pages a person could open.

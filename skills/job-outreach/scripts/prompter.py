@@ -3,7 +3,8 @@
 python prompter.py intro.md [more.md ...] [-o prompter.html] [--wpm 140] [--open]
 
 The words are what follows "## Script", up to the next "## " heading; a file without that heading is
-read whole, minus its "# " title. Several files go on one page in the order given. Nothing is sent.
+read whole, minus its "# " title. Several files go on one page in the order given, each with the time
+limit from its "- Limit:" line, if it has one. Nothing is sent.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ import html
 import re
 import sys
 import webbrowser
+from collections.abc import Sequence
 from pathlib import Path
 
+from intro_script import read_limit
 from ui import utf8_output
 
 SLOWEST, FASTEST = 60, 260  # words a minute
@@ -37,6 +40,7 @@ button { font: inherit; background: #333; color: inherit; border: 1px solid #666
 main { max-width: 22em; margin: 0 auto; padding: 35vh 24px 65vh; font-size: 40px; line-height: 1.5; }
 main.mirror { transform: scaleX(-1); }
 h2 { font-size: .6em; font-weight: normal; color: #8ab4f8; margin: 0; }
+.limit { font-size: .45em; color: #aaa; margin: 0 0 .5em; }
 section + section { margin-top: 3em; }
 p { margin: 0 0 .8em; overflow-wrap: break-word; }
 .line { position: fixed; left: 0; right: 0; top: 35vh; border-top: 2px solid #e8a33d; opacity: .6;
@@ -146,13 +150,15 @@ def clock(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def build(scripts: list[tuple[str, list[str]]], wpm: int = 140) -> str:
-    """The whole page for the (title, paragraphs) pairs."""
+def build(scripts: list[tuple[str, list[str]]], wpm: int = 140, limits: Sequence[int | None] = ()) -> str:
+    """The whole page for the (title, paragraphs) pairs. `limits` are their seconds, None where not given."""
     words = sum(len(p.split()) for _, paragraphs in scripts for p in paragraphs)
+    limits = limits or [None] * len(scripts)
     sections = "\n".join(
         "<section>\n<h2>" + html.escape(title) + "</h2>\n"
+        + (f'<div class="limit">Limit: {limit} s</div>\n' if limit is not None else "")
         + "\n".join(f"<p>{html.escape(p)}</p>" for p in paragraphs) + "\n</section>"
-        for title, paragraphs in scripts)
+        for (title, paragraphs), limit in zip(scripts, limits, strict=True))
     values = {"title": html.escape("; ".join(title for title, _ in scripts)), "sections": sections,
               "words": str(words), "wpm": str(wpm), "time": clock(round(words * 60 / wpm)),
               "slowest": str(SLOWEST), "fastest": str(FASTEST)}
@@ -183,7 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if output.resolve() in {Path(path).resolve() for path in args.scripts}:
             raise ValueError(f"{output} is one of the scripts; choose another -o")
-        page = build([read_script(path) for path in args.scripts], args.wpm)
+        scripts = [read_script(path) for path in args.scripts]
+        limits = [read_limit(Path(path).read_text(encoding="utf-8-sig"), None) for path in args.scripts]
+        page = build(scripts, args.wpm, limits)
         output.write_text(page, encoding="utf-8")
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

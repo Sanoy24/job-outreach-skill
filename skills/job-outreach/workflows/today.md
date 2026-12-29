@@ -66,7 +66,7 @@ In this order, short:
 3. **Posting taken down** (`taken_down`): applications with no follow-up shown whose posting is gone. One line each: company, role, why, and the `suggestion`. Ask before closing, except where `kept_open` is true: list it without asking.
 4. **To-dos** and **Stuck**: a table, What, Due or days late, Waiting for.
 5. **Worth another look** (`second_chances`): company, job (linked) and why it was closed. Ask before adding it; after a yes, add it to Targets as To research and leave the closed row as it is.
-6. **Recordings** (`recordings`): one line with the companies and time, and anything in `fix_first`, which you offer to fix first. Offer to open the prompter page by running its `command`. Recording and uploading are the user's; ask them to say when each is sent, so you can mark it in the tracker.
+6. **Recordings** (`recordings`): one line with the companies and time, and anything in `fix_first`, which you offer to fix first. Offer to open the prompter page by running its `command`. Recording and uploading are the user's; ask them to say when each is sent, so you can mark it in the tracker. A target that replied or is at Interview was asked for it after applying: once it is sent, mark its recording to-do in `actions.csv` Done, or add one already Done (Waiting for: `your recording`), so it is not listed again.
 7. **Jobs to work on**: a table, Target (linked), Next.
 8. Where a section has `more`, say how many. One line of counts: how many targets are in each status.
 

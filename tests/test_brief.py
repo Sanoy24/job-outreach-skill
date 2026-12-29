@@ -251,6 +251,41 @@ class BriefTest(unittest.TestCase):
         self.assertTrue(data["nothing_to_do"])
         self.assertEqual(self.run_main()[1], "Nothing to do today.\n")
 
+    def headed(self, folder, heading):
+        path = Path(self.intro(folder))
+        path.write_text(path.read_text(encoding="utf-8").replace("# Intro\n", f"# Intro: {heading}\n"),
+                        encoding="utf-8")
+        return path.as_posix()
+
+    def test_replied_and_interview_targets_are_recorded(self):
+        self.write("targets.csv", TARGETS + "Acme Corporation,Developer,Interview,,\nGlobex,Dev,Replied,,\n"
+                   "Initech,Dev,Replied,,\n")
+        path = self.headed("acme", "Acme Corporation, Developer")
+        self.write("actions.csv", ACTIONS + "Send intro,Globex,,your video,\n")
+        item = self.recording()
+        self.assertEqual([(s["company"], s["ready"]) for s in item["scripts"]],
+                         [("Acme Corporation", True), ("Globex", False)])
+        self.assertIn(path, item["command"])
+        self.assertEqual(self.data()["stuck"]["items"], [])
+
+    def test_an_intro_already_sent_after_a_reply_is_not_listed_again(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Interview,,\nGlobex,Dev,Replied,,\n"
+                   "Initech,Dev,Ready,,\n")
+        for name in ("acme-developer", "globex-dev", "initech-dev"):
+            self.intro(name)
+        done = "".join(f"Send intro,{c},,your recording,2026-12-20\n" for c in ("Acme", "Globex", "Initech"))
+        self.write("actions.csv", ACTIONS + done)
+        self.assertEqual([s["company"] for s in self.recording()["scripts"]], ["Initech"])  # not sent yet
+        self.write("actions.csv", ACTIONS + done + "New intro,Globex,,your video,\n")
+        self.assertEqual([s["company"] for s in self.recording()["scripts"]], ["Globex", "Initech"])
+
+    def test_heading_with_only_the_company_needs_one_open_target(self):
+        self.write("targets.csv", TARGETS + "Acme Corporation,Developer,Interview,,\n"
+                   "Acme Corporation,Designer,Closed,,\nGlobex Labs,Dev,Ready,,\nGlobex Labs,QA,Ready,,\n")
+        self.headed("acme", "Acme Corporation")
+        self.headed("globex", "Globex Labs")
+        self.assertEqual([s["company"] for s in self.recording()["scripts"]], ["Acme Corporation"])
+
     def test_script_that_is_not_ready_is_named_and_the_rest_grouped(self):
         self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,\nGlobex,Dev,Ready,,\nInitech,Dev,Ready,,\n"
                    "Umbrella,Dev,Ready,,\n")

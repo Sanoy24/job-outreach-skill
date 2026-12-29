@@ -5,9 +5,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ## [Unreleased]
 
 ### Changed
+- A saved hiring fact now matches the company however its name is separated ("Acme Inc" matches the `acme-inc` job board), and `hn_hiring.py --profile` applies your hiring facts: a company's recent "no" hides its post and says why.
+- Recruiter check: a visa fee that will be reimbursed, or equipment from a vendor the company pays, no longer counts as a warning sign; rows a recruiter started are listed apart from your reply rate; a Closed scam row no longer hides a real posting with the same company and role.
+- A company you closed for experience is worth another look only when a new job asks for years you have; closing a target now saves the date.
+- Say no to closing an application whose posting is gone and the brief stops asking until the row or the posting changes (kept in `kept_open.csv` in your tracker). The morning run fetches a board you both watch and applied to only once.
+
 ### Fixed
 - "Node.js/TypeScript" and similar tool names are no longer turned into web links in the PDF.
 - Fetching job boards now warns about hidden or planted text in a posting, including hidden HTML, and no longer flags a requirement such as "System: Linux".
+- The brief also lists recordings for targets that replied or reached an interview, and finds a script in a shortened folder name through its `# Intro:` line. The prompter page shows each script's time limit.
 
 ## [3.2.0] - 2026-12-29
 

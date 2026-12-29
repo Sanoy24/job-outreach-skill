@@ -228,6 +228,17 @@ class BriefTest(unittest.TestCase):
         self.assertIn(path, item["command"])
         self.assertEqual(self.data()["stuck"]["items"], [])
 
+    def test_an_intro_already_sent_after_a_reply_is_not_listed_again(self):
+        self.write("targets.csv", TARGETS + "Acme,Developer,Interview,,\nGlobex,Dev,Replied,,\n"
+                   "Initech,Dev,Ready,,\n")
+        for name in ("acme-developer", "globex-dev", "initech-dev"):
+            self.intro(name)
+        done = "".join(f"Send intro,{c},,your recording,2026-12-20\n" for c in ("Acme", "Globex", "Initech"))
+        self.write("actions.csv", ACTIONS + done)
+        self.assertEqual([s["company"] for s in self.recording()["scripts"]], ["Initech"])  # not sent yet
+        self.write("actions.csv", ACTIONS + done + "New intro,Globex,,your video,\n")
+        self.assertEqual([s["company"] for s in self.recording()["scripts"]], ["Globex", "Initech"])
+
     def test_heading_with_only_the_company_needs_one_open_target(self):
         self.write("targets.csv", TARGETS + "Acme Corporation,Developer,Interview,,\n"
                    "Acme Corporation,Designer,Closed,,\nGlobex Labs,Dev,Ready,,\nGlobex Labs,QA,Ready,,\n")

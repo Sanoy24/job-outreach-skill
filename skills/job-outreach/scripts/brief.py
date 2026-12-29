@@ -271,11 +271,16 @@ def recordings(folder: Path, rows: list[dict[str, str]], stuck: list[dict],
                today: date) -> tuple[list[dict], list[dict], set[tuple[str, str]]]:
     """One item for every intro still to record, the stuck to-dos it does not cover, and its targets.
 
-    An intro waits when its target has an intro.md, or a to-do waiting for a recording, and is not sent yet,
-    or has replied or reached an interview.
+    An intro waits when its target has an intro.md, or an open to-do waiting for a recording, and is not sent
+    yet, or has replied or reached an interview. For the last two, an intro.md alone does not count once a
+    recording to-do for the target is done: it was sent.
     """
     files = _scripts(folder, rows)
-    waiting = {_pair(r): r for r in rows if r["Status"].lower() in RECORDABLE and _pair(r) in files}
+    _, finished = actions_and_stuck(read_actions(folder / "actions.csv", done=True), date.max)
+    sent = {_pair(r) for action in finished if RECORDING.search(action["waiting_for"])
+            for r in _targets_of(action, rows) if r["Status"].lower() not in UNSENT}
+    waiting = {_pair(r): r for r in rows
+               if r["Status"].lower() in RECORDABLE and _pair(r) in files and _pair(r) not in sent}
     rest, dates = [], []
     for action in stuck:
         found = _targets_of(action, rows) if RECORDING.search(action["waiting_for"]) else []

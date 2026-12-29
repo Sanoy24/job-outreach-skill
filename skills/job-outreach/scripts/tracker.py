@@ -131,9 +131,9 @@ def _read_action_rows(path: str | Path) -> tuple[list[str], list[dict[str, str]]
     return fields, [row for row in rows if row["What"]]
 
 
-def read_actions(path: str | Path) -> list[dict[str, str]]:
-    """Open to-dos (Done is empty). A tracker without an Actions table has none."""
-    return [row for row in _read_action_rows(path)[1] if not row.get("Done")]
+def read_actions(path: str | Path, done: bool = False) -> list[dict[str, str]]:
+    """Open to-dos (Done is empty), or with `done` the finished ones. A tracker without an Actions table has none."""
+    return [row for row in _read_action_rows(path)[1] if bool(row.get("Done")) is done]
 
 
 FACT_REQUIRED = ["Company", "Country", "Hires", "Source", "Date"]

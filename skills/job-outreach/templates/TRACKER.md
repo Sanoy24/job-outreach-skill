@@ -107,6 +107,13 @@ An older file with finished sentences works as it is: they are read as facts. It
 - Local: `answers.md` in the tracker folder.
 - Online: extra rows in the Profile tab, one note per row, same parts.
 
+## Voice (optional)
+
+How you write, so drafts sound like you: your own short texts, messages you typed to the agent and agreed to keep, or links to writing you like. It is private, never quoted in a message and never a source of facts. Layout: `voice.template.md`.
+
+- Local: `voice.md` in the tracker folder.
+- Online: a document named exactly **Job outreach voice**.
+
 ## Companies (optional)
 
 Job boards to watch, for the board fetch script.

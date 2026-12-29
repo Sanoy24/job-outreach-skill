@@ -98,6 +98,7 @@ Everything personal lives in the **Job outreach tracker**. Nothing personal goes
 | Hiring facts | What companies have said about hiring in your country, with source and date | `hiring_facts.csv` | Hiring facts tab |
 | Companies | Job boards to watch (optional) | `companies.csv` | Companies tab |
 | Master CV | Every true bullet; tailored CVs pick from it | `cv.md` | a document named "Job outreach CV" |
+| Voice | How you write, for tone only, never facts (optional) | `voice.md` | a document named "Job outreach voice" |
 
 The skill looks for `./job-outreach-tracker/`, then the path in the note `~/.job-outreach-tracker` (written at setup), then `~/job-outreach-tracker/`, then an online tracker with that name. Columns are in [`TRACKER.md`](../skills/job-outreach/templates/TRACKER.md).
 

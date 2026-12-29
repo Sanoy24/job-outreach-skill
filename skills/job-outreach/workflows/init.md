@@ -76,6 +76,12 @@ Write everything after that reply, without asking again:
 
 The user's own CV files are never edited, moved or deleted.
 
+## Offer a voice file, once
+
+Unless the Log says no, add one question to the Finish offer: "Want drafts to sound like you? Send 3 to 5 short texts you wrote without AI, on different subjects, or links to writing you like with one line on what to take from each, or let me pick from messages you typed to me here. Or skip."
+
+Any one is enough. Show the messages you propose and keep only those they agree to; never look in other conversations or accounts. Prefer style models published before late 2022 and save the link and the line, not the text. Fill `voice.template.md` (drop its first paragraph), and save `voice.md` (online: a document named "Job outreach voice") once they confirm "How I write". On a no or a skip, write "No voice.md" in the Log under Lessons / decisions.
+
 ## Add a CV later
 
 When the user gives a CV and a tracker already exists: compare it with the master CV by the rules in step 3, show only what is new and what disagrees, and add the new lines after the user confirms. If there is no master CV yet, build it now.
@@ -97,4 +103,4 @@ For a local tracker inside a git repository, check `.gitignore` and offer to add
 
 Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow".
 
-Then say in a few lines: the full path of the tracker and master CV, that it is found from any folder, that each job now gets its own CV picked from the master, and any `TODO` left. End with one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.
+Then say in a few lines: the full path of the tracker and master CV, that it is found from any folder, that each job now gets its own CV picked from the master, and any `TODO` left. End with the voice question above and one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.

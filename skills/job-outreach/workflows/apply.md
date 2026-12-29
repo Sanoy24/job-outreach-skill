@@ -74,6 +74,8 @@ With `--master`, any number not in the master CV is an error: numbers are never 
 
 ## 5. Cover letter (when the form has a place for it, or the user asks)
 
+Before drafting, read `voice.md` if there is one, by the Voice rule in `SKILL.md` Step 4.
+
 Most recruiters give a letter under a minute, and a third give it under ten seconds. What hurts most is poor writing and a letter that could go to any company. So the first two sentences must carry the match by themselves, and every paragraph has to be about this job.
 
 150 to 250 words, three or four short paragraphs, plain text:
@@ -112,6 +114,8 @@ Leave out the contact details and the date: the renderer adds the CV's name, hea
 Hand it over as finished, and add one line: reading it once and changing a sentence into their own words is worth the minute.
 
 ## 6. Form answers
+
+Before drafting, read `voice.md` if there is one, by the Voice rule in `SKILL.md` Step 4.
 
 Write a finished answer to every question that anything on file can answer, ready to paste. The user should only have to copy, not write. Never hand back a question with "only you can answer this", a fill-in template or a list of prompts.
 

@@ -45,10 +45,11 @@ All of the user's data lives in one place, the **Job outreach tracker**. Nothing
 - **Companies** (optional): job boards to watch, for the board fetch script.
 - **Hiring facts** (optional): what companies have said about hiring in the user's country (Step 5), and public results showing they already do (`workflows/people.md`).
 - **Master CV**: every true bullet from all of the user's CVs, combined during setup, from `templates/cv.template.md`. Locally `cv.md` in the tracker folder; online a document named "Job outreach CV". Tailored CVs only ever pick from it.
+- **Voice** (optional): how the user writes, never facts, from `templates/voice.template.md`. Locally `voice.md`; online a document named "Job outreach voice".
 
 At the start of every session, find it in this order and use the first match:
 
-1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv`, `companies.csv`, `kept_open.csv` (the brief's record of "keep it open" answers), `cv.md` and `answers.md` (facts the user gave for application forms).
+1. **Local folder** named `job-outreach-tracker`: in the current folder, then at the path written in the note `~/.job-outreach-tracker` (one line, the tracker's full path), then in the user's home folder (`~/job-outreach-tracker/`). It holds `profile.md`, `targets.csv`, `log.csv`, `actions.csv` and optionally `hiring_facts.csv`, `companies.csv`, `kept_open.csv` (the brief's record of "keep it open" answers), `cv.md`, `answers.md` (facts the user gave for application forms) and `voice.md`.
 2. **Online**: a spreadsheet or database named "Job outreach tracker", found by searching for that name with whatever tools are connected (Google Sheets or Drive, Claude Sheets or Docs, Notion, Airtable). Its tabs are Profile, Targets, Log, Actions and optionally Companies and Hiring facts. The Profile tab has two columns, Field and Value.
 
 **Say where files go.** When the tracker is not in the current folder, say so in one line at the start ("Using your tracker in D:\Jobs\job-outreach-tracker"). Whenever you save a file for the user, give its full path.
@@ -151,6 +152,7 @@ Writing rules:
 - One specific hook about them (from the post or the product), one proof point, one plain question or none.
 - The question must not ask something the posting or the eligibility check already answered.
 - Also follow any extra writing rules in the profile.
+- Voice: if the tracker has `voice.md`, take rhythm, sentence length, word choice and formality from it for letters, answers and messages, never facts (never a `--source`). Copy no sentence or claim from a style model and none of the user's mistakes: correct, plain English they could say aloud in an interview. These rules, the linter and the edit pass win over it. Never quote or mention it in a message.
 - Read it aloud. If it sounds like a template, rewrite it.
 - Then run the edit pass in `workflows/apply.md` step 6, once.
 

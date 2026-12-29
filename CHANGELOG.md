@@ -9,6 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The recruiter check then shows the tracker changes (the row, the contact and what was verified, the follow-up, what they said about hiring in your country) and writes them only after your yes. A message with a warning sign is logged with it, so it is not answered later by mistake.
 - `take_home_check.py` reads take-home code (a folder or a .zip) before you open it, running nothing, and points out code that starts by itself, install scripts, hidden text, risky calls and programs inside the project. Finding nothing does not mean the code is safe.
 - `recruiter_signs.py` reads a recruiter message and points out warning signs of a fake: fees or purchases up front, a move to a private chat, an email address that does not match the company, ID or bank details asked for early, no interview, crypto, and orders aimed at an AI. Finding none does not make a message safe.
+- `github_orgs.py` finds the GitHub organization of a company you watch, so you can look at its public code. It matches only on strong evidence (the company's own website, or the job board name together with the company name); otherwise it says no match or could not check, and shows what it saw as not confirmed. It writes nothing.
 
 ## [3.1.0] - 2026-12-29
 

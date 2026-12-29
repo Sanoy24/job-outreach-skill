@@ -169,6 +169,21 @@ class MorningTest(unittest.TestCase):
         self.assertIn("only on your yes", page)
         self.assertEqual((self.folder / "targets.csv").read_text(encoding="utf-8"), targets)
 
+    def test_a_board_watched_and_applied_to_is_fetched_once(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        self.write("targets.csv", "Company,Role,Status,Follow-up,Link\n"
+                                  "Acme,Developer,Sent,2026-01-01,https://jobs.ashbyhq.com/Acme/123\n")
+        urls = []
+
+        def get_json(url):
+            urls.append(url)
+            return jobs("Other")
+
+        code, out = self.run_main("run", "--tracker", str(self.folder), "--today", TODAY, get_json=get_json)
+        self.assertEqual(code, 0, out)
+        self.assertIn("posting gone", out)
+        self.assertEqual(len(urls), 1, urls)
+
     def test_a_posting_check_that_fails_still_gives_a_brief(self):
         with mock.patch.object(morning.brief, "check_applications", side_effect=RuntimeError("boom")):
             code, out, page = self.morning_run({})

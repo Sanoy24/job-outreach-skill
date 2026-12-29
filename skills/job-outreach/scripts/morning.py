@@ -145,8 +145,23 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
     return notes + left_out
 
 
+def fetched_once(get_json: GetJson) -> GetJson:
+    """Remember each good reply, so a board both watched and applied to is fetched once in a run.
+    A failure is not remembered: the next ask tries again."""
+    replies: dict[str, object] = {}
+
+    def get(url: str):
+        key = url.lower()  # a link may spell the board's name in another case than the watch list
+        if key not in replies:
+            replies[key] = get_json(url)
+        return replies[key]
+
+    return get
+
+
 def run(folder: Path, today: date | None, get_json: GetJson, get_page: GetPage | None = None) -> int:
     today = today or brief.local_today(folder)
+    get_json = fetched_once(get_json)
     found: list[str] = []
     fitting: list[tuple[str, str, str, str]] = []
     if (folder / "companies.csv").exists():

@@ -3,14 +3,20 @@ It puts every intro waiting to be recorded into one item, and names a company yo
 Given the answers of still_alive.py, it says which applications' postings were taken down, reposted or changed.
 
     python scripts/brief.py --tracker <folder> [--check-postings]
+    python scripts/brief.py --tracker <folder> --keep-open <company> <role> [--link <link>]
 
-Reads only local files, unless --check-postings also reads the postings of open applications. Writes nothing.
+Reads only local files, unless --check-postings also reads the postings of open applications.
+
+--keep-open records your no to closing an application whose posting is gone, in <folder>/kept_open.csv, so
+the brief stops asking until the row changes or the posting is back. That record is all this writes:
+--keep-open adds it, and --check-postings drops it once the posting is up again.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import re
@@ -24,7 +30,7 @@ from eligibility import candidate_from_profile
 from intro_script import check
 from posting_facts import sentences
 from shortlist import shortlist
-from still_alive import CHANGED, GONE, REPOSTED, GetPage, check_applications
+from still_alive import CHANGED, GONE, REPOSTED, STILL_UP, GetPage, check_applications
 from tracker import (
     APPLIED,
     CLOSE_REASONS,
@@ -58,6 +64,8 @@ _COUNT = rf"(?:\d{{1,2}}|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
 YEARS_ASKED = re.compile(rf"(?<![\d.])({_COUNT})\s*(\+|plus\b)?(?:\s*(?:-|\u2013|\u2014|to\b)\s*{_COUNT}\s*\+?)?"
                          r"\s*(?:years?|yrs?)\b", re.IGNORECASE)
 REQUIREMENT = re.compile(r"\bexperience\b|\brequir|\bminimum\b|\bat least\b", re.IGNORECASE)
+KEPT = "kept_open.csv"  # in the tracker folder: your no to closing an application whose posting is gone
+KEPT_COLUMNS = ["Company", "Role", "Link", "Row", "Said on"]
 
 
 def _flat(text: str) -> str:
@@ -91,16 +99,21 @@ def check_postings(folder: Path, get_json: GetJson | None = None,
                    get_page: GetPage | None = None) -> tuple[list[dict[str, str]], str]:
     """(still_alive answers, "") from the network, or ([], one line saying why there are none)."""
     try:
-        return check_applications(folder, get_json, get_page), ""
+        alive = check_applications(folder, get_json, get_page)
     except Exception as exc:  # noqa: BLE001 - the brief must still be written
         return [], f"The postings of your open applications could not be checked: {_flat(str(exc))}"
+    try:
+        forget_returned(folder, alive)
+    except (OSError, ValueError, csv.Error):
+        pass  # the record stays; the answers are still good
+    return alive, ""
 
 
-def _suggestion(status: str) -> str:
-    """What to do about a posting that was taken down."""
+def _suggestion(status: str, kept: bool = False) -> str:
+    """What to do about a posting that was taken down. `kept`: you already said no to closing it."""
     step = {"sent": "do not call it open; check in or ask if it was filled",
             "followed up": "no second follow-up"}.get(status.lower(), "ask your contact if it is still open")
-    return f"{step}; close as role-filled only on your yes"
+    return f"{step}; {'kept open, as you said' if kept else 'close as role-filled only on your yes'}"
 
 
 def _application(row: dict) -> tuple[str, str, str]:
@@ -108,23 +121,91 @@ def _application(row: dict) -> tuple[str, str, str]:
     return normalize(row["company"]), normalize(row["role"]), _flat(row["link"])
 
 
-def mark_postings(due: list[dict], alive: Sequence[dict[str, str]]) -> None:
+# ---------- your no to closing ----------
+
+def _fingerprints(rows: list[dict[str, str]]) -> dict[tuple[str, str, str], str]:
+    """Each application's row as it is now, so that any edit to it can be told. Empty cells do not count."""
+    seen: dict[tuple[str, str, str], list] = {}
+    for row in rows:
+        key = _application({"company": row["Company"], "role": row["Role"], "link": row.get("Link", "")})
+        seen.setdefault(key, []).append(sorted((k, _flat(v)) for k, v in row.items() if k and _flat(v or "")))
+    return {key: hashlib.sha256(json.dumps(cells).encode("utf-8")).hexdigest()[:16] for key, cells in seen.items()}
+
+
+def _read_kept(folder: Path) -> list[dict[str, str]]:
+    path = folder / KEPT
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return [{column: row.get(column) or "" for column in KEPT_COLUMNS} for row in csv.DictReader(f)]
+
+
+def _write_kept(folder: Path, records: list[dict[str, str]]) -> None:
+    with (folder / KEPT).open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, KEPT_COLUMNS)
+        writer.writeheader()
+        writer.writerows(records)
+
+
+def _record_key(record: dict[str, str]) -> tuple[str, str, str]:
+    return _application({"company": record["Company"], "role": record["Role"], "link": record["Link"]})
+
+
+def kept_open(folder: Path, rows: list[dict[str, str]]) -> set[tuple[str, str, str]]:
+    """The applications you said no to closing, whose rows have not changed since."""
+    now = _fingerprints(rows)
+    return {_record_key(r) for r in _read_kept(folder) if now.get(_record_key(r)) == r["Row"]}
+
+
+def keep_open(folder: Path, company: str, role: str, link: str | None, today: date) -> str:
+    """Record a no to closing one sent application. Returns one line saying so."""
+    rows = read_rows(str(folder / "targets.csv"))
+    found = [r for r in rows if r["Status"].lower() in APPLIED and _pair(r) == (normalize(company), normalize(role))
+             and (link is None or _flat(r.get("Link", "")) == _flat(link))]
+    if not found:
+        raise ValueError(f"no sent application for {company}: {role} in targets.csv")
+    links = {_flat(r.get("Link", "")) for r in found}
+    if len(links) > 1:
+        raise ValueError(f"{company}: {role} has more than one opening; name one with --link")
+    link = links.pop()
+    key = _application({"company": company, "role": role, "link": link})
+    record = {"Company": _flat(found[0]["Company"]), "Role": _flat(found[0]["Role"]), "Link": link,
+              "Row": _fingerprints(rows)[key], "Said on": today.isoformat()}
+    _write_kept(folder, [r for r in _read_kept(folder) if _record_key(r) != key] + [record])
+    return f"Kept open: {record['Company']}: {record['Role']}. Not asked again unless the row or its posting changes."
+
+
+def forget_returned(folder: Path, alive: Sequence[dict[str, str]]) -> None:
+    """Drop the no for a posting that is up again, so a later removal is asked about. "Could not check" keeps it."""
+    back = {_application(a) for a in alive if a["answer"] in (STILL_UP, CHANGED, REPOSTED)}
+    records = _read_kept(folder)
+    left = [r for r in records if _record_key(r) not in back]
+    if len(left) < len(records):
+        _write_kept(folder, left)
+
+
+def mark_postings(due: list[dict], alive: Sequence[dict[str, str]],
+                  kept: set[tuple[str, str, str]] = frozenset()) -> None:
     """Put each posting's answer on its follow-up. Only a gone posting changes what is suggested."""
     answers = {_application(a): a for a in alive}
     for item in due:
         if answer := answers.get(_application(item)):
             item.update(posting=answer["answer"], posting_reason=answer["reason"], new_link=answer["new_link"])
             if answer["answer"] == GONE:
-                item["suggestion"] = _suggestion(item["status"])
+                item["kept_open"] = _application(item) in kept
+                item["suggestion"] = _suggestion(item["status"], item["kept_open"])
 
 
-def taken_down(shown: list[dict], alive: Sequence[dict[str, str]], today: date) -> list[dict]:
-    """Gone postings that no shown follow-up already tells of."""
+def taken_down(shown: list[dict], alive: Sequence[dict[str, str]], today: date,
+               kept: set[tuple[str, str, str]] = frozenset()) -> list[dict]:
+    """Gone postings that no shown follow-up already tells of; those you kept open come last."""
     told = {_application(f) for f in shown}
-    return [_item(f"{a['company']}: {a['role']} ({a['status']})", "gone", None, today, company=_flat(a["company"]),
-                  role=_flat(a["role"]), status=_flat(a["status"]), link=_flat(a["link"]), posting=a["answer"],
-                  posting_reason=a["reason"], new_link="", suggestion=_suggestion(a["status"]))
-            for a in alive if a["answer"] == GONE and _application(a) not in told]
+    items = [_item(f"{a['company']}: {a['role']} ({a['status']})", "gone", None, today, company=_flat(a["company"]),
+                   role=_flat(a["role"]), status=_flat(a["status"]), link=_flat(a["link"]), posting=a["answer"],
+                   posting_reason=a["reason"], new_link="", kept_open=_application(a) in kept,
+                   suggestion=_suggestion(a["status"], _application(a) in kept))
+             for a in alive if a["answer"] == GONE and _application(a) not in told]
+    return sorted(items, key=lambda i: i["kept_open"])  # a new question is never pushed past the cap
 
 
 def actions_and_stuck(actions: list[dict[str, str]], today: date) -> tuple[list[dict], list[dict]]:
@@ -346,7 +427,8 @@ def build(folder: Path, today: date, postings: Sequence[Sequence[str]] = (),
     rows = read_rows(str(folder / "targets.csv"))
     todo, stuck = actions_and_stuck(read_actions(folder / "actions.csv"), today)
     due = follow_ups(rows, today)
-    mark_postings(due, alive)
+    kept = kept_open(folder, rows)
+    mark_postings(due, alive, kept)
     record, stuck, recording = recordings(folder, rows, stuck, today)
     shown = due[:SECTIONS[0][2]]  # a follow-up past the cap must not swallow its to-do
     todo, stuck = merge_actions(shown, todo), merge_actions(shown, stuck)
@@ -363,7 +445,7 @@ def build(folder: Path, today: date, postings: Sequence[Sequence[str]] = (),
     listed = {(i["company"], i["role"]) for i in again[:cap]}  # a job is listed once
     work = [i for i in jobs(rows, today) if (i["company"], i["role"]) not in listed
             and (normalize(i["company"]), normalize(i["role"])) not in recording]
-    found = {"follow_ups": due, "taken_down": taken_down(shown, alive, today), "actions": todo, "stuck": stuck, "second_chances": again,
+    found = {"follow_ups": due, "taken_down": taken_down(shown, alive, today, kept), "actions": todo, "stuck": stuck, "second_chances": again,
              "recordings": record, "jobs": work}
     brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
     for key, _, cap in SECTIONS:
@@ -438,6 +520,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--format", choices=["text", "json"], default="text")
     ap.add_argument("--check-postings", action="store_true",
                     help="also read the postings of open applications over the network (default: local files only)")
+    ap.add_argument("--keep-open", nargs=2, metavar=("COMPANY", "ROLE"),
+                    help="record your no to closing an application whose posting is gone, then stop")
+    ap.add_argument("--link", help="with --keep-open: which opening, when the role has more than one")
     return ap
 
 
@@ -447,6 +532,9 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None, get_pag
     folder = Path(args.tracker)
     try:
         today = date.fromisoformat(args.today) if args.today else local_today(folder)
+        if args.keep_open:
+            print(keep_open(folder, *args.keep_open, args.link, today))
+            return 0
         alive, note = check_postings(folder, get_json, get_page) if args.check_postings else ([], "")
         brief = build(folder, today, alive=alive)
     except (OSError, ValueError) as exc:

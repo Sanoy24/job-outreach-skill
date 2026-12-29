@@ -90,6 +90,7 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 | "who should I contact at Ferncroft?" | Up to three people, who to write to first, and a note to send | `/job-outreach:people` |
 | "what do I reply to this recruiter?" | Who they are, what they want, what is missing, warning signs and a reply draft; your tracker changes only after your yes | `/job-outreach:recruiter` |
 | "fix something first for Ferncroft" | A small open issue in their public code, their contribution rules checked first (it stops if they don't want such a change), and help while you make it; you open the pull request | `/job-outreach:fix-first` |
+| "pitch Ferncroft, they have nothing posted for me" | One need from their public work with its source and date, the person to write to and a short message; your tracker changes only after your yes, and you send it | `/job-outreach:pitch` |
 | "apply to Ferncroft" | A CV for that job, finished form answers, and a cover letter if the form takes one | `/job-outreach:apply` |
 | "submit the Ferncroft application" | The form filled in in a separate, empty browser, shown to you, and submitted only after your yes | `/job-outreach:submit` |
 | "connect a browser" | Help connecting one your agent can use, or answers to paste if you'd rather not | `/job-outreach:browser` |

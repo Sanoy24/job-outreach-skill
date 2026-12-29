@@ -22,6 +22,7 @@ For these requests, read the matching file and follow it exactly:
 | find roles, targets or companies | `workflows/find.md` |
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
+| pitch a company that has no posting that fits them | `workflows/pitch.md` |
 | check a recruiter message or reply to one | `workflows/recruiter.md` |
 | fix something in a company's public code before applying there | `workflows/fix-first.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
@@ -273,7 +274,7 @@ Sources that work well:
 
 ## Deep-dive track (optional, 2 or 3 per week)
 
-For a startup the user wants to work for that has no matching posting: use the product, find one specific, real observation (a missing integration, a broken onboarding step, something they would build), then message the founder with that observation and one proof point. Offer to share the idea and discuss a paid role or contract. Never do free speculative work.
+For a startup the user wants to work for that has no matching posting: use the product, find one specific, real observation (a missing integration, a broken onboarding step, something they would build), then message the founder with that observation and one proof point. Offer to share the idea and discuss a paid role or contract. Never do free speculative work. Follow `workflows/pitch.md`.
 
 ## End of session: update the actions and the log
 

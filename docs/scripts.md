@@ -22,6 +22,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`injection.py`](#injection-check-is-this-text-trying-to-steer-your-agent) | Is this text trying to steer my agent? |
+| [`take_home_check.py`](#take-home-check-look-before-you-open-the-code) | Does this take-home code carry a known trick? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
 | [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
@@ -351,6 +352,30 @@ $ python skills/job-outreach/scripts/injection.py posting.txt
 ```
 
 It exits with code 1 when anything is found, and `--format json` gives the same as data. `eligibility.py` and `form_fields.py` show these findings too. It is a short list of patterns, so finding nothing does not make a text safe. A phrase split over two lines, or written another way, gets through.
+
+## Take-home check: look before you open the code
+
+Some fake recruiters send a "coding test" that runs malware when you open the folder or install it. `take_home_check.py` reads a folder or a `.zip` and runs nothing from it; a zip is not unpacked. Run it on the download before you open it in an editor or install anything.
+
+```text
+$ python skills/job-outreach/scripts/take_home_check.py ferncroft-task.zip
+! install_script  ferncroft-task/package.json:4
+    "postinstall: echo hello"
+    npm runs the "postinstall" script by itself on install.
+1 thing(s) to check before opening this
+```
+
+It points out:
+
+- code that starts by itself: editor tasks that run when the folder is opened, dev container commands, git hooks, IDE startup settings
+- install scripts, and commands that download something and run it
+- hidden text: code after a long run of spaces, invisible characters, very long or encoded lines
+- risky calls: running text as code, starting programs, reading SSH keys, wallets, browser data or `.env`, the clipboard or the screen
+- compiled programs and archives inside the project
+
+`node_modules`, git's stored objects, links and files over 2 MB are not read, and the output says which. Ordinary projects do some of these things, so read each line it points at. Finding nothing does not mean the code is safe. If you run a take-home at all, do it in a disposable virtual machine with none of your accounts or keys.
+
+It exits with code 0 when nothing is found, 1 when something is, and 2 when the path cannot be read. `--format json` gives the same as data. Many of the tricks are described in [Microsoft's write-up of fake interview malware](https://www.microsoft.com/en-us/security/blog/2026/03/11/contagious-interview-malware-delivered-through-fake-developer-job-interviews/).
 
 ## Message linter
 

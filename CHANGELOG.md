@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- The weekly review asks "What did you finish this week?" (skippable), saves the answer in your tracker's Log and proposes at most two master CV lines from it, adding them only after your yes.
+
 ### Changed
 - The HN "company already tracked" flag and the watched-board lookup in the still-alive check match company names however they are spaced or punctuated ("Acme Inc" is "acme-inc").
 - Recruiter check: it looks up when the sender's domain was registered, no longer makes up a location for the eligibility check when the message states none, and creates `actions.csv` in an older tracker that lacks it, after your yes.

@@ -28,7 +28,7 @@ For these requests, read the matching file and follow it exactly:
 | fill in or submit an application form in the browser | `workflows/submit.md` |
 | connect a browser, or when a form needs one and there is none | `workflows/browser.md` |
 | prepare for an interview | `workflows/interview.md` |
-| review the week, see stats or reply rates | `workflows/review.md` |
+| review the week, see stats or reply rates, or record what they finished | `workflows/review.md` |
 | find companies like one that replied | `workflows/review.md`, "More like the one that answered" |
 
 Anything else (a specific posting, a draft, a follow-up, "I sent it") runs through the steps below.
@@ -286,4 +286,4 @@ In an older tracker without an Actions table, put the concrete next actions and 
 
 ## Weekly review
 
-Once a week, read the tracker and report the reply rate by segment and by proof point, how many targets failed the gate and why, and what to do more or less of.
+Once a week, read the tracker and report the reply rate by segment and by proof point, how many targets failed the gate and why, and what to do more or less of. Then ask what they finished (`workflows/review.md`), also after they are hired.

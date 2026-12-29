@@ -20,9 +20,26 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    - **Overdue**: follow-ups past their date.
    - **Recruiters who wrote first**: list them apart, never in a reply rate or the funnel.
 3. Give at most three recommendations, each tied to a number above. Under 10 sent, call it an early sign, not a pattern (for example "2 of 3 replies came from warm intros: ask for more intros").
-4. Add one row to the Log table summarizing the review and the recommendations, then show the row.
+4. Ask one question: **"What did you finish this week?"** Say they can skip it. Ask it in every review, also after they are hired and when there is nothing new to report. It should take two minutes.
+5. Add one row to the Log table summarizing the review and the recommendations, then show the row. If they answered step 4, end "What happened" with `Finished:` and their answer in their own words, and say it is saved in the Log table (local: the full path of `log.csv`). If they skipped, write nothing about it and do not ask again.
+6. If they answered, follow "Lines for the master CV" below.
 
 Keep the whole report short enough to read in one minute.
+
+## Lines for the master CV
+
+The master CV is `cv.md` in a local tracker, or the document named "Job outreach CV". If there is none, say the answer is saved in the Log and stop (`workflows/init.md` builds one).
+
+1. Propose at most two lines, using only what the answer says: no added number, tool, scope or result. If nothing in it belongs on a CV, say so and stop. If a line needs a fact the answer lacks (which project or job it was, a number), ask once, never guess. Without a reply, write the line without it or leave it out. Numbers go in only if the user gave them.
+2. Check the lines before showing them. Save the answer, with anything they added when asked, as a temporary `answer.txt`, and only the proposed lines, one `- ` bullet each, as a temporary `lines.md`:
+
+   ```
+   python scripts/lint_message.py --channel form --source answer.txt lines.md
+   ```
+
+   Do not add the master CV or profile as sources: the lines must hold up against the answer alone. Fix every error, and each warning or keep the line with a reason. The script checks numbers and wording, not other facts, so compare every name, tool and result with the answer yourself. Without Python, do all of this by hand.
+3. Show the lines and where each would go (the job or project heading), and ask whether to add them. Write only after a yes, only the lines they approved, and change nothing else in the CV. A line they edit is checked again, with their new words added to `answer.txt`. A new job or project heading needs its title, name and dates from the user, shown with the lines.
+4. Say what was written and give the full path or document name. If the write fails, show the lines for them to paste.
 
 ## More like the one that answered
 

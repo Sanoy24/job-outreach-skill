@@ -48,7 +48,7 @@ One row per session.
 | Column | What goes in it |
 |---|---|
 | Date | Session date |
-| What happened | Sent, drafted, found |
+| What happened | Sent, drafted, found. A weekly review also keeps the answer to "What did you finish this week?" here, after `Finished:`, in your own words |
 | Lessons / decisions | Rules learned, targets closed and why, choices you made |
 
 Older trackers also have a **Next** column. Keep it and its text. Without an Actions table, the last row's "Next" is where the next session picks up; once that table exists, leave "Next" empty.

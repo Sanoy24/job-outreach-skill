@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+- The brief also lists recordings for targets that replied or reached an interview, and finds a script in a shortened folder name through its `# Intro:` line. The prompter page shows each script's time limit.
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

@@ -76,6 +76,16 @@ class PrompterTests(unittest.TestCase):
         self.assertLess(page.index("<h2>Ferncroft, Platform Engineer</h2>"), page.index("<h2>Acme, Developer</h2>"))
         self.assertIn('data-words="16"', page)
 
+    def test_each_section_shows_its_limit(self):
+        other = self.script("# Intro: Acme, Developer\n- Limit: 2 min\n\n## Script\nHello Acme.\n", "other.md")
+        none = self.script("# Intro: Globex, Dev\n\n## Script\nHello Globex.\n", "none.md")
+        output = self.tmp / "all.html"
+        self.assertEqual(self.run_cli(self.script(), other, none, "-o", str(output))[0], 0)
+        sections = output.read_text(encoding="utf-8").split("<section>")[1:]
+        self.assertIn("Limit: 60 s", sections[0])
+        self.assertIn("Limit: 120 s", sections[1])
+        self.assertNotIn("Limit:", sections[2])
+
     def test_wpm_reaches_the_page(self):
         self.assertEqual(self.run_cli(self.script(), "--wpm", "90")[0], 0)
         page = (self.tmp / "prompter.html").read_text(encoding="utf-8")

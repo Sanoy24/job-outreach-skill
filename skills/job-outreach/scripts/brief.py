@@ -42,6 +42,7 @@ from web import GetJson
 MINUTES = {"follow up": 10, "to-do": 15, "stuck": 5, "gone": 5, "apply": 30, "draft": 20, "check": 10}
 TAKE_MINUTES = 3  # setup and retakes, for each intro recorded
 UNSENT = ("", "to research", "ready")  # statuses of an open target that is not sent yet
+RECORDABLE = (*UNSENT, "replied", "interview")  # they can be asked for a video after applying, too
 # What a to-do's "Waiting for" says when it waits for a recording. A video call is not one.
 RECORDING = re.compile(r"\b(?:record(?:ing)?s?|voice|video(?![ -]?(?:call|chat|interview|meeting)))\b", re.IGNORECASE)
 # (key, heading, most lines shown), so the whole brief fits on one screen.
@@ -207,11 +208,40 @@ def _pair(row: dict) -> tuple[str, str]:
 
 
 def _targets_of(action: dict, rows: list[dict[str, str]]) -> list[dict[str, str]]:
-    """The unsent targets a to-do is about. A role it names narrows them, even to none."""
+    """The targets still open for a recording that a to-do is about. A role it names narrows them, even to none."""
     about = [r for r in rows if _about(action, {"company": _flat(r["Company"]), "role": _flat(r["Role"])})]
     said = _key(f"{action['target']} {action['text']}")
     named = [r for r in about if _key(r["Role"]) and _key(r["Role"]) in said]
-    return [r for r in named or about if r["Status"].lower() in UNSENT]
+    return [r for r in named or about if r["Status"].lower() in RECORDABLE]
+
+
+def _heading(path: Path) -> str:
+    """The "<Company>, <Role>" of the script's "# Intro:" line, as a key; "" when there is none."""
+    try:
+        found = re.match(r"\s*#[ \t]+Intro:(.*)", path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return _key(found.group(1)) if found else ""
+
+
+def _scripts(folder: Path, rows: list[dict[str, str]]) -> dict[tuple[str, str], Path]:
+    """Each target's intro.md, found by its folder's name, or by its "# Intro:" line when the name is
+    shortened. A line that names only the company counts when one open target has that company."""
+    paths = sorted(folder.glob("applications/*/intro.md"))
+    folders = {_key(path.parent.name): path for path in paths}
+    found = {_pair(r): folders[_key(r["Company"] + r["Role"])] for r in rows
+             if _key(r["Company"] + r["Role"]) in folders}
+    for path in (p for p in paths if p not in found.values()):
+        heading = _heading(path)
+        if not heading:
+            continue
+        about = [r for r in rows if _key(r["Company"] + r["Role"]) == heading]
+        if not about:
+            company = [r for r in rows if _key(r["Company"]) == heading and r["Status"].lower() in RECORDABLE]
+            about = company if len(company) == 1 else []
+        for row in about:
+            found.setdefault(_pair(row), path)
+    return found
 
 
 def _script(path: Path | None) -> tuple[str, int]:
@@ -241,11 +271,11 @@ def recordings(folder: Path, rows: list[dict[str, str]], stuck: list[dict],
                today: date) -> tuple[list[dict], list[dict], set[tuple[str, str]]]:
     """One item for every intro still to record, the stuck to-dos it does not cover, and its targets.
 
-    An intro waits when its target has an intro.md, or a to-do waiting for a recording, and is not sent.
+    An intro waits when its target has an intro.md, or a to-do waiting for a recording, and is not sent yet,
+    or has replied or reached an interview.
     """
-    files = {_key(path.parent.name): path for path in sorted(folder.glob("applications/*/intro.md"))}
-    waiting = {_pair(r): r for r in rows
-               if r["Status"].lower() in UNSENT and _key(r["Company"] + r["Role"]) in files}
+    files = _scripts(folder, rows)
+    waiting = {_pair(r): r for r in rows if r["Status"].lower() in RECORDABLE and _pair(r) in files}
     rest, dates = [], []
     for action in stuck:
         found = _targets_of(action, rows) if RECORDING.search(action["waiting_for"]) else []
@@ -260,7 +290,7 @@ def recordings(folder: Path, rows: list[dict[str, str]], stuck: list[dict],
         return [], rest, set()
     scripts = []
     for row in (r for r in rows if waiting.get(_pair(r)) is r):
-        path = files.get(_key(row["Company"] + row["Role"]))
+        path = files.get(_pair(row))
         problem, seconds = _script(path)
         scripts.append({"company": _flat(row["Company"]), "role": _flat(row["Role"]),
                         "path": path.as_posix() if path else "", "ready": not problem, "problem": problem,

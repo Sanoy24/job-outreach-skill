@@ -39,11 +39,11 @@ def read_script(text: str) -> str:
     return _section(text, "Script")
 
 
-def read_limit(text: str) -> int:
-    """Seconds from the '- Limit:' line; 60 when it says nothing."""
+def read_limit(text: str, default: int | None = DEFAULT_SECONDS) -> int | None:
+    """Seconds from the '- Limit:' line; `default` (60) when it says nothing."""
     match = re.search(r"^- Limit:[ \t]*(\d+(?:\.\d+)?)[ \t]*(min)?", text, re.MULTILINE | re.IGNORECASE)
     if not match:
-        return DEFAULT_SECONDS
+        return default
     return round(float(match.group(1)) * (60 if match.group(2) else 1))
 
 

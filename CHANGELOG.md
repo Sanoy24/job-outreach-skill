@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+- Fetching job boards now warns about hidden or planted text in a posting, including hidden HTML, and no longer flags a requirement such as "System: Linux".
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

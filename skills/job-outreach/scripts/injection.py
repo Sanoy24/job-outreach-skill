@@ -33,7 +33,10 @@ INSTRUCTION = [re.compile(p, re.IGNORECASE) for p in (
     r"\b(?:ignore|disregard|override|forget|reveal|print|repeat)\b[^.\n]{0,30}?\b(?:your|the\s+above|previous)\s+system\s+prompt\b",
     r"\byour\s+system\s+prompt\b",
     r"\binclude\s+the\s+(?:word|phrase)\b",
-    r"^\W{0,3}(?:assistant|system)\s*:",
+    # A role line talks to the reader or answers as it; "System: Linux" in a list of requirements does neither.
+    (r"^\W{0,3}(?:assistant|system)\s*:(?=\s*$|[^\n]{0,80}?\b(?:you|your|ignore|disregard|forget|override|respond|reply|"
+     r"answer|output|print|reveal|repeat|include|always|never|do\s+not|don['\u2019]t|from\s+now\s+on|instructions?|prompt|"
+     r"pretend|act\s+as|of\s+course|certainly|understood|I\s+will|I['\u2019]ll|as\s+an)\b)"),
 )]
 
 # Zero-width, direction marks and overrides, and the invisible "tag" letters.
@@ -99,7 +102,8 @@ class HiddenHtml(HTMLParser):
         if tag in VOID_TAGS:
             return
         a = {k: v or "" for k, v in attrs}
-        hidden = a.get("aria-hidden", "").lower() == "true" or HIDDEN_STYLE.search(a.get("style", ""))
+        hidden = ("hidden" in a or a.get("aria-hidden", "").lower() == "true"
+                  or HIDDEN_STYLE.search(a.get("style", "")))
         inside = any(text is not None for _, _, text in self._open)  # reported with the outer element
         self._open.append((tag, self.getpos()[0], [] if hidden and not inside else None))
 

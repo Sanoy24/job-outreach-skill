@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- A saved hiring fact now matches the company however its name is separated ("Acme Inc" matches the `acme-inc` job board), and `hn_hiring.py --profile` applies your hiring facts: a company's recent "no" hides its post and says why.
+
 ### Fixed
 - "Node.js/TypeScript" and similar tool names are no longer turned into web links in the PDF.
 

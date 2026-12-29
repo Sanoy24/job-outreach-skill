@@ -7,6 +7,7 @@ import unittest
 import unittest.mock
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -135,7 +136,7 @@ class MainTest(unittest.TestCase):
     def test_csv(self):
         _, out, _ = self.run_main(["--query", "visa sponsorship", "--format", "csv"])
         header, first = out.splitlines()[:2]
-        self.assertEqual(header, "company,headline,posted,url,queries,tracked_company,author,id")
+        self.assertEqual(header, "company,headline,posted,url,queries,tracked_company,author,id,fact")
         self.assertTrue(first.startswith("Beta Labs,"))
 
     def test_api_errors_exit_1(self):
@@ -148,6 +149,36 @@ class MainTest(unittest.TestCase):
                 code = hn.main(["--query", "a"], unittest.mock.Mock(side_effect=failure))
             self.assertEqual(code, 1)
             self.assertIn(message, err.getvalue())
+
+    def run_with_facts(self, rows, profile="- City, country: Nairobi, Kenya\n"):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "profile.md").write_text(profile, encoding="utf-8")
+            Path(tmp, "hiring_facts.csv").write_text("Company,Country,Hires,Source,Date\n" + rows, encoding="utf-8")
+            return self.run_main(["--query", "remote worldwide", "--query", "visa sponsorship",
+                                  "--profile", str(Path(tmp, "profile.md")), "--format", "json"])
+
+    def test_a_recent_no_hides_the_company_and_a_yes_is_noted(self):
+        today = date.today().isoformat()
+        code, out, err = self.run_with_facts(f"acme-corp,Kenya,no,their email,{today}\n"
+                                             f"Beta Labs,Kenya,yes,careers page,{today}\n"
+                                             f"Gam,Kenya,no,their email,{today}\n")
+        self.assertEqual(code, 0)
+        posts = json.loads(out)["posts"]
+        self.assertEqual([p["company"] for p in posts], ["Beta Labs", "Gamma"])
+        self.assertIn("said yes to hiring in Kenya", posts[0]["fact"])
+        self.assertEqual(posts[1]["fact"], "")
+        self.assertIn("hidden: acme-corp said no to hiring in Kenya", err)
+
+    def test_an_old_no_is_shown_to_check_again(self):
+        code, out, _ = self.run_with_facts("Acme Corp,Kenya,no,their email,2000-01-01\n")
+        self.assertEqual(code, 0)
+        acme = next(p for p in json.loads(out)["posts"] if p["company"] == "Acme Corp")
+        self.assertTrue(acme["fact"].startswith("check again: "))
+
+    def test_facts_need_the_profile_country(self):
+        code, _, err = self.run_with_facts("Acme Corp,Kenya,no,their email,2026-12-20\n", profile="# Profile\n")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read a country", err)
 
     def test_no_queries(self):
         code, _, err = self.run_main([])

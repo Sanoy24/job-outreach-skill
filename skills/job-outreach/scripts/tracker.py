@@ -30,6 +30,14 @@ def normalize(text: str) -> str:
     return " ".join((text or "").lower().split())
 
 
+def company_key(name: str) -> str:
+    """A company's name for matching: case, spaces and separators are ignored, so "acme-inc" is "Acme Inc".
+
+    Every word still counts: "Acme" is not "Acme Robotics".
+    """
+    return re.sub(r"[\s\-_.,'\u2019]+", "", (name or "").casefold())
+
+
 ID_PARAMS = ("id", "gh_jid")  # query params that identify a posting (HN items, embedded Greenhouse jobs)
 
 
@@ -177,9 +185,9 @@ def read_hiring_facts(path: str | Path) -> tuple[list[dict[str, str]], list[dict
 
 
 def company_facts(facts: list[dict[str, str]], company: str, country: str) -> list[dict[str, str]]:
-    """The facts about one company and country, newest first. Case and extra spaces are ignored."""
-    wanted = (normalize(company), normalize(country))
-    found = [fact for fact in facts if (normalize(fact["Company"]), normalize(fact["Country"])) == wanted]
+    """The facts about one company and country, newest first. Names are compared by company_key."""
+    wanted = (company_key(company), normalize(country))
+    found = [fact for fact in facts if (company_key(fact["Company"]), normalize(fact["Country"])) == wanted]
     return sorted(found, key=lambda fact: fact["Date"], reverse=True)
 
 

@@ -86,12 +86,35 @@ class ReplyRatesTest(unittest.TestCase):
     def test_period(self):
         self.assertEqual(rr.build_report(self.ROWS, TODAY, since_days=14).sent, 2)
 
+    def test_recruiter_started_rows_are_shown_apart(self):
+        inbound = row("G", status="Replied", Sent="2026-12-10", Contact="Ada, recruiter, email, they wrote first; not verified")
+        report = rr.build_report([*self.ROWS, inbound], TODAY)
+        self.assertEqual((report.found, report.sent, report.replied), (6, 4, 2))
+        self.assertEqual(report.inbound, ["G: Backend Engineer (Replied)"])
+        self.assertEqual(sum(r.sent for r in report.channels), 4)
+        self.assertIn("G: Backend Engineer", rr.render_text(report, rr.Ui(io.StringIO()), None))
+        self.assertEqual(rr.build_report([inbound], TODAY, since_days=5).inbound, [])
+
     def test_percentage_only_with_enough_sent(self):
         self.assertIn("too few", rr.render_text(rr.build_report(self.ROWS, TODAY), rr.Ui(io.StringIO()), None))
         many = [row(str(i), status="Replied" if i < 3 else "Sent", Sent="2026-12-10") for i in range(12)]
         text = rr.render_text(rr.build_report(many, TODAY), rr.Ui(io.StringIO()), None)
         self.assertIn("25%", text)
         self.assertNotIn("too few", text)
+
+
+class TrackedTest(unittest.TestCase):
+    def test_a_closed_scam_row_does_not_hide_the_real_posting(self):
+        text = ("Company,Role,Status,Link,Sent,Reply / notes\n"
+                "Acme,Backend Engineer,Closed,https://acme.example/jobs/1,,! warning sign: upfront_fee \"pay\"\n"
+                "Brightloom,Backend Engineer,Closed,,,not open to you\n"
+                "Quillstone,Backend Engineer,Sent,,2026-12-10,! warning sign: private_chat\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "targets.csv"
+            path.write_text(text, encoding="utf-8")
+            links, pairs = tracker.read_tracked(str(path))
+        self.assertEqual(links, set())
+        self.assertEqual(pairs, {("brightloom", "backend engineer"), ("quillstone", "backend engineer")})
 
 
 class ChannelTest(unittest.TestCase):

@@ -134,11 +134,11 @@ Show what will change, then stop. Write only after the user says yes, following 
 | Targets | [Company] - [Role] (new) | Status | Ready |
 ```
 
-**Which Targets row.** Use the existing row when the company and role match, or the message names no role and the company has one open row. Otherwise add a row, and say what is already there for that company. Never reopen a Closed row unless the user says so. Company is never empty: with none named, write the agency, or "Company not named ([Person])".
+**Which Targets row.** A Closed row whose notes start with "! warning sign:" is a logged fake, not the company's: never count it as the existing row for a message with no warning sign. Use the existing row when the company and role match, or the message names no role and the company has one open row. Otherwise add a row, and say what is already there for that company. Never reopen a Closed row unless the user says so. Company is never empty: with none named, write the agency, or "Company not named ([Person])".
 
 **Targets columns.**
 - **Status**: a new row is Ready (reply drafted, not sent), or Closed with the matching Close reason when the gate failed. An existing row that was Sent or Followed up has had a reply: Replied, or Interview if one is arranged.
-- **Contact**: the person, their title and the channel, then what was verified and what was not, such as "Ada Okafor, recruiter, email; person not verified, address not on the company's domain".
+- **Contact**: the person, their title and the channel, then what was verified and what was not, such as "Ada Okafor, recruiter, email, they wrote first; person not verified, address not on the company's domain". Write "they wrote first", in those words, on a new row and on a row never sent: reply rates leave such rows out. Not on a row the user had already applied to or written to.
 - **Eligibility**, **Link** (only a posting that was found) and **Reply / notes** (the date, what they asked for, what is missing).
 
 **Warning sign found.** Log it so it is not answered later by mistake: a new row is Status = Closed, Close reason = other, and Reply / notes starts with "! warning sign:", the sign and its quote. On an existing row, change only Reply / notes, starting the same way: a fake can use a real company's name, so it is not that company's reply. Add no follow-up. The Actions row is to check with the company, through its own site, that this person works there. Reopen only if the user says so.

@@ -37,6 +37,10 @@ HARMLESS = (
     "We never hire anyone without an interview, and we don't contact candidates on WhatsApp.",
     "You can text me if you are running late for the call.",
     "The salary can be paid in USDC if you prefer.",
+    "Your visa fee will be reimbursed.",
+    "We will reimburse your visa fee.",
+    "Please order your laptop from our approved vendor list; we pay.",
+    "Order the equipment from our preferred supplier and we pay the supplier directly.",
     "The role involves processing payment disputes. We connect shops to customers using WhatsApp.",
 )
 
@@ -54,6 +58,11 @@ SIGNS = {
         "We cover the laptop, you only have to pay the security deposit.",
         "The company covers the laptop. You just need to send a $200 deposit first.",
         "Simply send an upfront 50 USD fee.",
+        "Pay the visa fee and it is reimbursed later; the visa fee will be reimbursed.",
+        "Please send the visa fee; your visa fee will be reimbursed.",
+        "Order your laptop from our approved vendor; you pay and we pay you back.",
+        "Order your laptop from our approved vendor; we pay your salary on Friday.",
+        "Please buy a laptop from our approved vendor; send the money today, we pay.",
     ),
     "private_chat": (
         "Message our hiring manager on Telegram.",

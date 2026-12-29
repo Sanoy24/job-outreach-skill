@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Recruiter check: a visa fee that will be reimbursed, or equipment from a vendor the company pays, no longer counts as a warning sign; rows a recruiter started are listed apart from your reply rate; a Closed scam row no longer hides a real posting with the same company and role.
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

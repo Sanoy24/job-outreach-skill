@@ -292,6 +292,73 @@ class AddTest(unittest.TestCase):
         self.assertFalse(self.table.exists())
 
 
+def greenhouse(*urls: str):
+    return lambda url: {"jobs": [{"title": "Writer", "absolute_url": u, "location": {"name": "Remote (Worldwide)"},
+                                  "content": "Write things."} for u in urls]}
+
+
+class DomainTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.table = self.tmp / "companies.csv"
+
+    def run_main(self, *args: str, web=None) -> str:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = sweep.main(list(args), web)
+        self.assertEqual(code, 0, err.getvalue())
+        return out.getvalue()
+
+    def add_board(self, web, spec: str = "greenhouse:ferncroft", name: str = "Ferncroft") -> list[str]:
+        self.run_main("--companies", str(self.table), "--add-board", name, spec, web=web)
+        return self.table.read_text(encoding="utf-8").splitlines()
+
+    def test_job_links_on_the_companys_site_fill_the_domain(self):
+        rows = self.add_board(greenhouse("https://www.ferncroft.example/jobs?gh_jid=1",
+                                         "https://careers.ferncroft.example/2",
+                                         "https://job-boards.greenhouse.io/ferncroft/jobs/3"))
+        self.assertEqual(rows, ["company,board,domain", "Ferncroft,greenhouse:ferncroft,ferncroft.example"])
+
+    def test_no_website_leaves_the_domain_empty(self):
+        def down(url):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+
+        for web in (greenhouse("https://boards.greenhouse.io/ferncroft/jobs/1"), greenhouse(), down,
+                    greenhouse("https://ferncroft.example/1", "https://other.example/2"),
+                    greenhouse("https://ferncroft.notion.site/1")):
+            self.table.write_text("company,board,domain\n", encoding="utf-8")
+            self.assertEqual(self.add_board(web)[1:], ["Ferncroft,greenhouse:ferncroft,"])
+            self.table.unlink()
+            self.assertEqual(self.add_board(web), ["company,board", "Ferncroft,greenhouse:ferncroft"])
+            self.table.unlink()
+
+    def test_a_typed_domain_is_kept(self):
+        original = "company,board,domain\nFerncroft,greenhouse:ferncroft,typed.example\n"
+        self.table.write_text(original, encoding="utf-8")
+        rows = self.add_board(greenhouse("https://ferncroft.example/1"))
+        self.assertEqual(rows, original.splitlines())
+
+    def test_a_table_without_the_column_gets_it_only_for_a_found_domain(self):
+        self.table.write_bytes(b'\xef\xbb\xbfcompany,board,note\r\nAlder,ashby:alder,"a, b",extra\r\nBirch,ashby:birch')
+        self.add_board(greenhouse("https://ferncroft.example/1"))
+        self.assertEqual(self.table.read_bytes(),
+                         b'\xef\xbb\xbfcompany,board,note,domain\r\nAlder,ashby:alder,"a, b",,extra\r\n'
+                         b'Birch,ashby:birch,,\r\nFerncroft,greenhouse:ferncroft,,ferncroft.example\r\n')
+
+    def test_the_sweep_records_the_domain_for_add(self):
+        profile = self.tmp / "profile.md"
+        profile.write_text("- City, country: Nairobi, Kenya\n- Open to: remote\n", encoding="utf-8")
+        registry = self.tmp / "board-registry.csv"
+        registry.write_text("company,board\nFerncroft,greenhouse:ferncroft\n", encoding="utf-8")
+        web = greenhouse("https://ferncroft.example/jobs/1")
+        self.run_main("--profile", str(profile), "--registry", str(registry), "--workers", "1", web=web)
+        self.run_main("--profile", str(profile), "--add", "Ferncroft")
+        self.assertEqual(self.table.read_text(encoding="utf-8").splitlines(),
+                         ["company,board,domain", "Ferncroft,greenhouse:ferncroft,ferncroft.example"])
+
+
 class BoardByHandTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -316,7 +383,7 @@ class BoardByHandTest(unittest.TestCase):
         self.assertIn("added: Ferncroft (greenhouse:Ferncroft)", out)
         self.assertEqual(self.table.read_text(encoding="utf-8").splitlines(),
                          ["company,board", "Ferncroft,greenhouse:Ferncroft", "Alder Labs,ashby:alder"])
-        self.assertFalse(web.calls)
+        self.assertFalse(web.calls)  # no Ashby board is read; this fake has no Greenhouse reply
         before = self.table.read_bytes()
         code, out = self.run_main(*args)
         self.assertEqual(code, 0)

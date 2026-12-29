@@ -8,6 +8,9 @@ an answer saved after a board was swept still counts: a recent "no" hides the co
 marked "check again". Nothing reaches the tracker's Companies table by itself: --add writes only the companies named.
 
 A board the sweep did not find (a careers page link) goes in with --add-board, after --check-board read it once.
+
+The domain column is filled only from a Greenhouse board whose job links are on the company's own website. Ashby
+and Lever give no website, and a domain is never guessed from a name.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -26,6 +30,7 @@ from typing import TextIO
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eligibility
 import fetch_boards as fb
+import github_orgs
 import injection
 import registry
 from boards import Board, Posting, parse_board, read_companies
@@ -99,6 +104,32 @@ def pending(boards: list[Board], records: Iterable[dict]) -> list[Board]:
     return sorted(left, key=lambda b: tries[board_key(b)])
 
 
+# ---------- the company's website ----------
+
+def company_domain(board: Board, postings: list[Posting]) -> str:
+    """The website a Greenhouse board links its jobs to, as a bare domain, or "" when it gives none.
+
+    None of the three APIs has a website field. A company that shows its Greenhouse jobs on its own site gets
+    job links there; otherwise they are on greenhouse.io. Links to more than one site give no answer.
+    """
+    if board.ats != "greenhouse":
+        return ""
+    hosts = set()
+    for p in postings:
+        host = github_orgs.domain_of(p.url)
+        if host != "greenhouse.io" and not host.endswith(".greenhouse.io"):
+            first, _, rest = host.partition(".")
+            hosts.add(rest if first in ("careers", "jobs") and "." in rest else host)
+    host = hosts.pop() if len(hosts) == 1 else ""
+    return own_domain(host)
+
+
+def own_domain(address: str) -> str:
+    """A bare domain that can be the company's own, or ""."""
+    host = github_orgs._own_site(address)
+    return host if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+", host) else ""
+
+
 # ---------- what is kept ----------
 
 def qualifying_sentence(posting: Posting, evidence: str) -> tuple[str, str]:
@@ -128,7 +159,8 @@ def open_jobs(postings: list[Posting], candidate: eligibility.Candidate) -> list
 
 def kept_companies(records: Iterable[dict]) -> list[dict]:
     kept = {r["board"]: {"company": r.get("company", ""), "board": r["board"],
-                         "slug": r.get("slug") or r["board"].partition(":")[2], "jobs": r["open"]}
+                         "slug": r.get("slug") or r["board"].partition(":")[2], "jobs": r["open"],
+                         "domain": r.get("domain", "")}
             for r in records if r.get("open")}
     return sorted(kept.values(), key=lambda c: (c["company"].lower(), c["board"]))
 
@@ -226,7 +258,9 @@ def find_kept(companies: list[dict], choice: str) -> dict:
 
 
 def add_companies(path: Path, chosen: list[dict]) -> tuple[list[tuple[str, str]], list[str]]:
-    """Append the chosen companies that are not in the table yet, by board or by name. Other rows stay as they are.
+    """Append the chosen companies that are not in the table yet, by board or by name. Other rows keep their values.
+
+    A table without the domain column gets it, empty for the rows already there, only when a new row has a domain.
 
     Returns the (company, board) rows added and the names already there.
     """
@@ -244,6 +278,7 @@ def add_companies(path: Path, chosen: list[dict]) -> tuple[list[tuple[str, str]]
         except ValueError:
             pass
     added: list[tuple[str, str]] = []
+    domains: list[str] = []
     present: list[str] = []
     for c in chosen:
         company = " ".join(strip_control_chars(c["company"]).split())
@@ -253,17 +288,38 @@ def add_companies(path: Path, chosen: list[dict]) -> tuple[list[tuple[str, str]]
         keys.add(c["board"])
         names.add(company.lower())
         added.append((company, f"{c['board'].partition(':')[0]}:{c['slug']}"))
+        domains.append(own_domain(c.get("domain", "")))
     if added:
         newline = "\r\n" if "\r\n" in text else "\n"
         path.parent.mkdir(parents=True, exist_ok=True)
+        if any(domains) and "domain" not in fields:
+            if text:
+                add_domain_column(path, text, newline)
+                text = path.read_bytes().decode("utf-8-sig")
+            fields.append("domain")
         with path.open("a", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fields, lineterminator=newline)
             if not text:
                 writer.writeheader()
             elif not text.endswith("\n"):
                 f.write(newline)
-            writer.writerows({"company": company, "board": board} for company, board in added)
+            writer.writerows({"company": company, "board": board} | ({"domain": domain} if domain else {})
+                             for (company, board), domain in zip(added, domains))
     return added, present
+
+
+def add_domain_column(path: Path, text: str, newline: str) -> None:
+    """Rewrite the table with an empty domain column after the last named one."""
+    header, *rows = csv.reader(text.splitlines(keepends=True))
+    width = len(header)
+    tmp = path.with_name(path.name + ".tmp")
+    encoding = "utf-8-sig" if path.read_bytes().startswith(b"\xef\xbb\xbf") else "utf-8"
+    with tmp.open("w", encoding=encoding, newline="") as f:
+        writer = csv.writer(f, lineterminator=newline)
+        writer.writerow([*header, "domain"])
+        # cells past the header stay past it, so none of them is read as the domain
+        writer.writerows([*row[:width], *[""] * (width - len(row)), "", *row[width:]] if row else row for row in rows)
+    os.replace(tmp, path)
 
 
 # ---------- a board named by hand ----------
@@ -303,7 +359,7 @@ def add_and_say(args: argparse.Namespace, choose: Callable[[], list[dict]]) -> i
         print(f"error: {exc}", file=sys.stderr)
         return 2
     for company, board in added:
-        print(f"added: {company} ({board})")
+        print(f"added: {company} ({one_line(board)})")
     for company in present:
         print(f"already there: {strip_control_chars(company)}")
     print(f"{len(added)} added to {table.resolve()}")
@@ -328,6 +384,8 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
                 return
         else:
             record |= {"roles": len(result), "open": open_jobs(result, candidate)}
+            if domain := company_domain(board, result):
+                record["domain"] = domain
         answered += 1
         write_record(journal, record)
 
@@ -359,7 +417,8 @@ def build_parser() -> argparse.ArgumentParser:
                            "(repeatable)")
     only.add_argument("--add-board", nargs=2, action="append", metavar=("COMPANY", "BOARD"),
                       help="add a company and its board (careers URL or ats:slug) to the Companies table; "
-                           "fetch nothing (repeatable). Only after the user said yes to each")
+                           "reads a Greenhouse board once for the company's website (repeatable). Only after "
+                           "the user said yes to each")
     ap.add_argument("--companies",
                     help="Companies table for --add and --add-board (default: companies.csv next to the profile)")
     ap.add_argument("--format", choices=["table", "json"], default="table", help="format of --report")
@@ -376,9 +435,18 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
     if args.check_board:
         return check_boards(args.check_board, web)
     if args.add_board:
+        def website(board: Board) -> str:
+            if board.ats != "greenhouse":
+                return ""  # the others give none, so nothing is fetched
+            try:
+                return company_domain(board, fb.fetch_one(board, web, False))
+            except Exception:  # noqa: BLE001 - the board is still added, with the domain left empty
+                return ""
+
         def by_hand() -> list[dict]:
-            boards = [named_board(company, spec) for company, spec in args.add_board]  # all read before any is written
-            return [{"company": b.company, "board": board_key(b), "slug": b.slug} for b in boards]
+            boards = [named_board(company, spec) for company, spec in args.add_board]  # all parsed before any is written
+            return [{"company": b.company, "board": board_key(b), "slug": b.slug, "domain": website(b)}
+                    for b in boards]
 
         return add_and_say(args, by_hand)
     if not args.dir and not args.profile:

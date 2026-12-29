@@ -14,6 +14,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Reply rates: a Replied or Interview row with no Sent date is listed apart and no longer counts in your reply rate.
 - The sweep report strips terminal control codes from everything a job board supplies.
 - Hidden-text warnings: `eligibility.py --postings` uses the ones saved by the board fetch, so hidden HTML is no longer missed, and the morning brief shows them for new jobs.
+- `sweep.py --add` and `--add-board` fill the `domain` column in your Companies table when a Greenhouse board links its jobs to the company's own site; `--add-board` now reads such a board once.
 
 ## [3.3.0] - 2026-12-29
 

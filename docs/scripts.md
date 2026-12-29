@@ -20,6 +20,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
 | [`sweep.py`](#sweep-which-of-those-companies-have-a-job-open-to-you) | Which of those companies have a job open to me? |
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
+| [`github_orgs.py`](#github-organizations-where-is-a-companys-public-code) | Where is this company's public code? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
 | [`injection.py`](#injection-check-is-this-text-trying-to-steer-your-agent) | Is this text trying to steer my agent? |
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
@@ -330,6 +331,17 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 | `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
 | `--full` | Include the full post text. |
 | `--format table\|csv\|json` | Output format (default `table`). |
+
+## GitHub organizations: where is a company's public code?
+
+`github_orgs.py` finds the GitHub organization of each company in your `companies.csv`, or of one company. It takes an organization only when its website is on the company's domain (`--domain`), or when its login is the job board name and its name is the company's. A name alone is not enough: then it says no match and lists what it saw as not confirmed.
+
+```bash
+python skills/job-outreach/scripts/github_orgs.py --tracker <folder>
+python skills/job-outreach/scripts/github_orgs.py --company Acme --domain acme.example
+```
+
+`companies.csv` holds no domain, so `--tracker` uses the board name rule only. It reads GitHub's public API without a token, which allows about 60 requests an hour; when the limit is hit it stops and says could not check, which never means there is no organization. It writes nothing. `--format json` gives the same as data.
 
 ## Form reader: what does the application ask for?
 

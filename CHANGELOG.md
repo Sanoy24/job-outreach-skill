@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `github_orgs.py` finds the GitHub organization of a company you watch, so you can look at its public code. It matches only on strong evidence (the company's own website, or the job board name together with the company name); otherwise it says no match or could not check, and shows what it saw as not confirmed. It writes nothing.
+
 ## [3.1.0] - 2026-12-29
 
 ### Added

@@ -10,12 +10,15 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    python scripts/reply_rates.py --targets <tracker>/targets.csv [--since 7]
    ```
 
+   Rows whose Contact says "they wrote first" (a recruiter started them) are listed apart by the script and are in none of its counts except follow-ups due. By hand, do the same.
+
    Count only what is in the tracker. If a number cannot be worked out from the data, say so instead of estimating.
 2. Report:
    - **Funnel**: targets found, closed at the gate, sent, followed up, replied, interviews.
    - **Reply rate** by segment, by lead proof point and by contact channel (form only, email, LinkedIn, warm intro). Show the counts next to each rate, for example "1 of 4". Give a percentage only for 10 or more sent; under that, say there are too few to compare.
    - **Gate failures**: how many and the most common reasons.
    - **Overdue**: follow-ups past their date.
+   - **Recruiters who wrote first**: list them apart, never in a reply rate or the funnel.
 3. Give at most three recommendations, each tied to a number above. Under 10 sent, call it an early sign, not a pattern (for example "2 of 3 replies came from warm intros: ask for more intros").
 4. Add one row to the Log table summarizing the review and the recommendations, then show the row.
 

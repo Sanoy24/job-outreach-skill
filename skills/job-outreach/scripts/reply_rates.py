@@ -20,6 +20,7 @@ WAITING_STATUSES = {"sent", "followed up"}
 NO_REPLY = re.compile(r"\bno (?:reply|response|answer)\b|\bnever replied\b", re.IGNORECASE)
 REPLY = re.compile(r"\brepl(?:y|ied)\b|\breject(?:ed|ion)\b|\bdeclined\b|\binterview", re.IGNORECASE)
 INTERVIEW = re.compile(r"\binterview(?:ed|s)?\b", re.IGNORECASE)
+INBOUND = re.compile(r"\bthey wrote first\b", re.IGNORECASE)  # in Contact, as workflows/recruiter.md writes it
 ENOUGH = 10  # fewer sent than this and one reply swings the rate too far to compare
 
 
@@ -46,6 +47,7 @@ class Report:
     segments: list[Rate]
     proofs: list[Rate]
     channels: list[Rate]
+    inbound: list[str]  # rows a recruiter started, in none of the numbers above but overdue
 
 
 def was_sent(row: dict[str, str]) -> bool:
@@ -77,19 +79,23 @@ def rates(rows: list[dict[str, str]], name_of: Callable[[dict[str, str]], str]) 
 
 
 def build_report(rows: list[dict[str, str]], today: date, since_days: int | None = None) -> Report:
-    sent = [row for row in rows if was_sent(row)]
+    own = [row for row in rows if not INBOUND.search(row.get("Contact", ""))]
+    inbound = [row for row in rows if INBOUND.search(row.get("Contact", ""))]
+    sent = [row for row in own if was_sent(row)]
     if since_days is not None:
         start = today - timedelta(days=since_days)
-        sent = [row for row in sent if (day := parse_day(row.get("Sent", ""))) and day >= start]
+        sent, inbound = ([row for row in group if (day := parse_day(row.get("Sent", ""))) and day >= start]
+                         for group in (sent, inbound))
     overdue = [row for row in rows if row["Status"].lower() in WAITING_STATUSES
                and (due := parse_day(row.get("Follow-up", ""))) and due <= today]
     return Report(
-        found=len(rows),
-        closed_before_sending=sum(row["Status"].lower() == "closed" and not was_sent(row) for row in rows),
+        found=len(own),
+        closed_before_sending=sum(row["Status"].lower() == "closed" and not was_sent(row) for row in own),
         sent=len(sent), replied=sum(map(got_reply, sent)), interviews=sum(map(got_interview, sent)), overdue=len(overdue),
         segments=rates(sent, lambda row: row.get("Segment", "")),
         proofs=rates(sent, lambda row: row.get("Lead proof", "")),
         channels=rates(sent, lambda row: contact_channel(row.get("Contact", ""))),
+        inbound=[f"{row['Company']}: {row['Role']} ({row['Status']})" for row in inbound],
     )
 
 
@@ -111,6 +117,9 @@ def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
     out = [ui.heading("Reply rates", period), "", totals]
     if report.overdue:
         out.append(f"{ui.marker('warn')} {report.overdue} follow-up{'s' if report.overdue > 1 else ''} due")
+    if report.inbound:
+        out += ["", f"Recruiters wrote first, not counted above ({len(report.inbound)}):",
+                *(f"  {line}" for line in report.inbound)]
     if not report.sent:
         return "\n".join([*out, "", "Nothing sent in this period, so there are no rates yet."])
     for title, group in (("Segment", report.segments), ("Lead proof", report.proofs), ("Channel", report.channels)):

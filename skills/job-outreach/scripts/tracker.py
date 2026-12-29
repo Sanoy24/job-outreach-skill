@@ -49,12 +49,20 @@ def normalize_url(url: str) -> str:
     return f"{base}?{'&'.join(keep)}" if keep else base
 
 
+def _logged_scam(row: dict[str, str]) -> bool:
+    """A row the recruiter check closed for a warning sign: it says nothing about a real posting there."""
+    return (normalize(row.get("Status", "")) == "closed" and not (row.get("Sent") or "").strip()
+            and normalize(row.get("Reply / notes", "")).startswith("! warning sign"))
+
+
 def read_tracked(path: str) -> Tracked:
-    """Links and (company, role) pairs already in the Targets table."""
+    """Links and (company, role) pairs already in the Targets table, leaving out logged scam messages."""
     links: set[str] = set()
     pairs: set[tuple[str, str]] = set()
     with Path(path).open(newline="", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
+            if _logged_scam(row):
+                continue
             if row.get("Link"):
                 links.add(normalize_url(row["Link"]))
             if row.get("Company") and row.get("Role"):

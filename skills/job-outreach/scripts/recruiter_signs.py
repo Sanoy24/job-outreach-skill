@@ -31,6 +31,13 @@ SECRET = (r"(?:passport|(?:photo|national|government)[-\s]?(?:issued\s+)?ID|ID\s
           r"social\s+security|national\s+insurance\s+number|tax\s+ID|bank(?:ing)?\s+(?:account|details|information|info|login)|"
           r"routing\s+number|account\s+number|IBAN\b|(?:credit|debit)\s+card|card\s+(?:details|number))")
 
+# Buying equipment from a seller they name.
+BUYING = _compile(
+    r"\b(?:buy|purchase|order)\b.{0,60}?\b(?:laptop|computer|equipment|software|phone|kit|gift\s?cards?)\b"
+    r"(?=.*(?:reimburs|refund|pa(?:y|id)\s+(?:you\s+)?back|(?:approved|certified|preferred|our)\s+(?:vendor|supplier)))",
+    ASKED + r"\s+(?:buy|purchase)\s+(?:(?:a|an|the|your)\s+)?(?:\w+\s+)?(?:laptop|equipment|software|gift\s?cards?)\b",
+)
+
 PATTERNS = {
     "upfront_fee": _compile(
         r"\b(?:registration|application|placement|training|onboarding|enrol+ment|admin(?:istration)?|visa|"
@@ -40,12 +47,9 @@ PATTERNS = {
         ASKED + r"\s+(?:\w+\s+){0,2}?(?:pay|transfer|wire|remit|deposit)\b.{0,60}?" + MONEY,
         ASKED + r"\s+" + FILLER + r"send\s+(?:(?:us|me)\s+)?(?:(?:a|an|the)\s+)?(?:payment|money|fee|deposit|[$\u20ac\u00a3]\s?\d)",
         r"\bsend\s+(?:(?:us|me)\s+)?(?:(?:a|an|the)\s+)?" + AMOUNT + r"(?:deposit|fee|payment)\b",
-        r"\b(?:buy|purchase|order)\b.{0,60}?\b(?:laptop|computer|equipment|software|phone|kit|gift\s?cards?)\b"
-        r"(?=.*(?:reimburs|refund|pa(?:y|id)\s+(?:you\s+)?back|(?:approved|certified|preferred|our)\s+(?:vendor|supplier)))",
-        ASKED + r"\s+(?:buy|purchase)\s+(?:(?:a|an|the|your)\s+)?(?:\w+\s+)?(?:laptop|equipment|software|gift\s?cards?)\b",
         r"\b(?:send|mail|issue|email)\w*\s+(?:you\s+)?an?\s+" + CHEQUE,
         r"\bdeposit\s+(?:the|a|this|our)\s+" + CHEQUE,
-    ),
+    ) + BUYING,
     "private_chat": _compile(
         r"\b(?:message|text|contact|add|reach|chat|ping|dm|write|connect|interview(?:ed)?|continue|proceed)\b.{0,60}?"
         r"\b(?:on|via|through|over|to)\s+" + CHAT_APP + r"\b",
@@ -100,6 +104,19 @@ COVERED = re.compile(
     r"\b(?:we|company)(?:\s+will|['\u2019]ll)?\s+(?:also\s+)?(?:pay|cover|sponsor|handle|bear)s?\b(?!\s+you\b)|"
     r"\b(?:pays|covers)\s+(?:for\s+)?(?:your|the|all)\b", re.IGNORECASE)
 PAID_BACK = re.compile(r"reimburs|refund|pa(?:y|id)\s+(?:you\s+)?back", re.IGNORECASE)
+# The fee just named is paid back: "your visa fee will be reimbursed", "we reimburse your visa fee".
+REPAID_AFTER = re.compile(r"^\s*(?:will\s+be|is|are)\s+(?:(?:fully|also)\s+)?(?:reimbursed|refunded)\b", re.IGNORECASE)
+REPAID_BEFORE = re.compile(r"\bwe(?:\s+will|['\u2019]ll)?\s+(?:also\s+)?(?:reimburse|refund)\s+(?:you\s+for\s+)?"
+                           r"(?:(?:your|the|all)\s+)?$", re.IGNORECASE)
+# The company settles with the seller itself, so the candidate lays out nothing.
+WE_PAY = re.compile(r"\bwe(?:\s+will|['\u2019]ll)?\s+(?:pay|cover)"
+                    r"(?:\s+(?:for\s+(?:it|them|this|everything)|it|them|(?:the\s+)?(?:vendor|supplier|invoice|bill)))?"
+                    r"(?:\s+directly)?\s*(?:[.!?;,)]|$)", re.IGNORECASE)
+# The candidate is to part with money, whatever the sentence says about getting it back.
+DEMAND = re.compile(r"\b(?:send|wire|transfer|deposit|remit|upfront|first)\b|"
+                    r"\b(?:you|candidates?|applicants?)\b.{0,30}?\bpay(?:s|ing)?\b(?!\s+nothing)|"
+                    r"(?<!\bwe )(?<!\bwill )\bpay(?:ing)?\s+(?:it\b|this\b|the\b|an?\b|your\b|[$\u20ac\u00a3\d])|"
+                    r"\bpaid\s+by\s+(?:the\s+)?(?:candidate|applicant|you)\b", re.IGNORECASE)
 AFTER_OFFER = re.compile(r"\b(?:after|once)\b.{0,30}?\b(?:offer|sign(?:ed|ing)?|accept(?:ed|ance)?|join(?:ed)?|hired)\b|"
                          r"\b(?:first\s+day|right[-\s]to[-\s]work\s+check\s+after)\b", re.IGNORECASE)
 
@@ -134,6 +151,11 @@ def _excused(sign: str, sentence: str, m: re.Match) -> bool:
     if NEGATION.search(before) or NEGATION.search(m.group()) or NEGATED_AFTER.search(sentence[m.end():]):
         return True
     if sign == "upfront_fee":
+        if not DEMAND.search(sentence):
+            if REPAID_AFTER.search(sentence[m.end():]) or REPAID_BEFORE.search(sentence[:m.start()]):
+                return True
+            if m.re in BUYING and WE_PAY.search(sentence) and not PAID_BACK.search(sentence):
+                return True
         start = max((t.end() for t in TURN.finditer(sentence) if t.end() <= m.start()), default=0)
         end = min((t.start() for t in TURN.finditer(sentence) if t.start() >= m.end()), default=len(sentence))
         return bool(COVERED.search(sentence[start:end])) and not PAID_BACK.search(sentence)

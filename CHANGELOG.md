@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Say no to closing an application whose posting is gone and the brief stops asking until the row or the posting changes (kept in `kept_open.csv` in your tracker). The morning run fetches a board you both watch and applied to only once.
+
 ## [3.2.0] - 2026-12-29
 
 ### Added

@@ -266,6 +266,8 @@ class PostingTest(unittest.TestCase):
                         "Acme,Dev,Sent,2026-12-20,https://acme.example/dev\n")
         (self.folder / "targets.csv").write_text(self.targets, encoding="utf-8")
 
+    write, run_main = BriefTest.write, BriefTest.run_main
+
     def build(self, *alive):
         data = brief.build(self.folder, date.fromisoformat(TODAY), alive=alive)
         return data, brief.render_text(data, brief.Ui(io.StringIO(), color=False))
@@ -299,6 +301,51 @@ class PostingTest(unittest.TestCase):
         self.assertEqual(data["follow_ups"]["items"][0]["posting"], "")
         self.assertIn("ask your contact", text)
         self.assertFalse(data["nothing_to_do"])
+
+    def test_after_a_no_it_is_not_asked_again_until_something_changes(self):
+        link = "https://jobs.example.com/1"
+        header = "Company,Role,Status,Follow-up,Link,Notes\n"
+        row = f"Acme,Dev,Sent,2026-12-20,{link},\n"
+        other = f"Beta,Dev,Replied,,{link}2,\n"
+        self.write("targets.csv", header + row + other)
+        gone = [answer("Acme", "gone", link=link), answer("Beta", "gone", status="Replied", link=link + "2")]
+        for company in ("Acme", "Beta"):
+            code, out = self.run_main("--keep-open", company, "Dev")
+            self.assertEqual(code, 0, out)
+
+        data, text = self.build(*gone)
+        item = data["follow_ups"]["items"][0]
+        self.assertTrue(item["kept_open"])
+        self.assertTrue(data["taken_down"]["items"][0]["kept_open"])
+        self.assertIn("posting gone", text)
+        self.assertIn("kept open, as you said", text)
+        self.assertNotIn("only on your yes", text)
+
+        self.write("targets.csv", header + row.replace(",\n", ",they wrote back\n") + other)
+        data = self.build(*gone)[0]
+        self.assertFalse(data["follow_ups"]["items"][0]["kept_open"])
+        self.assertIn("only on your yes", data["follow_ups"]["items"][0]["suggestion"])
+        self.assertTrue(data["taken_down"]["items"][0]["kept_open"])  # its row did not change
+
+    def test_a_posting_that_comes_back_is_asked_about_when_it_goes_again(self):
+        link = "https://jobs.example.com/1"
+        self.write("targets.csv", f"Company,Role,Status,Follow-up,Link\nAcme,Dev,Sent,2026-12-20,{link}\n")
+        self.assertEqual(self.run_main("--keep-open", "Acme", "Dev")[0], 0)
+        brief.forget_returned(self.folder, [answer("Acme", "could not check", link=link)])
+        self.assertTrue(self.build(answer("Acme", "gone", link=link))[0]["follow_ups"]["items"][0]["kept_open"])
+        brief.forget_returned(self.folder, [answer("Acme", "still up", link=link)])
+        self.assertFalse(self.build(answer("Acme", "gone", link=link))[0]["follow_ups"]["items"][0]["kept_open"])
+
+    def test_keep_open_needs_one_sent_application(self):
+        self.write("targets.csv", "Company,Role,Status,Link\nAcme,Dev,Sent,https://a.example/1\n"
+                   "Acme,Dev,Sent,https://a.example/2\nBeta,Dev,Ready,\n")
+        for extra, word in ((("Acme", "Dev"), "--link"), (("Beta", "Dev"), "no sent application")):
+            code, out = self.run_main("--keep-open", *extra)
+            self.assertEqual(code, 2, out)
+            self.assertIn(word, out)
+        self.assertFalse((self.folder / brief.KEPT).exists())
+        self.assertEqual(self.run_main("--keep-open", "Acme", "Dev", "--link", "https://a.example/2")[0], 0)
+        self.assertIn("https://a.example/2", (self.folder / brief.KEPT).read_text(encoding="utf-8"))
 
     def test_check_postings_flag_and_a_check_that_fails(self):
         def gone(url):

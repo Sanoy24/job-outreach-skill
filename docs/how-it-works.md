@@ -81,6 +81,8 @@ Say "submit the Ferncroft application". The agent opens the form in a clean brow
 
 It presses the button only after your yes, and each application needs its own. You handle logins, captchas, consent boxes and legal or personal questions. LinkedIn forms are always yours, since [LinkedIn doesn't allow automated activity](https://www.linkedin.com/help/linkedin/answer/a1341387).
 
+Some sites check that the visitor is real, and that check can fail in a browser built into the agent's app. The agent then moves once to a separate clean window, where you answer the check and press submit yourself. It never tries to get around the check. If the site refuses that window too, you get the answers to paste into your own browser.
+
 This needs a browser your agent can control. By default it is a clean one: [Playwright](https://github.com/microsoft/playwright-mcp) started with `--isolated`, a separate window with none of your accounts, whose cookies and logins are gone when it closes. Your everyday browser is used only if you ask. If you have no browser to use, it asks whether you want to connect one. If you'd rather not, you get every answer ready to paste.
 
 A clean browser does not protect everything. It still runs on your computer and your internet connection, so sites see your IP address. The agent sees what you type or log into in that window. Files it attaches are your real files. Pages run their own scripts and can try to steer the agent. It is not a sandbox.

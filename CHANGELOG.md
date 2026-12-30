@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Filling in forms: a separate clean window is used before a browser pane built into the agent's app, because "verify you are human" checks often fail in the pane. When such a check fails, the agent makes sure nothing was sent, moves once to a separate window where you answer the check and submit, or gives you the answers to paste. It never tries to get around the check, and notes what worked for next time.
+
 ## [3.6.0] - 2026-12-30
 
 ### Added

@@ -17,6 +17,8 @@ Then check whose browser it is, before opening anything with it:
 
 If you cannot tell from the tool's setup, ask.
 
+**With two clean ones, take the separate window** (Playwright with `--isolated`), not the browser pane built into the agent's app. Many forms check that the visitor is real (Cloudflare and others), and that check has failed in built-in panes on several job sites, sometimes only at the submit button, after everything was filled in. With only a built-in pane, use it, and say in one line that such a check may stop it.
+
 - **There is a clean one**: open the application link with it, or any public page if there is no application yet. If it loads, say in one line which browser is ready and go to step 4. If the tool is there but does not answer, say what it reported and offer the fix from the table.
 - **There is none, or only one that is not clean**: go to step 2, unless the user has asked to use their everyday browser.
 
@@ -54,7 +56,7 @@ A newly added server usually needs a new session. First save the prepared files,
 
 ### Their everyday browser, only if they ask
 
-Never offer it as the easy way, and never switch to it because the clean one failed. If the user asks for it, first say: "That browser is signed in to your accounts, so I could see and act on anything you can there." Go on only after they agree. It counts for this session only.
+Never offer it as the easy way, and never switch to it yourself because the clean one failed. (The user filling in the form there by hand, from the paste-ready answers, is always fine.) If the user asks for it, first say: "That browser is signed in to your accounts, so I could see and act on anything you can there." Go on only after they agree. It counts for this session only.
 
 - Claude Code: install the "Claude in Chrome" extension in Chrome, Edge or another Chromium browser, then the user types `/chrome`, or starts with `claude --chrome`. It needs a direct Claude plan and does not run under WSL.
 - Playwright: `--extension` connects to their running Chrome or Edge, and needs the Playwright extension installed there.

@@ -75,6 +75,12 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(got.unused, [])
         self.assertEqual(len(got.used), 1)
 
+    def test_a_skill_with_no_work_behind_it_is_a_question(self):
+        master = MASTER.replace("AWS, Docker", "AWS, Docker, Kubernetes")
+        got = {p.id: p for p in cv_review.judge(CRITERIA, review(), CV, master)}
+        self.assertEqual((got["c2"].skills, got["c2"].unused), (["Kubernetes"], []))
+        self.assertEqual(points()["c2"].skills, [])
+
     def test_missing_or_unknown_verdict_stops(self):
         incomplete = review()
         incomplete["verdicts"].pop()

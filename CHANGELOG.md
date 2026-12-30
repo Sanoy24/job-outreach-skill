@@ -9,6 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The weekly review shows what your CVs keep missing, from saved reviews (`cv_review.py gaps`).
 
 ### Changed
+- `form_fields.py` reads Ashby forms of companies with a space in their board name.
 - `cv_check.py --master`: a job title, company or date that differs from your master CV is now an error. It warns when a skill or number sits under a job where your master CV does not have it, and when a word that limits a claim ("pre-release") was dropped.
 
 ## [3.5.0] - 2026-12-29

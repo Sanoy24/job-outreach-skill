@@ -54,6 +54,12 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(self.calls[0][1]["variables"], {"org": "ferncroft", "id": "ab-12"})
         self.assertEqual(form_fields.cover_letter(form), ("required", "file"))
 
+    def test_ashby_company_with_a_space(self):
+        asked = []
+        form_fields.read_form("https://jobs.ashbyhq.com/Fern%20Croft/ab-12", lambda url, body=None: asked.append(body) or ASHBY,
+                              lambda url: "")
+        self.assertEqual(asked[0]["variables"]["org"], "Fern Croft")
+
     def test_closed_ashby_posting(self):
         with self.assertRaises(form_fields.Unreadable):
             self.read("https://jobs.ashbyhq.com/ferncroft/ab-12", {"data": {"jobPosting": None}})

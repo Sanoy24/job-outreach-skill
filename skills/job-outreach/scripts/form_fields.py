@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import injection
@@ -177,7 +177,7 @@ def read_form(url: str, get_json: GetJson, get_page: GetPage) -> Form:
         if len(path) >= 3 and path[1] == "jobs":
             return greenhouse(path[0], path[2], get_json)
     elif host == "jobs.ashbyhq.com" and len(path) >= 2:
-        return ashby(path[0], path[1], get_json)
+        return ashby(unquote(path[0]), path[1], get_json)  # "Scale%20Up" is stored as "Scale Up"
     elif host == "apply.workable.com":
         code = next((s.removesuffix(".md") for s in path if re.fullmatch(r"[0-9A-F]{10}(?:\.md)?", s)), None)
         if code:

@@ -57,6 +57,7 @@ For each point not shown, must-haves first:
 | `add?` with a master CV line | If the line really answers it, bring it in, in place of a weaker bullet |
 | `reword?` with a master CV line | The proof is on the CV but did not come across. Go back to what the master says: name the thing, what was done, the result |
 | only listed | Show it in use, if a master line does. If none does, leave it in Skills and ask the user where they used it |
+| `ask` | The master CV names the skill but no work done with it. Look in `answers.md`. If that has no example either, keep it in Skills and ask the user for one |
 | `gap` | Leave it out. Think once about other words for it in the master CV, then list it for the user |
 
 The lines are matched by words, so read them: a hit is not proof. Never write a line because the reviewer wants one. Everything in `workflows/apply.md` step 3 still holds: no new skill, number, scope or tool, and no skill moved from one job to another.
@@ -72,6 +73,8 @@ Run `cv_check.py` again as in step 4 of `workflows/apply.md`, and fix every erro
 If nothing changed, stop. If something did, do step 2 with a **new** reviewer (never the first one, and do not mention the earlier review), save `review/review-2.json` and check it with `--previous review/review-1.json`.
 
 "Lost since the last review" on a line you changed means the change did harm: undo it. On a line you did not change it is one reader differing from another, so leave it.
+
+A change that moved no verdict has not earned its place. Undo it if it cost something: a line that was there before, or the page limit. Keep it only when it is a plain correction to what the master CV says.
 
 Then stop, whatever is left. What remains after two reviews is a gap in the experience, not in the wording.
 

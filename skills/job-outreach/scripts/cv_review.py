@@ -15,7 +15,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cv_check import SAME_BULLET, SKILLS_HEADINGS, closest, is_bullet, term_in
+from cv_check import (
+    SAME_BULLET,
+    SKILLS_HEADINGS,
+    closest,
+    is_bullet,
+    skill_terms,
+    term_in,
+)
 from ui import Ui, strip_control_chars, utf8_output
 
 VERDICTS = ("meets", "unclear", "missing")
@@ -42,6 +49,7 @@ class Point:
     why: str
     unused: list[str] = field(default_factory=list)  # master CV lines that are not on this CV
     used: list[str] = field(default_factory=list)  # master CV lines behind what is on it
+    skills: list[str] = field(default_factory=list)  # terms the master CV has only in its Skills section
 
 
 def plain(text: str) -> str:
@@ -137,6 +145,8 @@ def judge(criteria: list[dict], review: object, cv: str, master: str) -> list[Po
         point = Point(str(c["id"]), str(c["need"]), c["kind"], terms, status, quote, why)
         if status != "shown":
             point.unused, point.used = master_lines(terms, master, cv)
+            if not point.unused and not point.used:
+                point.skills = [t for t in terms if any(term_in(t, skill) for skill in skill_terms(master))]
         points.append(point)
     return points
 
@@ -171,7 +181,9 @@ def render(points: list[Point], review: dict, lost: list[Point], ui: Ui) -> str:
                 out.append(f"    {p.why}")
             out += [f"    add?    {line}" for line in p.unused]
             out += [f"    reword? {line}" for line in p.used]
-            if not p.unused and not p.used:
+            if p.skills:
+                out.append(f"    ask: the master CV has {', '.join(p.skills)} only as a skill; where was it used?")
+            elif not p.unused and not p.used:
                 out.append(f"    gap: no master CV line has {', '.join(p.terms)}")
         out.append("")
     skim = review.get("skim") if isinstance(review.get("skim"), dict) else {}

@@ -33,8 +33,9 @@ STANDARD_HEADINGS = {
     "projects", "certifications", "publications", "awards", "languages", "volunteering",
 }
 EXPERIENCE_HEADINGS = {"experience", "work experience", "professional experience", "employment"}
+SKILLS_HEADINGS = {"skills", "technical skills"}
 REQUIRED = [("experience", EXPERIENCE_HEADINGS),
-            ("skills", {"skills", "technical skills"}),
+            ("skills", SKILLS_HEADINGS),
             ("education", {"education"})]
 WEAK_OPENERS = re.compile(r"^(responsible for|worked on|helped( with)?|assisted( with)?|duties included|"
                           r"involved in|participated in|tasked with)\b", re.IGNORECASE)
@@ -47,6 +48,10 @@ ICONS = re.compile("[\U0001F300-\U0001FAFF☀-➿⭐⭕☎✉✆]")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 WORDS_PER_PAGE = 550
+# Words that limit a claim. Dropping one makes the claim bigger than the master CV's.
+LIMITS = re.compile(r"\b(pre-?release|in development|in progress|prototype|beta|pilot|proof of concept|part[- ]time"
+                    r"|about \d+ \w+|contributed|helped|assisted|part of|planned|not yet \w+)\b", re.IGNORECASE)
+SAME_BULLET = 0.5  # share of a bullet's words found in a master bullet for the two to be the same fact
 
 
 def term_pattern(term: str) -> str:
@@ -81,6 +86,78 @@ def experience_bullets(lines: list[str]) -> list[str]:
         elif heading in EXPERIENCE_HEADINGS and is_bullet(line):
             bullets.append(line)
     return bullets
+
+
+def entry_key(heading: str) -> str:
+    return " ".join(re.findall(r"\w+", heading.lower()))
+
+
+def entries(cv: str) -> dict[str, tuple[str, str, list[str]]]:
+    """Every '### ' entry (a role, a degree) by its key: section, heading and lines."""
+    out: dict[str, tuple[str, str, list[str]]] = {}
+    section, lines = "", None
+    for line in cv.splitlines():
+        if line.startswith("## "):
+            section, lines = line[3:].strip().lower(), None
+        elif line.startswith("### "):
+            heading = line[4:].strip()
+            lines = out.setdefault(entry_key(heading), (section, heading, []))[2]
+        elif lines is not None and line.strip():
+            lines.append(line.strip())
+    return out
+
+
+def skill_terms(cv: str) -> list[str]:
+    """The single skills named in the Skills section."""
+    terms, section = {}, ""
+    for line in cv.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+        elif section in SKILLS_HEADINGS:
+            text = re.sub(r"^\s*[-*] |\*\*[^*]*:\*\*|\*", "", line)
+            terms.update({t.strip(): None for t in re.split(r"[,;()/·]", text) if 1 < len(t.strip()) < 30})
+    return list(terms)
+
+
+def words_of(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9+#]*", text.lower()) if len(w) > 2 or w.isdigit()}
+
+
+def closest(line: str, candidates: Sequence[str]) -> tuple[str, float]:
+    """The candidate that shares most of the line's words, and the share."""
+    wanted = words_of(line)
+    best = max(candidates, key=lambda c: len(wanted & words_of(c)), default="")
+    return best, len(wanted & words_of(best)) / len(wanted) if wanted else 0.0
+
+
+def _truth_findings(cv: str, bullets: list[str], master: str) -> list[Finding]:
+    """Claims that grew while tailoring: a changed title or date, a skill moved to another job, a lost limit."""
+    findings = []
+    source = entries(master)
+    skills = skill_terms(master)
+    for key, (section, heading, lines) in entries(cv).items():
+        if key not in source:
+            if source:
+                findings.append(Finding("error", "changed-entry", f"'{heading}' is not in your master CV like this; "
+                                                                  "copy the title, company and dates exactly"))
+            continue
+        if section not in EXPERIENCE_HEADINGS:
+            continue
+        here = "\n".join([source[key][1], *source[key][2]])
+        for line in lines:
+            moved = [t for t in skills if term_in(t, line) and not term_in(t, here)]
+            moved += [n for n in unsourced_numbers(line, [here]) if n not in unsourced_numbers(line, [master])]
+            if moved:
+                findings.append(Finding("warning", "wrong-job", f"your master CV does not say {', '.join(moved)} for "
+                                                                f"'{heading.split(' | ')[0]}': \"{line[:60]}...\""))
+    master_bullets = [line.strip()[2:] for line in master.splitlines() if is_bullet(line)]
+    for bullet in bullets:
+        original, share = closest(bullet, master_bullets)
+        lost = [q for q in phrases([LIMITS.pattern], original) if q.lower() not in bullet.lower()]
+        if share >= SAME_BULLET and lost:
+            findings.append(Finding("warning", "lost-limit", f"your master CV says \"{', '.join(lost)}\" here; "
+                                                             f"without it the claim is bigger: \"{bullet[:60]}...\""))
+    return findings
 
 
 def _structure_findings(lines: list[str]) -> list[Finding]:
@@ -185,6 +262,7 @@ def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, s
     if master is not None:
         findings += [Finding("error", "unsourced-number", f'"{value}" is not in your master CV; numbers are never added')
                      for value in unsourced_numbers(cv, [master, *(sources or [])])]
+        findings += _truth_findings(cv, bullets, master)
     findings += hedged_years_findings(cv, "use the exact number")
     findings += excess_years_findings(cv, max_years)
     findings += _keyword_findings(cv, keywords, master)

@@ -4,6 +4,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `/job-outreach:judge`, also part of every application: a separate reviewer that sees only the posting and your CV says what the CV proves, with quotes. `cv_review.py` confirms each quote, then looks in your master CV for what was not found, so you get true fixes and real gaps, never a score. At most two reviews.
+- The weekly review shows what your CVs keep missing, from saved reviews (`cv_review.py gaps`).
+
+### Changed
+- `cv_check.py --master`: a job title, company or date that differs from your master CV is now an error. It warns when a skill or number sits under a job where your master CV does not have it, and when a word that limits a claim ("pre-release") was dropped.
+
 ## [3.5.0] - 2026-12-29
 
 ### Added

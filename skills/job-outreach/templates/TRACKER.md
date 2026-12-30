@@ -88,7 +88,7 @@ A row needs a company, country, yes or no, source and date. Without them it is n
 
 Every true bullet of your career, from `cv.template.md`. Tailored CVs only ever pick from it, so keep it complete and honest.
 
-- Local: `cv.md` in the tracker folder. Tailored versions go in `applications/<company>-<role>/` inside the tracker folder.
+- Local: `cv.md` in the tracker folder. Tailored versions go in `applications/<company>-<role>/` inside the tracker folder, with the judge's files in its `review/` subfolder.
 - Online: a document named exactly **Job outreach CV**.
 
 ## Saved answers (optional)

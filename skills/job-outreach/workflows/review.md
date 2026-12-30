@@ -18,6 +18,7 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    - **Reply rate** by segment, by lead proof point and by contact channel (form only, email, LinkedIn, warm intro). Show the counts next to each rate, for example "1 of 4". Give a percentage only for 10 or more sent; under that, say there are too few to compare.
    - **Gate failures**: how many and the most common reasons.
    - **Overdue**: follow-ups past their date.
+   - **What the CVs keep missing**, with a local tracker and three or more judged applications: `python scripts/cv_review.py gaps <tracker>/applications` (`workflows/judge.md`). At most three terms, and ask whether any is true and only missing from the master CV.
    - **Recruiters who wrote first**: list them apart, never in a reply rate or the funnel.
 3. Give at most three recommendations, each tied to a number above. Under 10 sent, call it an early sign, not a pattern (for example "2 of 3 replies came from warm intros: ask for more intros").
 4. Ask one question: **"What did you finish this week?"** Say they can skip it. Ask it in every review, also after they are hired and when there is nothing new to report. It should take two minutes.

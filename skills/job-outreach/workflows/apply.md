@@ -70,7 +70,9 @@ Save it and run this skill's CV checker:
 python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> (--profile <tracker>/profile.md | --years N)
 ```
 
-With `--master`, any number not in the master CV is an error: numbers are never added or changed. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
+With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
+
+Now have it judged by someone who has not seen the master CV: follow `workflows/judge.md`, before the letter and the answers. Skip it only when the user wants a quick or batch run, and say it was skipped.
 
 ## One question first, for a target the user wants most
 
@@ -211,7 +213,7 @@ The default `modern` style is sans-serif with a colored accent; `--style classic
 
 Local tracker: save the Markdown and PDF files in `applications/<company>-<role>/` inside the tracker folder (for example `job-outreach-tracker/applications/ferncroft-platform-engineer/`), never next to it. Online: hand them over as files. Note the file names in the target's "Reply / notes" cell.
 
-Show: the keyword map (present, added, gaps), the cover letter text, every form answer in its own code block under its question, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
+Show: the judge's table (or, if it was skipped, the keyword map: present, added, gaps), the cover letter text, every form answer in its own code block under its question, and the file names. The application card's step 1 then says which files to upload. If Python is not available, follow the same rules by hand and say the checks were not run.
 
 When the application is a web form, finish by offering to fill it in: "Want me to fill in the form? You check it before anything is submitted." A yes runs `workflows/submit.md`, which also covers having no browser. Do not offer it for LinkedIn, or when the profile's "Browser for forms" says "paste".
 

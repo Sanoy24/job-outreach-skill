@@ -46,7 +46,7 @@ def check_skill() -> None:
     if ": " in desc and not desc.startswith(('"', "'")):
         error("SKILL.md: unquoted description contains ': ', which is invalid YAML")
 
-    for ref in re.findall(r"`((?:templates|examples|scripts|workflows)/[^`\s]+)`", text):
+    for ref in re.findall(r"`((?:templates|examples|scripts|workflows|agents)/[^`\s]+)`", text):
         if not (SKILL_DIR / ref).exists():
             error(f"SKILL.md: references missing file {ref}")
 
@@ -80,6 +80,21 @@ def check_commands() -> None:
     missing = {p.name for p in (SKILL_DIR / "workflows").glob("*.md")} - {p.name for p in commands}
     for name in sorted(missing):
         error(f"workflows/{name}: no matching Claude Code command in commands/")
+
+
+def check_agents() -> None:
+    """Every agent file is registered in the plugin and can only read."""
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    registered = {Path(p).name for p in plugin.get("agents", [])}
+    for path in sorted((SKILL_DIR / "agents").glob("*.md")):
+        label = f"agents/{path.name}"
+        fm = parse_frontmatter(path.read_text(encoding="utf-8"), label)
+        if path.name not in registered:
+            error(f"{label}: not listed under agents in plugin.json")
+        if fm.get("name") != path.stem or not fm.get("description"):
+            error(f"{label}: needs a description and the name {path.stem!r}")
+        if fm.get("tools") != "Read":
+            error(f"{label}: tools must be exactly 'Read'")
 
 
 def table_columns(markdown: str, heading: str) -> list[str]:
@@ -122,6 +137,7 @@ def check_versions() -> None:
 def main() -> int:
     check_skill()
     check_commands()
+    check_agents()
     check_templates()
     check_versions()
     for e in errors:

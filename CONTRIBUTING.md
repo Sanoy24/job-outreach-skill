@@ -27,10 +27,10 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 ├── .claude-plugin/
 │   ├── plugin.json           # plugin manifest
 │   └── marketplace.json      # enables /plugin marketplace add
-├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :submit, :browser, :interview, :review
+├── commands/                 # Claude Code wrappers: /job-outreach:init, :today, :find, :people, :apply, :judge, :submit, :browser, :interview, :review
 ├── skills/job-outreach/      # the Agent Skill (what gets installed)
 │   ├── SKILL.md              # the pipeline
-│   ├── workflows/            # init, today, find, people, apply, submit, browser, interview, review
+│   ├── workflows/            # init, today, find, people, apply, judge, submit, browser, interview, review
 │   ├── templates/            # profile, tracker docs, CSV tables
 │   ├── data/                 # shared hiring facts, proposed by pull request
 │   ├── scripts/fetch_boards.py  # Ashby, Greenhouse and Lever fetcher
@@ -42,6 +42,8 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/form_fields.py   # what an application form asks for, cover letter included
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs
+│   ├── scripts/cv_review.py     # checks a cold reviewer's verdicts on a CV against the CV and the master CV
+│   ├── agents/                  # the cold CV reviewer's instructions, also registered as a plugin agent
 │   ├── scripts/check_receipts.py # opens every link on a receipts page and looks for its numbers
 │   ├── scripts/render.py        # Markdown CV or cover letter to a text PDF or .docx
 │   │                            # the other files in scripts/ are shared modules, not commands

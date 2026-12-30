@@ -33,6 +33,31 @@ class AiWordTest(unittest.TestCase):
         self.assertIn(("warning", "ai-tell"), rules(one + "- Showcased the results.\n")[0])
 
 
+class TruthTest(unittest.TestCase):
+    """The master CV is the example, and the tailored CV is the example with one claim changed."""
+
+    def found(self, old, new, master=EXAMPLE):
+        self.assertIn(old, EXAMPLE)
+        return rules(EXAMPLE.replace(old, new), master=master)[0]
+
+    def test_unchanged_cv_is_clean(self):
+        self.assertEqual({r for _, r in rules(EXAMPLE, master=EXAMPLE)[0]} & {"changed-entry", "wrong-job", "lost-limit"},
+                         set())
+
+    def test_changed_title_or_date_is_an_error(self):
+        self.assertIn(("error", "changed-entry"), self.found("### Junior Developer", "### Senior Developer"))
+        self.assertIn(("error", "changed-entry"), self.found("Jan 2023 – Dec 2023", "Jan 2022 – Dec 2023"))
+
+    def test_skill_or_number_moved_to_another_job_warns(self):
+        self.assertIn(("warning", "wrong-job"), self.found("3 marketplaces in Django", "3 marketplaces in FastAPI"))
+        self.assertIn(("warning", "wrong-job"), self.found("5,000 orders a day", "40,000 orders a day"))
+
+    def test_dropped_limit_warns(self):
+        master = EXAMPLE.replace("Built admin tools for refunds", "Built admin tools (pre-release) for refunds")
+        self.assertIn(("warning", "lost-limit"), rules(EXAMPLE, master=master)[0])
+        self.assertNotIn(("warning", "lost-limit"), rules(master, master=master)[0])
+
+
 class LayoutTest(unittest.TestCase):
     def test_missing_contact_and_sections(self):
         found, _ = rules("# Sam\n\n## Summary\n\nText.\n")

@@ -26,6 +26,7 @@ For these requests, read the matching file and follow it exactly:
 | check a recruiter message or reply to one | `workflows/recruiter.md` |
 | fix something in a company's public code before applying there | `workflows/fix-first.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
+| judge, score or review a CV against a posting, or know what their CVs keep missing | `workflows/judge.md` |
 | fill in or submit an application form in the browser | `workflows/submit.md` |
 | connect a browser, or when a form needs one and there is none | `workflows/browser.md` |
 | prepare for an interview | `workflows/interview.md` |

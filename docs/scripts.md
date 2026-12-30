@@ -30,7 +30,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`reuse_check.py`](#reuse-check-did-i-already-write-this-sentence) | Did I already write this sentence? |
 | [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
-| [`cv_check.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, and does it look right? |
+| [`cv_check.py`, `cv_review.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, what does it prove, and does it look right? |
 
 ## Eligibility check: can you actually get this job?
 

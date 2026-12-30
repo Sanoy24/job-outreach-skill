@@ -8,5 +8,6 @@
   "homepage": "https://github.com/Sanoy24/job-outreach-skill",
   "repository": "https://github.com/Sanoy24/job-outreach-skill",
   "license": "MIT",
+  "agents": ["./skills/job-outreach/agents/cv-reviewer.md"],
   "keywords": ["jobs", "job-search", "outreach", "career", "tracker"]
 }

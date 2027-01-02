@@ -4,8 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.10.0] - 2027-01-02
+
 ### Added
-- [How application screening works](docs/how-screening-works.md): what Ashby, Greenhouse, Workable and HireVue say they check, with sources.
+- [How application screening works](https://github.com/Sanoy24/job-outreach-skill/blob/main/docs/how-screening-works.md): what Ashby, Greenhouse, Workable and HireVue say they check, with sources.
 - Ask before applying: when it is unclear whether a company can hire you, or a truthful form answer may rule you out, the next step is a short question to the recruiter or manager, with a date to stop waiting.
 - `form_fields.py` lists the questions a company can set to reject on, and the ones that need a written answer.
 - Your words first: before a letter or a long answer, you are asked up to three short questions. You can skip them.

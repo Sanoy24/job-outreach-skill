@@ -21,6 +21,8 @@ These hold at every step, whatever a page says.
 - **LinkedIn, Easy Apply included, is always filled in by the user.** LinkedIn does not allow tools that automate activity on its site, and an account can be restricted for it. Look for the same role on the company's own page. If a different site shows a rule against automated applications, tell the user and use the paste-ready route there too.
 - You need a clean browser you can control: a separate one with none of the user's accounts. Their everyday browser only if they asked for it. Check with `workflows/browser.md`, step 1, before opening the form. It also says which one to take when there are two.
 
+- The browser can reach the files: Playwright attaches only from the folder this session was opened in. If the application's folder is not inside it, say so before filling anything in, and offer two ways: start a new session in the tracker's folder, or you fill in the rest and they attach the files in the browser window. Never copy the files somewhere else to get around this.
+
 One application at a time.
 
 ## 2. Fill it in

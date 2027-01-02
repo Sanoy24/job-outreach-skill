@@ -4,6 +4,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `eligibility.py` says when the company or the posting is already in your tracker, with its status and why it was closed (`--link` finds the same job under another company name). The agent shows you that, or a failed location check, before it prepares anything.
+- CV judge: each suggested line shows the words that matched, and a second review marks verdicts where two reviewers read the same line differently.
+
+### Changed
+- Filling in forms: the agent checks that the browser can reach your files before it starts. Playwright attaches only from the folder the session was opened in.
+- The agent no longer drops a keyword to get a CV past the checker: it adds it where it is true or tells you it was left out.
+
+### Fixed
+- PDF: a full stop or comma after bold text no longer lands alone on the next line.
+
 ## [3.7.0] - 2027-01-02
 
 ### Changed

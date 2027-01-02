@@ -23,7 +23,7 @@ from posting_facts import (
     sentences,
 )
 from time_zones import parse_utc, time_zone_check
-from tracker import company_facts, parse_day, read_hiring_facts, read_shared_facts
+from tracker import company_facts, known_rows, parse_day, read_hiring_facts, read_rows, read_shared_facts
 from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
@@ -288,6 +288,8 @@ def render_card(v: Verdict, ui: Ui) -> str:
         if v.fact.startswith("? check"):
             why = "nobody has told you this"
         out.append(ui.hint(f"{why}; ask the recruiter before tailoring a CV"))
+    elif v.verdict == NOT_ELIGIBLE:
+        out.append(ui.hint("stop here: no CV, letter or message unless the user decides to go on"))
     return "\n".join(out)
 
 
@@ -317,6 +319,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--postings", help="JSON from fetch_boards.py --with-text --format json ('-' for stdin)")
     ap.add_argument("--location", help="one posting: its location field")
     ap.add_argument("--company", default="", help="one posting: the company, to look up in hiring_facts.csv")
+    ap.add_argument("--link", default="", help="one posting: its link, to look up with the company in targets.csv")
     ap.add_argument("--text", help="one posting: a file with its full text ('-' for stdin)")
     ap.add_argument("--remote", action="store_true", help="one posting: it is marked remote")
     ap.add_argument("--show", choices=["all", "eligible", "not", "unclear"], default="all")
@@ -357,7 +360,19 @@ def postings_from_args(args: argparse.Namespace) -> list[dict]:
     if args.location is None and not args.text:
         raise ValueError("give --postings, or --location/--text for one posting")
     return [clean_record({"company": args.company, "title": "(this posting)", "location": args.location or "",
-                          "remote": args.remote, "description": _read(args.text) if args.text else "", "url": ""})]
+                          "remote": args.remote, "description": _read(args.text) if args.text else "", "url": args.link})]
+
+
+def targets_beside(profile: str) -> list[dict[str, str]]:
+    """The Targets table next to the profile; empty when there is none."""
+    path = Path(profile).with_name("targets.csv")
+    return read_rows(str(path)) if path.is_file() else []
+
+
+def tracked_line(row: dict[str, str]) -> str:
+    when = f", sent {row['Sent']}" if row.get("Sent") else ""
+    why = f": {reason}" if (reason := row.get("Close reason") or row.get("Eligibility")) else ""
+    return f"{row['Company']}, {row['Role']} ({row['Status'] or 'no status'}{when}){why}"
 
 
 def posting_warnings(posting: dict) -> list[dict]:
@@ -374,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         candidate = candidate_from_args(args)
         postings = postings_from_args(args)
         facts = facts_beside(args.profile) if args.profile else []
+        targets = targets_beside(args.profile) if args.profile else []
     except (OSError, ValueError) as exc:  # a JSON error is a ValueError
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -386,12 +402,15 @@ def main(argv: list[str] | None = None) -> int:
         results = [r for r in results if r[1].verdict == wanted]
     if args.format == "json":
         print(json.dumps([{**{k: p.get(k) for k in ("company", "title", "location", "url", "id")},
-                           "eligibility": asdict(v), "warnings": posting_warnings(p)}
+                           "eligibility": asdict(v), "warnings": posting_warnings(p),
+                           "tracked": known_rows(targets, p.get("company") or "", p.get("url") or "")}
                           for p, v in results], indent=2, ensure_ascii=False))
         return 0
     ui = Ui()
     if not args.postings and len(results) == 1:
         print(render_card(results[0][1], ui))
+        for row in known_rows(targets, args.company, args.link):
+            print(f"{ui.marker('warn')} already in your tracker: {tracked_line(row)}")
     else:
         print(render_table(results, ui))
     for p, _ in results:

@@ -74,6 +74,15 @@ class PdfTest(unittest.TestCase):
                 used = sum(font_metrics.text_width(t, 10, look.family, v) for t, v in line)
                 self.assertLessEqual(used, width + 0.01)
 
+    def test_punctuation_stays_with_the_bold_word_before_it(self):
+        for width in range(40, 200, 3):
+            lines = pdf_writer.wrap([("one unique key; ", False), ("71 test files", True), (". Then (", False),
+                                     ("more", True), (").", False)], 10, width, render.STYLES["modern"].family)
+            starts = ["".join(t for t, _ in line)[0] for line in lines]
+            self.assertFalse(set(starts) & set(".) "), (width, lines))
+        self.assertEqual("".join(t for t, _ in pdf_writer.wrap([("a ", False), ("b", True), (", c", False)],
+                                                               10, 500, render.STYLES["modern"].family)[0]), "a b, c")
+
     def test_letter_detection_and_paper(self):
         self.assertTrue(cv_markdown.is_letter(cv_markdown.parse(LETTER)[0]))
         self.assertFalse(cv_markdown.is_letter(cv_markdown.parse(CV)[0]))

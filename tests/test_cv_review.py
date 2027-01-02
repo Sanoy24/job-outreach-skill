@@ -93,6 +93,18 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual([p.id for p in cv_review.lost_since(now, review())], ["c1"])
 
 
+    def test_same_line_judged_differently_is_borderline(self):
+        quote = "built it in Python, handling 40,000 orders a month"
+        now = list(points().values())
+        self.assertEqual([p.id for p in cv_review.borderline(now, review(c1=("unclear", "built it in Python")), CV)], ["c1"])
+        self.assertEqual(cv_review.borderline(now, review(c1=("meets", quote)), CV), [])
+        self.assertEqual(cv_review.borderline(now, review(c1=("unclear", "Cloud: AWS")), CV), [])
+
+    def test_suggested_line_names_the_word_that_matched(self):
+        out = cv_review.render(list(points().values()), review(), [], cv_review.Ui())
+        self.assertIn("(has: AWS) Moved 6 services", out)
+
+
 class CriteriaTest(unittest.TestCase):
     def test_quote_must_be_in_the_posting(self):
         cv_review.check_criteria(CRITERIA, POSTING)
@@ -140,7 +152,7 @@ class CommandTest(unittest.TestCase):
                                      self.dir / "master.md")
         self.assertEqual(code, 1)
         self.assertIn("gap: no master CV line has Kubernetes", out)
-        self.assertIn("add?    Moved 6 services", out)
+        self.assertIn("add?    (has: AWS) Moved 6 services", out)
         self.assertIn("Must-haves not shown: 2. With a master CV line to read: 1. With none: 1.", out)
 
     def test_bad_json_is_an_error(self):

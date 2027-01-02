@@ -62,7 +62,7 @@ For each point not shown, must-haves first:
 | `ask` | The master CV names the skill but no work done with it. Look in `answers.md`. If that has no example either, keep it in Skills and ask the user for one |
 | `gap` | Leave it out. Think once about other words for it in the master CV, then list it for the user |
 
-The lines are matched by words, so read them: a hit is not proof. Never write a line because the reviewer wants one. Everything in `workflows/apply.md` step 3 still holds: no new skill, number, scope or tool, and no skill moved from one job to another.
+The lines are matched by words (shown after "has:"), so read them: a hit is not proof. Never write a line because the reviewer wants one. Everything in `workflows/apply.md` step 3 still holds: no new skill, number, scope or tool, and no skill moved from one job to another.
 
 Then the skim. If "Reads as" is not the posting's role and level, fix the headline and the first bullets, within the real titles. If "Remembered" misses the best match, move it up. "Main doubt" is for the user to know. Answer it on the CV only with a fact. If the reviewer lists something missing from the criteria that matters, add it to the criteria.
 
@@ -76,6 +76,8 @@ If nothing changed, stop. If something did, do step 2 with a **new** reviewer (n
 
 "Lost since the last review" on a line you changed means the change did harm: undo it. On a line you did not change it is one reader differing from another, so leave it.
 
+"Borderline" means both reviewers quoted the same line and disagreed. Your edits did not change that verdict, so do not report it as an improvement.
+
 A change that moved no verdict has not earned its place. Undo it if it cost something: a line that was there before, or the page limit. Keep it only when it is a plain correction to what the master CV says.
 
 Then stop, whatever is left. What remains after two reviews is a gap in the experience, not in the wording.
@@ -84,7 +86,7 @@ Then stop, whatever is left. What remains after two reviews is a gap in the expe
 
 - One line first: is this worth sending, and why. Worth sending: most must-haves are shown and none of the open ones is a hard requirement (a degree, a license, years). A stretch: say which must-haves are gaps. When a hard requirement or most must-haves are gaps, say so before writing the letter and the answers, and ask whether to go on. The choice is theirs.
 - A table: Requirement, Verdict (✓ shown, ? unclear, ! only listed, ✗ gap), Proof or what is missing.
-- What the review changed, one line per change.
+- What the review changed, one line per change. Name any line edited or undone after the last review, since no reviewer saw that version as a whole.
 - The reviewer's main doubt, in one line.
 - One ask for the gaps, joined with the one in `workflows/apply.md` step 2: "Not on your CV: Kubernetes. Have you used it anywhere?" A yes with a real example goes into the master CV first, then into this one.
 

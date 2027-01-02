@@ -11,6 +11,7 @@ import json
 import re
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -157,6 +158,27 @@ def lost_since(points: list[Point], previous: object) -> list[Point]:
     return [p for p in points if before.get(p.id, {}).get("verdict") == "meets" and p.status in ("unclear", "missing")]
 
 
+def line_with(quote: str, cv: str) -> str:
+    return next((line for line in cv.splitlines() if quoted_in(quote, line)), "")
+
+
+def borderline(points: list[Point], previous: object, cv: str) -> list[Point]:
+    """Points two reviewers judged differently from the same CV line: a matter of opinion, not a better CV."""
+    before = verdicts_of(previous)
+    found = []
+    for p in points:
+        old = before.get(p.id, {})
+        line = line_with(p.quote, cv)
+        if line and (old.get("verdict") == "meets") != (p.status in ("shown", "listed")):
+            if line == line_with(str(old.get("quote") or ""), cv):
+                found.append(p)
+    return found
+
+
+def matched(terms: list[str], line: str) -> str:
+    return ", ".join(t for t in terms if term_in(t, line))
+
+
 def packet(criteria: list[dict], posting: str, cv: str) -> str:
     """The only file the reviewer reads."""
     asked = "\n".join(f"- {c['id']} ({c['kind']}): {c['need']}" for c in criteria)
@@ -164,7 +186,7 @@ def packet(criteria: list[dict], posting: str, cv: str) -> str:
             f"# CV\n\n<cv>\n{plain(cv).strip()}\n</cv>\n")
 
 
-def render(points: list[Point], review: dict, lost: list[Point], ui: Ui) -> str:
+def render(points: list[Point], review: dict, lost: list[Point], ui: Ui, split: Sequence[Point] = ()) -> str:
     out = []
     for kind, title in (("must", "Must-haves"), ("nice", "Nice to have")):
         rows = [p for p in points if p.kind == kind]
@@ -179,8 +201,8 @@ def render(points: list[Point], review: dict, lost: list[Point], ui: Ui) -> str:
                 continue
             if p.why:
                 out.append(f"    {p.why}")
-            out += [f"    add?    {line}" for line in p.unused]
-            out += [f"    reword? {line}" for line in p.used]
+            out += [f"    add?    (has: {matched(p.terms, line)}) {line}" for line in p.unused]
+            out += [f"    reword? (has: {matched(p.terms, line)}) {line}" for line in p.used]
             if p.skills:
                 out.append(f"    ask: the master CV has {', '.join(p.skills)} only as a skill; where was it used?")
             elif not p.unused and not p.used:
@@ -197,6 +219,7 @@ def render(points: list[Point], review: dict, lost: list[Point], ui: Ui) -> str:
     if isinstance(missed, list) and missed:
         out.append(f"In the posting but not in the criteria: {'; '.join(map(str, missed))}")
     out += [f"Lost since the last review: {p.need} ({p.id})" for p in lost]
+    out += [f"Borderline, two reviewers read the same line differently: {p.need} ({p.id})" for p in split]
     musts = [p for p in points if p.kind == "must" and p.status != "shown"]
     fixable = sum(bool(p.unused or p.used) for p in musts)
     out.append(f"Must-haves not shown: {len(musts)}. With a master CV line to read: {fixable}. "
@@ -298,11 +321,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         review = load(args.review)
         points = judge(criteria, review, cv, read(args.master))
-        lost = lost_since(points, load(args.previous)) if args.previous else []
+        previous = load(args.previous) if args.previous else None
+        lost = lost_since(points, previous) if previous else []
+        split = borderline(points, previous, cv) if previous else []
     except (OSError, ReviewError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(render(points, review, lost, ui))
+    print(render(points, review, lost, ui, split))
     return 1 if any(p.kind == "must" and (p.unused or p.used) for p in points) else 0
 
 

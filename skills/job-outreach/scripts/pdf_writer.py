@@ -68,30 +68,35 @@ def link_target(word: str) -> str | None:
 
 
 def wrap(runs: list[Run], size: float, width: float, family: str, italic: bool = False) -> list[Line]:
-    """Greedy word wrap."""
-    words: list[tuple[str, str, bool]] = []
+    """Greedy word wrap. Pieces with no space between them, like a bold word and its full stop, stay together."""
+    words: list[tuple[Line, bool]] = []  # the pieces of one word, and whether a space comes before it
+    spaced = False
     for text, bold in runs:
         variant = "bold" if bold else ("italic" if italic else "regular")
         for piece in re.split(r"( +)", text):
-            if piece:
-                words.append(("", variant, True) if piece.isspace() else (piece, variant, False))
+            if not piece:
+                continue
+            if piece.isspace():
+                spaced = True
+            elif words and not spaced:
+                words[-1][0].append((piece, variant))
+            else:
+                words.append(([(piece, variant)], spaced))
+                spaced = False
     lines: list[Line] = []
     line: Line = []
-    used, pending = 0.0, False
-    for word, variant, is_space in words:
-        if is_space:
-            pending = bool(line)
-            continue
-        space = text_width(" ", size, family, variant) if pending else 0.0
-        w = text_width(word, size, family, variant)
+    used = 0.0
+    for pieces, spaced in words:
+        variant = pieces[0][1]
+        space = text_width(" ", size, family, variant) if line and spaced else 0.0
+        w = sum(text_width(piece, size, family, v) for piece, v in pieces)
         if line and used + space + w > width:
             lines.append(line)
             line, used, space = [], 0.0, 0.0
         if space:
             line.append((" ", variant))
-        line.append((word, variant))
+        line += pieces
         used += space + w
-        pending = False
     if line:
         lines.append(line)
     return lines

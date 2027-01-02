@@ -43,6 +43,8 @@ $ python skills/job-outreach/scripts/eligibility.py --profile profile.md --locat
   evidence  “We're looking for people (in the US/Canada - GMT -8 to GMT -6) that like deep ownership.”
 ```
 
+For one posting, add `--company` and `--link`: if `targets.csv` next to the profile already has that company or job, it says so, with the status and the reason it was closed.
+
 It understands:
 
 - country and region lists ("Remote, Poland", "EMEA", "open to candidates based in North America")

@@ -53,6 +53,28 @@ def normalize_url(url: str) -> str:
     return f"{base}?{'&'.join(keep)}" if keep else base
 
 
+def _names(company: str) -> set[str]:
+    """The names a company goes by in one cell: "Ferncroft (ferncroft.example)" is also "Ferncroft"."""
+    parts = [company, re.sub(r"\([^)]*\)", " ", company), *re.findall(r"\(([^)]*)\)", company)]
+    return {key for part in parts if (key := company_key(part))}
+
+
+def _posting_id(url: str) -> tuple[str, str]:
+    """(host, job ID) when a link ends in one: boards serve the same job with and without the company's name."""
+    host, _, path = normalize_url(url).partition("/")
+    last = path.removesuffix("/apply").removesuffix("/application").rpartition("/")[2]
+    return (host, last) if len(last) >= 6 and re.search(r"\d", last) and "?" not in last else ("", "")
+
+
+def known_rows(rows: list[dict[str, str]], company: str, link: str = "") -> list[dict[str, str]]:
+    """The targets already saved for this company or this posting."""
+    names, url, job = _names(company), normalize_url(link), _posting_id(link)
+    return [row for row in rows
+            if names & _names(row["Company"])
+            or (url and url == normalize_url(row.get("Link", "")))
+            or (job[1] and job == _posting_id(row.get("Link", "")))]
+
+
 def _logged_scam(row: dict[str, str]) -> bool:
     """A row the recruiter check closed for a warning sign: it says nothing about a real posting there."""
     return (normalize(row.get("Status", "")) == "closed" and not (row.get("Sent") or "").strip()

@@ -6,7 +6,8 @@ The aim is a CV that parses cleanly in any ATS, matches the posting's terms wher
 
 ## 0. Before starting
 
-- The target has passed the eligibility gate, and the posting was read in full on the live board.
+- The target has passed the eligibility gate, and the posting was read in full on the live board. Use the location on the company's own board: an aggregator's country list does not outrank it.
+- **Stop before writing anything** when `eligibility.py` (SKILL.md, Step 1) says ✗ or "already in your tracker". Show the user what it says, a closed row's reason included, and go on only if they decide to.
 - **Read the whole form before writing anything**, optional fields included:
 
   ```
@@ -70,7 +71,7 @@ Save it and run this skill's CV checker:
 python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> (--profile <tracker>/profile.md | --years N)
 ```
 
-With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
+With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. Never take a keyword off the list to clear an error: add it where it is true, or tell the user it was left out and why. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
 Now have it judged by someone who has not seen the master CV: follow `workflows/judge.md`, before the letter and the answers. Its reviewer is a separate agent, and starting it is part of the application the user asked for: do not ask again, and never review the CV yourself. Skip it only when the user wants a quick or batch run, and say it was skipped.
 

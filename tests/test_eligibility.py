@@ -289,7 +289,8 @@ class CliTest(unittest.TestCase):
     def test_card_for_one_posting(self):
         code, out = self.run_cli("--country", "Ethiopia", "--location", "Remote, Poland")
         self.assertEqual(code, 0)
-        self.assertEqual(out, "✗ Not open to you\n  remote, but only within Poland\n  evidence  “Remote, Poland”\n")
+        self.assertEqual(out, "✗ Not open to you\n  remote, but only within Poland\n  evidence  “Remote, Poland”\n"
+                              "→ stop here: no CV, letter or message unless the user decides to go on\n")
         self.assertIn("ask the recruiter", self.run_cli("--country", "Ethiopia", "--location", "Remote")[1])
 
     def test_first_deciding_sentence_wins(self):
@@ -438,6 +439,40 @@ class SharedFactsTest(unittest.TestCase):
                 facts = el.facts_beside(str(Path(tmp) / "profile.md"))
         self.assertEqual([(f["Company"], f["Proof"]) for f in facts], [("Acme", "https://acme.example/jobs")])
         self.assertIn("skipped a row for Bolt", err.getvalue())
+
+
+class TrackedTest(unittest.TestCase):
+    """A company or job that is already a target is named before anything is prepared for it."""
+
+    def run_cli(self, *args):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "profile.md").write_text("- City, country: Nairobi, Kenya\n", encoding="utf-8")
+            Path(tmp, "targets.csv").write_text(
+                "Company,Role,Status,Eligibility,Link,Sent\n"
+                "Ferncroft (ferncroft.example),Engineer,Closed,Norway only,https://jobs.example/j/7F3A91C0DE,\n"
+                "Paylane,Developer,Sent,,https://jobs.example/j/AAAA111111,2026-12-20\n", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = el.main(["--profile", str(Path(tmp, "profile.md")), "--location", "Remote", *args])
+            return code, out.getvalue()
+
+    def test_found_by_name_without_the_part_in_brackets(self):
+        code, out = self.run_cli("--company", "Ferncroft")
+        self.assertEqual(code, 0)
+        self.assertIn("already in your tracker: Ferncroft (ferncroft.example), Engineer (Closed): Norway only", out)
+        self.assertNotIn("Paylane", out)
+
+    def test_found_by_job_id_under_another_path(self):
+        _, out = self.run_cli("--company", "Other name", "--link", "https://jobs.example/fern-2/j/7F3A91C0DE/apply/")
+        self.assertIn("Ferncroft", out)
+
+    def test_other_companies_say_nothing(self):
+        _, out = self.run_cli("--company", "Fern", "--link", "https://jobs.example/j/BBBB222222")
+        self.assertNotIn("already in your tracker", out)
+
+    def test_json_has_the_rows(self):
+        _, out = self.run_cli("--company", "paylane", "--format", "json")
+        self.assertEqual(json.loads(out)[0]["tracked"][0]["Sent"], "2026-12-20")
 
 
 class ParseUtcTest(unittest.TestCase):

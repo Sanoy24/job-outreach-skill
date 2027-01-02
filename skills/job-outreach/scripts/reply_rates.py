@@ -118,6 +118,18 @@ def _rate_table(title: str, group: list[Rate], ui: Ui) -> str:
     return ui.table([title, "Replied", "Waiting", "Rate"], rows, max_widths={0: 44}, shrink=[(0, 16)])
 
 
+def founder_line(channels: list[Rate]) -> str:
+    """Founder emails next to form-only applications, or "" when no founder email was sent."""
+    by_name = {r.name: r for r in channels}
+    founder, form = (by_name.get(name, Rate(name)) for name in ("founder email", "form only"))
+    if not founder.sent:
+        return ""
+    counts = f"Founder emails: {founder.replied} of {founder.sent} replied; form only: {form.replied} of {form.sent}"
+    if min(founder.sent, form.sent) < ENOUGH:
+        return f"{counts}. Too few to judge: it takes {ENOUGH} sent of each."
+    return f"{counts} ({founder.percent}% and {form.percent}%)."
+
+
 def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
     period = f"sent in the last {since_days} days" if since_days is not None else "all time"
     table = f"{report.found} targets, {report.closed_before_sending} closed before sending"
@@ -133,6 +145,8 @@ def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
         return "\n".join([*out, "", "Nothing sent in this period, so there are no rates yet."])
     for title, group in (("Segment", report.segments), ("Lead proof", report.proofs), ("Channel", report.channels)):
         out += ["", _rate_table(title, group, ui)]
+    if line := founder_line(report.channels):
+        out += ["", line]
     if any(r.sent < ENOUGH for r in (*report.segments, *report.proofs, *report.channels)):
         out += ["", ui.hint(f"no percentage under {ENOUGH} sent: one reply would swing it too far")]
     return "\n".join(out)

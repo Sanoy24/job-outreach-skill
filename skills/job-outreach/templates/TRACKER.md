@@ -24,7 +24,7 @@ One row per company and role.
 |---|---|
 | Company | Company name |
 | Role | Exact role title from the posting |
-| Contact | Person and channel, or "Form only" |
+| Contact | Person and channel, or "Form only". Starts with "Founder email:" once one was sent (`workflows/founder-email.md`) |
 | Lead proof | Which proof point from your profile to lead with |
 | Status | To research, Ready, Sent, Followed up, Replied, Interview, Closed |
 | Eligibility | Location, years, pay, time zone, and pass or fail |

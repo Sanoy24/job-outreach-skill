@@ -17,7 +17,8 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    Count only what is in the tracker. If a number cannot be worked out from the data, say so instead of estimating.
 2. Report:
    - **Funnel**: targets found, closed at the gate, sent, followed up, replied, interviews.
-   - **Reply rate** by segment, by lead proof point and by contact channel (form only, email, LinkedIn, warm intro). Show the counts next to each rate, for example "1 of 4". Give a percentage only for 10 or more sent; under that, say there are too few to compare.
+   - **Reply rate** by segment, by lead proof point and by contact channel (form only, founder email, email, LinkedIn, warm intro). Show the counts next to each rate, for example "1 of 4". Give a percentage only for 10 or more sent; under that, say there are too few to compare.
+   - **Founder emails against form only**, once any founder email was sent: the two rates side by side. The script prints this line, and says "too few to judge" until both have 10 sent. Above that, still add that it is not proof: these companies were smaller, newer and picked by hand.
    - **Gate failures**: how many and the most common reasons.
    - **Overdue**: follow-ups past their date.
    - **What the CVs keep missing**, with a local tracker and three or more judged applications: `python scripts/cv_review.py gaps <tracker>/applications` (`workflows/judge.md`). At most three terms, and ask whether any is true and only missing from the master CV.

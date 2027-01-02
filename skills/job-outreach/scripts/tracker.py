@@ -114,6 +114,7 @@ def read_tracked(path: str) -> Tracked:
 # How a Contact cell says the person is reached, first match wins.
 CHANNELS = (
     ("form only", re.compile(r"\bform[ -]only\b", re.IGNORECASE)),
+    ("founder email", re.compile(r"\bfounder email\b", re.IGNORECASE)),  # as workflows/founder-email.md writes it
     ("warm intro", re.compile(r"\bwarm\b|\bintro\b|\breferr", re.IGNORECASE)),
     ("email", re.compile(r"@\w|\be-?mail\b", re.IGNORECASE)),
     ("LinkedIn", re.compile(r"\blinkedin\b|\bDM\b|\bconnection note\b", re.IGNORECASE)),

@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `/job-outreach:founder-email`: for a fresh posting at a small startup, an email to the founder next to the normal application. It rests on one true thing found in their product, with saved evidence and a published address. You confirm the claims and send it.
+- The weekly review compares reply rates for founder emails and form-only applications, and says when there are too few to judge.
+
 ### Fixed
 - "Already in your tracker" no longer matches two companies that share only a note in brackets, such as "(Remote)", or jobs that share only a title in their link, and it leaves out logged scam messages. It no longer stops you from applying to a job you saved yourself or answering a recruiter, and for a closed job it shows why it was closed, from the notes too.
 - A session opened inside the tracker's folder finds the tracker there.

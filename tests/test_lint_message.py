@@ -312,5 +312,13 @@ class MoreYearsTest(unittest.TestCase):
             self.assertEqual(writing_rules.profile_years(str(path)), 4)
 
 
+class FounderEmailExampleTest(unittest.TestCase):
+    def test_the_example_in_the_workflow_passes_with_its_own_evidence(self):
+        workflow = Path(lm.__file__).resolve().parent.parent / "workflows" / "founder-email.md"
+        evidence, email = re.findall(r"```text\n(.*?)```", workflow.read_text(encoding="utf-8"), re.DOTALL)
+        findings, stats = lm.lint(email, "email", sources=[evidence])
+        self.assertEqual(findings, [], stats)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -523,7 +523,7 @@ python skills/job-outreach/scripts/tracker.py --tracker <folder> --add-fact --co
 
 ## Reply rates: what is working?
 
-`reply_rates.py` counts replies by segment, proof point and channel from your Targets table. The review workflow uses it.
+`reply_rates.py` counts replies by segment, proof point and channel from your Targets table, and puts founder emails next to form-only applications once you have sent any. The review workflow uses it.
 
 ```text
 $ python skills/job-outreach/scripts/reply_rates.py --targets targets.csv

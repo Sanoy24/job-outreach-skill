@@ -23,6 +23,7 @@ For these requests, read the matching file and follow it exactly:
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
 | pitch a company that has no posting that fits them | `workflows/pitch.md` |
+| email the founder of a small startup about a role it has posted | `workflows/founder-email.md` |
 | check a recruiter message or reply to one | `workflows/recruiter.md` |
 | fix something in a company's public code before applying there | `workflows/fix-first.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |
@@ -138,6 +139,8 @@ Find one person who can evaluate the work: a founder, CTO or engineering lead. `
 Record the channel and the profile URL or email in the tracker.
 
 When saying why this person, state only what was verified: their title, where the contact was published, what the posting or company page says about them. Never guess what they own, decide or care about ("the CTO owns the migration") unless a source says so.
+
+For a fresh posting at a startup of about 25 people or fewer, offer `workflows/founder-email.md`.
 
 ## Step 4: Draft for that channel only
 

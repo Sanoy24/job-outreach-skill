@@ -110,6 +110,17 @@ class ReplyRatesTest(unittest.TestCase):
         self.assertIn("25%", text)
         self.assertNotIn("too few", text)
 
+    def test_founder_emails_are_compared_with_form_only(self):
+        def text(founder, form):
+            rows = [row(f"F{i}", status="Replied" if i < 3 else "Sent", Sent="2026-12-10", Contact="Founder email: sam@x.example")
+                    for i in range(founder)]
+            rows += [row(f"O{i}", status="Sent", Sent="2026-12-10", Contact="Form only") for i in range(form)]
+            return rr.render_text(rr.build_report(rows, TODAY), rr.Ui(io.StringIO()), None)
+        self.assertNotIn("Founder emails", text(0, 12))
+        self.assertIn("3 of 4 replied; form only: 0 of 12. Too few to judge", text(4, 12))
+        self.assertIn("3 of 12 replied; form only: 0 of 0. Too few to judge", text(12, 0))
+        self.assertIn("3 of 12 replied; form only: 0 of 10 (25% and 0%)", text(12, 10))
+
 
 class TrackedTest(unittest.TestCase):
     def test_a_closed_scam_row_does_not_hide_the_real_posting(self):
@@ -129,6 +140,8 @@ class ChannelTest(unittest.TestCase):
     def test_contact_channel(self):
         for contact, channel in {
             "": "", "Form only": "form only", "Ada, CTO, ada@x.example": "email", "Ada, LinkedIn DM": "LinkedIn",
+            "Founder email: Sam, co-founder, sam@x.example": "founder email",
+            "Form only; founder's address: Sam, sam@x.example": "form only",
             "Lena, warm intro via LinkedIn": "warm intro", "Ada Okafor": "other",
         }.items():
             with self.subTest(contact):

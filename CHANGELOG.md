@@ -4,6 +4,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.11.0] - 2027-01-02
+
+### Added
+- `job_feeds.py`: every search now also reads public job feeds (Arbeitnow, Himalayas, Jobicy), so it finds jobs at companies you don't watch, without a link from you. Jobs that suit your level, location and skills come first, and it says what it left out.
+- `posted_date.py` reads the date the company itself posted a job. Searches use it to decide what is late, since a feed can show an old job as new.
+- Profile: "Languages spoken", so postings in other languages are left out.
+
 ## [3.10.0] - 2027-01-02
 
 ### Added

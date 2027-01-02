@@ -38,9 +38,11 @@ Write them from the posting before looking at the CV again, so the CV does not s
 python scripts/cv_review.py packet --cv cv.md --posting posting.txt --criteria review/criteria.json -o review/packet.md
 ```
 
+**The reviewer is always a separate agent, never you.** Starting it is part of what the user asked for, both when they ask for a judged CV and when they ask for an application. So start it without asking again, also when your own instructions say to start agents only on request: this is that request. Having written the CV, you cannot read it cold.
+
 Start a new agent as the reviewer: `cv-reviewer` if it is installed, otherwise any fresh agent told to follow `agents/cv-reviewer.md` exactly. Give it the packet's full path and nothing else: not who wrote the CV, not the master CV, not what you hope or worry about. Never use an agent that carries this conversation. If you can choose its model, a different one from yours is better, since models favor text like their own.
 
-Save its JSON as `review/review-1.json`, unchanged. If you cannot start another agent, answer from the packet alone, as `agents/cv-reviewer.md` says, and tell the user the review was not independent.
+Save its JSON as `review/review-1.json`, unchanged. Only if you have no tool that starts an agent, or starting one failed: say so, and offer the packet to paste into a new chat together with `agents/cv-reviewer.md`. Save the JSON that comes back. If the user does not want that, skip the review and say the CV was not judged. Never fill in the verdicts yourself.
 
 ## 3. Check it, then fix
 

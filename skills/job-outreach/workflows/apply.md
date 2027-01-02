@@ -72,7 +72,7 @@ python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separate
 
 With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
-Now have it judged by someone who has not seen the master CV: follow `workflows/judge.md`, before the letter and the answers. Skip it only when the user wants a quick or batch run, and say it was skipped.
+Now have it judged by someone who has not seen the master CV: follow `workflows/judge.md`, before the letter and the answers. Its reviewer is a separate agent, and starting it is part of the application the user asked for: do not ask again, and never review the CV yourself. Skip it only when the user wants a quick or batch run, and say it was skipped.
 
 ## One question first, for a target the user wants most
 

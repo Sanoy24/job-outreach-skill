@@ -87,9 +87,19 @@ class SelectionTest(unittest.TestCase):
         self.assertTrue(any("widgets#2" in note for note in result["notes"]))
 
     def test_claim_phrases(self):
-        for text in ("Can I work on this?", "I'll take it", "Please assign me", "/assign", "I've opened a PR"):
+        for text in ("Can I work on this?", "I'll take it", "Please assign me", "/assign", "I've opened a PR",
+                     "once I reproduce it I will start working on the fix", "I am sending a fix asap",
+                     "I'd be happy to work on this if that's okay.", "I'll open a PR tomorrow",
+                     "Hey I will like to pick this up.", "I would like to raise a PR with more test cases"):
             self.assertTrue(ff.claimed([{"body": text}]), text)
-        self.assertFalse(ff.claimed([{"body": "This happens to me too."}]))
+        for text in ("This happens to me too.", "I am sending the logs", "I will start the server again",
+                     "I'd be happy to test a fix"):
+            self.assertFalse(ff.claimed([{"body": text}]), text)
+
+    def test_issues_opened_by_bots_are_left_out(self):
+        github = GitHub(issues=[issue(1, user={"type": "Bot"}), issue(2, title="Dependency Dashboard"),
+                                issue(3, user={"type": "User"}), issue(4, user=None)])
+        self.assertEqual(numbers(run(github)), [3, 4])
 
     def test_unlabeled_needs_contributing_file(self):
         github = GitHub(issues=[issue(1, labels=()), issue(2, labels=())])

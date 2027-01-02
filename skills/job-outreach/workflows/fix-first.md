@@ -34,7 +34,9 @@ python scripts/fix_first.py --org <login> --tracker <tracker>
 
 With an online tracker, pass `--languages` from the Profile instead of `--tracker`. If the script says there are no languages, ask which languages they write and pass `--languages`.
 
-Show each suggestion with its link, reason and size. The size is a rough guess, not a time estimate. Show the notes too. The user picks one or none.
+**Before showing a suggestion, read its whole thread and the open pull requests that name it.** The script knows only common ways of saying "I'm on it". Leave out an issue when someone says they will do it, asks to do it, or is already planning it with the maintainers, and say which ones you left out and why.
+
+Show each suggestion left with its link, reason and size. The size is a rough guess, not a time estimate. Show the notes too. The user picks one or none.
 
 With no suggestions, say so and stop. If a note says the rate limit was hit or GitHub could not be read, say that the search was not complete.
 
@@ -56,6 +58,7 @@ Look for rules on:
 - CLA or DCO sign-off
 - "discuss before a pull request"
 - "the issue must be assigned first"
+- who writes the text: "in your own words", no AI text in issues, comments or pull requests
 
 Quote each rule you find, with its link. Say which files you read, which were not there and which you could not read. If you found no rule on AI help, say "no rule found", not "allowed". If the rules or the issue thread could not be read, do not go on until they are.
 
@@ -74,6 +77,8 @@ If the rules say "ask first" or "get assigned", the next step is a short comment
 ```
 python scripts/lint_message.py --channel dm --not-applied --profile <tracker>/profile.md --source <file with the issue text> draft.txt
 ```
+
+**If the project wants text in the contributor's own words**, do not draft the comment, the pull request text or the commit message, not even "to edit". List the facts it should cover, and let the user write it. You may then fix grammar if the rules allow it.
 
 If AI help is allowed only with disclosure, the pull request description says so plainly, in the way the rules ask.
 

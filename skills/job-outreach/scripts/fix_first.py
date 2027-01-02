@@ -53,11 +53,16 @@ NOT_OPEN_LABELS = {"wontfix", "won't fix", "invalid", "duplicate", "question", "
 
 TAKEN_LABEL = re.compile(r"is[-_ ]?working|in[-_ ]progress|being[-_ ]worked|\bclaimed\b|\bwip\b", re.IGNORECASE)
 BOUNTY_TITLE = re.compile(r"\bbounty proposal\b", re.IGNORECASE)  # an outsider asking to be paid, not a bug
+BOT_TITLE = re.compile(r"^\s*dependency dashboard\s*$", re.IGNORECASE)  # Renovate's, also when it runs as a user
 
 CLAIM = re.compile(
-    r"\b(?:i(?:'m| am|'ll| will)(?: be| now| currently| also)? (?:work(?:ing)? on|tak(?:e|ing)|pick(?:ing)? (?:this|it) up|"
-    r"fix(?:ing)?)\b|(?:can|could|may) i (?:work on|take|pick up|have|be assigned)\b|assign (?:this|it|the issue)? ?"
-    r"(?:to )?me\b|i(?:'d| would) (?:like|love) to (?:work on|take|fix|pick)\b|(?:currently )?working on (?:this|it|"
+    r"\b(?:i(?:'m| am|'ll| will)(?: be| now| currently| also)?(?: start(?:ing)?(?: to)?)? "
+    r"(?:work(?:ing)? on|tak(?:e|ing)|pick(?:ing)? (?:this|it) up|fix(?:ing)?)\b|"
+    r"(?:can|could|may) i (?:work on|take|pick up|have|be assigned)\b|assign (?:this|it|the issue)? ?"
+    r"(?:to )?me\b|i(?:'d| would| will)(?: be)? (?:like|love|happy|glad) to (?:work on|take|fix|pick|"
+    r"(?:raise|open|send|submit) (?:a|the|my) (?:fix|pr|patch|pull request))\b|"
+    r"i(?:'m| am|'ll| will)(?: be| now| currently| also)? (?:send|open|submit|prepar|rais)(?:e|ing)? (?:a|the|my) "
+    r"(?:fix|pr|patch|pull request)\b|(?:currently )?working on (?:this|it|"
     r"a (?:fix|pr|patch))\b|i(?:'ve| have)? (?:just )?(?:opened|submitted|raised|sent) (?:a )?(?:pr|pull request)\b)"
     r"|^\s*/(?:assign|take)\b", re.IGNORECASE | re.MULTILINE)
 
@@ -178,7 +183,8 @@ def _usable(issue: dict, today: date) -> bool:
         return False
     if any(name.lower() in NOT_OPEN_LABELS or TAKEN_LABEL.search(name) for name in _labels(issue)):
         return False
-    if BOUNTY_TITLE.search(str(issue.get("title") or "")):
+    title = str(issue.get("title") or "")
+    if BOUNTY_TITLE.search(title) or BOT_TITLE.search(title) or (issue.get("user") or {}).get("type") == "Bot":
         return False
     updated = _day(issue.get("updated_at"))
     return bool(updated) and updated >= today - timedelta(days=STALE_DAYS) and size_of(issue)[0] != "large"

@@ -8,6 +8,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Filling in forms: a separate clean window is used before a browser pane built into the agent's app, because "verify you are human" checks often fail in the pane. When such a check fails, the agent makes sure nothing was sent, moves once to a separate window where you answer the check and submit, or gives you the answers to paste. It never tries to get around the check, and notes what worked for next time.
 - Files are attached only with the browser's own upload tool, never by running code in the browser tool, which can reach any file on your disk. The browser setup now offers to block that tool, and to stop pages handing the agent their own tools.
 - The CV judge's reviewer is always a separate agent: the one that wrote the CV never reviews it. Asking for an application or a judged CV is enough to start it. Where no second agent can be started, you get the review packet to paste into a new chat, or the CV is reported as not judged.
+- Fix something first: issues opened by bots are left out, and more ways of saying "I'm on it" are recognized ("I am sending a fix", "I'd be happy to work on this"). The agent reads each thread before suggesting an issue. Where a project wants comments and pull requests in your own words, it lists the facts to cover instead of drafting them.
 
 ## [3.6.0] - 2026-12-30
 

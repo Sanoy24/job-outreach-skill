@@ -39,6 +39,8 @@ To try your changes in an agent, install from your checkout, for example `npx sk
 │   ├── scripts/shortlist.py     # the few targets worth working on this week
 │   ├── scripts/reply_rates.py   # replies by segment, proof point and channel
 │   ├── scripts/hn_hiring.py     # HN "Who is hiring" helper
+│   ├── scripts/job_feeds.py     # new jobs from public job feeds, best fit first
+│   ├── scripts/posted_date.py   # when the company itself posted a job
 │   ├── scripts/lint_message.py  # checks drafts and cover letters against the writing rules
 │   ├── scripts/form_fields.py   # what an application form asks for, cover letter included
 │   ├── scripts/cv_check.py      # ATS parsing, keyword coverage and filler checks for CVs

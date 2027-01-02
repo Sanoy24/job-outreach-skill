@@ -4,6 +4,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
@@ -441,7 +442,8 @@ class BusySiteTest(unittest.TestCase):
             raise urllib.error.HTTPError(url, 503, "busy", {}, None)
 
         candidate = sweep.eligibility.Candidate("Kenya", utc=3)
-        self.assertFalse(sweep.sweep_part(part, busy, candidate, io.StringIO(), 2, False))
+        with unittest.mock.patch.object(sweep.fb, "RETRY_WAIT", 0):  # the real pause would take 30 seconds
+            self.assertFalse(sweep.sweep_part(part, busy, candidate, io.StringIO(), 2, False))
 
 
 if __name__ == "__main__":

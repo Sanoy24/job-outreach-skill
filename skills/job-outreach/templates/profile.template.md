@@ -9,6 +9,7 @@ The Profile table of your Job outreach tracker. For a local tracker, copy this f
 - Time zone (UTC offset):
 - Work authorization: (for example "citizen of X, needs visa sponsorship everywhere else")
 - Open to: (remote only / relocation with visa support / onsite in my city / contract)
+- Languages spoken: (for example "Swahili (native), English (professional)"; job feeds leave out postings in other languages)
 
 ## Experience
 

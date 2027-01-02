@@ -20,6 +20,8 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`fetch_boards.py`](#board-fetch-script) | What's new on the job boards I watch? |
 | [`registry.py`](#board-list-thousands-of-companies-to-search) | Which companies' job boards could I search? |
 | [`sweep.py`](#sweep-which-of-those-companies-have-a-job-open-to-you) | Which of those companies have a job open to me? |
+| [`job_feeds.py`](#job-feeds-new-jobs-at-companies-you-dont-watch) | What's new at companies I don't watch yet? |
+| [`posted_date.py`](#posted-date-how-old-is-it-really) | When did the company itself post this job? |
 | [`hn_hiring.py`](#hn-who-is-hiring-helper) | What's new in "Who is hiring?" on Hacker News? |
 | [`github_orgs.py`](#github-organizations-where-is-a-companys-public-code) | Where is this company's public code? |
 | [`form_fields.py`](#form-reader-what-does-the-application-ask-for) | What does this application form ask for? |
@@ -348,6 +350,48 @@ The whole list takes hours, so you can stop at any time with Ctrl+C (boards alre
 | `--timeout SECONDS`, `--workers N`, `--verbose` | As in the board fetch script. |
 
 A board that cannot be read is tried again on later runs, three times in all; one that no longer exists is not. A kept job may have been filled since it was read, so open the posting before applying.
+
+## Job feeds: new jobs at companies you don't watch
+
+`job_feeds.py` reads public job feeds, so a search doesn't depend on your board list or on a link from you. The find workflow runs it every time.
+
+```bash
+python skills/job-outreach/scripts/job_feeds.py --profile profile.md --targets targets.csv
+```
+
+| Feed | What it has |
+|---|---|
+| [Arbeitnow](https://www.arbeitnow.com) | Jobs in Europe marked as sponsoring visas. Skipped if you don't want to move |
+| [Himalayas](https://himalayas.app) | Remote jobs open to your country |
+| [Jobicy](https://jobicy.com) | Remote jobs open worldwide or to your region |
+
+It searches for the job titles in your profile's Targets, drops what you already track, and puts jobs that suit your level first, then those open to you, then those naming more of your skills. At most two jobs per company are shown. Jobs of other kinds, in a language you don't list under "Languages spoken", or naming none of the skills in your Stack are left out and counted.
+
+Himalayas is sent your country and job titles, and Jobicy your region. Nothing else about you leaves your computer. Every job links to the feed it came from, as the feeds ask. Feeds whose rules don't allow this kind of reading are not used.
+
+| Option | Effect |
+|---|---|
+| `--title TEXT` | Search for this instead of the profile's titles, and keep only titles containing it. Repeatable. |
+| `--exclude TEXT` | Drop titles containing this. Repeatable. |
+| `--since DAYS` | Listed in the last DAYS days (default 7). |
+| `--feed NAME` | Read only `arbeitnow`, `himalayas` or `jobicy`. Repeatable. |
+| `--limit N` | Show at most N (default 30). |
+| `--show-ineligible` | Also list the jobs you cannot get, with the reason. |
+| `--format table\|csv\|json`, `--with-text` | Output format, and the full text in JSON. |
+
+A feed that fails prints a warning and the others carry on. A feed's visa label can be wrong, so each job's own text is checked too.
+
+## Posted date: how old is it really?
+
+Feeds and copies show the day they listed a job, which can be weeks after the company posted it. `posted_date.py` reads the company's own date:
+
+```text
+$ python skills/job-outreach/scripts/posted_date.py https://jobs.ashbyhq.com/ferncroft/1f2e https://www.arbeitnow.com/jobs/companies/ferncroft/platform-engineer
+! 2026-12-11, 3 weeks ago, late  https://jobs.ashbyhq.com/ferncroft/1f2e
+? www.arbeitnow.com is a copy; find the job on the company's own careers page and pass that link  https://www.arbeitnow.com/jobs/companies/ferncroft/platform-engineer
+```
+
+It reads Ashby, Greenhouse, Lever, Workable, Recruitee and Personio, and any other page that states its date for search engines. `--format json` gives the same as data. It exits with code 3 when a date could not be found.
 
 ## HN "Who is hiring" helper
 

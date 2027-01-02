@@ -87,22 +87,15 @@ def fits(title: str, families: set[str]) -> bool:
 
 # ---------- what the user has ----------
 
-def _section(text: str, name: str) -> list[str]:
+def section(text: str, name: str) -> list[str]:
     found = re.search(rf"^## {name}\b.*?$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
     return found.group(1).splitlines() if found else []
 
 
-def _profile_titles(path: Path) -> list[str]:
-    """Headline, Experience roles and Targets segments. Hard filters and title lists are not read."""
-    fields = profile_fields(str(path))
-    titles = [fields.get("headline", ""), fields.get("title", "")]
-    text = path.read_text(encoding="utf-8")
-    table = [[c.strip() for c in line.strip().strip("|").split("|")]
-             for line in _section(text, "Experience") if line.strip().startswith("|")]
-    if table and "Role" in table[0]:
-        column = table[0].index("Role")
-        titles += [row[column] for row in table[1:] if len(row) > column]
-    for line in _section(text, "Targets"):
+def target_titles(path: Path) -> list[str]:
+    """What the bullets under Targets name, up to the hard filters. Title lists are not read."""
+    titles: list[str] = []
+    for line in section(path.read_text(encoding="utf-8"), "Targets"):
         if line.startswith("Hard filters"):
             break
         bullet = re.match(r"\s*[-*]\s+(.*)", line)
@@ -111,18 +104,31 @@ def _profile_titles(path: Path) -> list[str]:
     return titles
 
 
+def profile_titles(path: Path) -> list[str]:
+    """Headline, Experience roles and Targets segments. Hard filters and title lists are not read."""
+    fields = profile_fields(str(path))
+    titles = [fields.get("headline", ""), fields.get("title", "")]
+    text = path.read_text(encoding="utf-8")
+    table = [[c.strip() for c in line.strip().strip("|").split("|")]
+             for line in section(text, "Experience") if line.strip().startswith("|")]
+    if table and "Role" in table[0]:
+        column = table[0].index("Role")
+        titles += [row[column] for row in table[1:] if len(row) > column]
+    return titles + target_titles(path)
+
+
 def _cv_titles(path: Path) -> list[str]:
     """The headline under the name, and the job title of each Experience heading."""
     text = path.read_text(encoding="utf-8")
     headline = re.search(r"^\*\*([^*|]+)", text.split("\n## ", 1)[0], re.MULTILINE)
-    jobs = [re.split(r"[·|]", line[4:])[0] for line in _section(text, "Experience") if line.startswith("### ")]
+    jobs = [re.split(r"[·|]", line[4:])[0] for line in section(text, "Experience") if line.startswith("### ")]
     return ([headline.group(1)] if headline else []) + jobs
 
 
 def candidate_families(folder: Path) -> set[str]:
     """The kinds of work shown by the profile, the master CV and the tracked roles. Empty if none say."""
     sources = (
-        ("profile.md", _profile_titles),
+        ("profile.md", profile_titles),
         ("cv.md", _cv_titles),
         ("targets.csv", lambda path: [row["Role"] for row in read_rows(str(path))]),
     )

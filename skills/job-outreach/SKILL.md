@@ -268,6 +268,16 @@ With a local tracker, also add `--snapshot <tracker>/board-history/`. It saves e
 
 Likely ghosts are hidden and counted (`--show-ghosts` lists them). JSON gains a `ghost` object. For postings from other sources, run `python scripts/ghost_radar.py --history <tracker>/board-history --postings <file.json>`. These are signals, not proof. Mention a ! in the reason column, and never call a role fake.
 
+**Job feeds** reach companies the user does not watch yet. Run them in every search, so the user never has to bring a link:
+
+```
+python scripts/job_feeds.py --profile <tracker>/profile.md --targets <tracker>/targets.csv --format json
+```
+
+It reads Arbeitnow (jobs in Europe that say they sponsor visas), Himalayas and Jobicy (remote), takes the job titles from the profile's Targets, and lists the jobs that suit the user's level, location and skills first. It says what it left out. Himalayas is sent the country and the job titles, Jobicy the region, nothing else about the user. A feed's visa label can be wrong, so read the posting.
+
+**Use the company's own date.** A feed or copy often shows a later date than the company, which makes an old job look new. Find the job on the company's own board, then run `python scripts/posted_date.py <link there>`. It reads Ashby, Greenhouse, Lever, Workable, Recruitee, Personio and any page that states its date. Put that date in Posted and judge "late" by it. Without one, leave Posted empty and write "listed by <feed> YYYY-MM-DD" in the notes.
+
 Sources that work well:
 - ATS job board APIs, filtered by title and location (the script covers these):
   - Ashby: `api.ashbyhq.com/posting-api/job-board/<slug>`

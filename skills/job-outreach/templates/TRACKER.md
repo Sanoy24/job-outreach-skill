@@ -31,7 +31,7 @@ One row per company and role.
 | Segment | Which of your segments it belongs to |
 | Hook | Why them, why you, in one or two lines |
 | Link | Application URL |
-| Posted | Date the role was posted, if known |
+| Posted | Date the company posted the role, if known. Not the date a job feed listed it |
 | Sent | Date you applied or sent the message |
 | Follow-up | Date to follow up (Sent + 5 days by default) |
 | Reply / notes | Form questions, what happened, why it was closed |

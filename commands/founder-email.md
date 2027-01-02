@@ -1,10 +1,10 @@
 ---
-description: Email a small startup's founder about an open role, around one true thing you found in their product
-argument-hint: "[company or job link]"
+description: Find small startups with a fresh role for you, and email the founder about one true thing in their product
+argument-hint: "[focus, company or job link, all optional]"
 ---
 
 Use the job-outreach skill and follow its `workflows/founder-email.md` exactly.
 
 The skill is at `${CLAUDE_PLUGIN_ROOT}/skills/job-outreach/`.
 
-Company or posting: $ARGUMENTS
+Focus, company or posting (if empty, search for companies): $ARGUMENTS

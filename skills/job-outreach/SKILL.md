@@ -23,7 +23,7 @@ For these requests, read the matching file and follow it exactly:
 | find who to contact, message or ask for a referral at a company | `workflows/people.md` |
 | find foreign companies that already hire people in their country | `workflows/people.md`, "Companies that already hire from your country" |
 | pitch a company that has no posting that fits them | `workflows/pitch.md` |
-| email the founder of a small startup about a role it has posted | `workflows/founder-email.md` |
+| email startup founders about roles they posted, with or without naming a company | `workflows/founder-email.md` |
 | check a recruiter message or reply to one | `workflows/recruiter.md` |
 | fix something in a company's public code before applying there | `workflows/fix-first.md` |
 | tailor a CV or resume, write a cover letter, answer application form questions, make a receipts page | `workflows/apply.md` |

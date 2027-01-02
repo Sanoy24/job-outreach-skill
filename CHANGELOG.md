@@ -4,6 +4,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- `/job-outreach:founder-email` finds the companies itself: up to three small startups with a fresh posting open to you. You no longer need to name one.
+
 ## [3.9.0] - 2027-01-02
 
 ### Added

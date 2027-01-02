@@ -3,10 +3,10 @@ and do that every day.
 
     python scripts/morning.py run --tracker <folder>
     python scripts/morning.py install --tracker <folder> --at 08:00
-    python scripts/morning.py status
+    python scripts/morning.py status [--tracker <folder>]
     python scripts/morning.py uninstall
 
-`run` writes <folder>/briefs/YYYY-MM-DD.md. `install` asks this computer to do that daily: Task
+`run` writes <folder>/briefs/YYYY-MM-DD.md, and a line in briefs/runs.log when it starts and ends. `install` asks this computer to do that daily: Task
 Scheduler on Windows, cron on macOS and Linux. Nothing is ever sent.
 """
 
@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -42,6 +42,9 @@ WINDOWS = os.name == "nt"
 TASK = "job-outreach morning brief"  # the Windows task's name
 TAG = f"# {TASK}"  # ends our crontab line
 NEW_SHOWN = 8  # new jobs listed in the file; the rest are counted
+ABROAD_SHOWN = 5  # office jobs abroad that do not mention a visa, named on their one line
+RUN_LOG = "runs.log"  # in briefs/: a scheduled run has no screen, so this is the only trace of one that broke
+DAYS_CHECKED = 7  # how far back `status` looks for days without a brief
 
 
 def _flat(text: str) -> str:
@@ -87,6 +90,22 @@ def of_their_kind(leads: list[Lead], folder: Path, also: list[str], notes: list[
     return kept, [f"Left out {total} {'role' if total == 1 else 'roles'} of other kinds of work ({kinds}{more})."]
 
 
+def no_visa_word(lead: Lead) -> bool:
+    """An office job abroad that says nothing about a visa: possible, but rarely worth a line of its own."""
+    return bool(lead.eligibility and lead.eligibility.verdict == eligibility.UNCLEAR
+                and lead.eligibility.reason.endswith(eligibility.NO_VISA_WORD))
+
+
+def abroad_line(leads: list[Lead]) -> list[str]:
+    """Those jobs on one line, each with its link."""
+    if not leads:
+        return []
+    named = "; ".join(_flat(f"{p.company}: {p.title}, {p.location} <{p.url}>")
+                      for p in (lead.posting for lead in leads[:ABROAD_SHOWN]))
+    more = f"; +{len(leads) - ABROAD_SHOWN} more" if len(leads) > ABROAD_SHOWN else ""
+    return [f"Office jobs abroad that do not mention a visa ({len(leads)}): {named}{more}"]
+
+
 def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str, str]]) -> list[str]:
     """Markdown lines on jobs the watched boards did not show before today.
     Those jobs are also added to `fitting`, as (company, title, link, text)."""
@@ -110,6 +129,15 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
     history = fetch_boards.update_history(str(folder / "board-history"), postings)
     title, exclude = title_words(folder / "profile.md")
     leads = [Lead(p) for p in fetch_boards.select(postings, exclude=exclude, tracked=tracked)]
+    latest = history.days[-1] if history.days else ""  # "" if the snapshot could not be saved
+
+    def is_new(lead: Lead) -> bool:
+        p = lead.posting
+        seen = history.roles.get(ghost_radar.role_key(p.company, p.title, p.location), {})
+        sighting = seen.get(ghost_radar.posting_key(as_dict(p, with_text=False)))
+        return sighting is None or sighting.first_seen == latest
+
+    leads = [lead for lead in leads if is_new(lead)]  # before the checks: they read every word of a posting
     if candidate:
         facts: list[dict[str, str]] = []
         try:
@@ -120,15 +148,7 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
         leads, _ = fetch_boards.check_eligibility(leads, candidate, show_all=False, facts=facts)
         notes += fetch_boards.said_no(checked)
     leads, _ = fetch_boards.check_ghosts(leads, history, show_all=False)
-    latest = history.days[-1] if history.days else ""  # "" if the snapshot could not be saved
-
-    def is_new(lead: Lead) -> bool:
-        p = lead.posting
-        seen = history.roles.get(ghost_radar.role_key(p.company, p.title, p.location), {})
-        sighting = seen.get(ghost_radar.posting_key(as_dict(p, with_text=False)))
-        return sighting is None or sighting.first_seen == latest
-
-    new = sorted((lead for lead in leads if is_new(lead)), key=fetch_boards.rank)
+    new = sorted(leads, key=fetch_boards.rank)
     new, left_out = of_their_kind(new, folder, title, notes)
     fitting += [(lead.posting.company, lead.posting.title, lead.posting.url, lead.posting.description)
                 for lead in new]
@@ -137,13 +157,20 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
     if not new:
         return notes + ["No new jobs."] + left_out
     warnings = [_flat(line) for line in fetch_boards.injection_notes(new)]  # the jobs counted but not listed too
+    abroad = [lead for lead in new if no_visa_word(lead)]
+    new = [lead for lead in new if not no_visa_word(lead)]
+    if not new:
+        notes.append("No new jobs that look open to you.")
     for lead in new[:NEW_SHOWN]:
         p = lead.posting
-        parts = [f"{p.company}: {p.title}", p.location, lead.eligibility.verdict if lead.eligibility else ""]
+        verdict = lead.eligibility.verdict if lead.eligibility else ""
+        if lead.eligibility and verdict == eligibility.UNCLEAR:
+            verdict += f": {lead.eligibility.reason}"
+        parts = [f"{p.company}: {p.title}", p.location, verdict]
         notes.append(f"- {' | '.join(_flat(part) for part in parts if part)} <{_flat(p.url)}>")
     if len(new) > NEW_SHOWN:
         notes.append(f"- +{len(new) - NEW_SHOWN} more")
-    return notes + warnings + left_out
+    return notes + abroad_line(abroad) + warnings + left_out
 
 
 def fetched_once(get_json: GetJson) -> GetJson:
@@ -189,6 +216,45 @@ def run(folder: Path, today: date | None, get_json: GetJson, get_page: GetPage |
     out.write_text(page, encoding="utf-8")
     print(page + f"\nSaved to {out}")
     return code
+
+
+def log_run(folder: Path, text: str) -> None:
+    """One line in the run log. Never the reason a brief is not written."""
+    try:
+        (folder / "briefs").mkdir(exist_ok=True)
+        with (folder / "briefs" / RUN_LOG).open("a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {_flat(text)}\n")
+    except OSError:
+        pass
+
+
+def logged_run(folder: Path, today: date | None, get_json: GetJson, get_page: GetPage | None = None) -> int:
+    log_run(folder, "started")
+    try:
+        code = run(folder, today, get_json, get_page)
+    except Exception as exc:
+        log_run(folder, f"failed: {type(exc).__name__}: {exc}")
+        raise
+    log_run(folder, "finished" if not code else "finished, but the brief could not be built")
+    return code
+
+
+def past_runs(folder: Path, today: date) -> list[str]:
+    """What the briefs folder says about the last runs: the latest log line, and recent days without a brief."""
+    written = {path.stem for path in (folder / "briefs").glob("????-??-??.md")}
+    if not written:
+        return ["No brief has been written yet."]
+    lines = [f"Latest brief: {max(written)}."]
+    days = [(today - timedelta(days=n)).isoformat() for n in range(DAYS_CHECKED, 0, -1)]
+    if missing := [day for day in days if day > min(written) and day not in written]:
+        lines.append(f"No brief for: {', '.join(missing)}.")
+    try:
+        log = (folder / "briefs" / RUN_LOG).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        log = []
+    if log:
+        lines.append(f"Last line of the run log: {log[-1]}")
+    return lines
 
 
 # ---------- every day ----------
@@ -303,12 +369,14 @@ def uninstall() -> None:
     print("Removed the morning brief. Briefs already written are kept.")
 
 
-def status() -> None:
+def status(folder: Path | None = None) -> None:
     at = installed_at()
     if at is None:
         print("The morning brief is not installed.")
     else:
         print(f"The morning brief is installed and runs daily{f' at {at}' if at else ''}.")
+    if folder:
+        print("\n".join(past_runs(folder, brief.local_today(folder))))
 
 
 # ---------- command line ----------
@@ -324,7 +392,8 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--at", required=True, help="HH:MM, 24-hour, by this computer's clock")
     daily.add_argument("--python", help="the Python to run it with (default: this one)")
     sub.add_parser("uninstall", help="stop running it every day")
-    sub.add_parser("status", help="is it installed, and when does it run")
+    state = sub.add_parser("status", help="is it installed, when does it run, and did it")
+    state.add_argument("--tracker", help="the local tracker folder, to also show the last runs and missing days")
     return ap
 
 
@@ -334,13 +403,13 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None, get_pag
     try:
         if args.command == "run":
             fetch = get_json or (lambda url: http_get_json(url, fetch_boards.USER_AGENT, fetch_boards.TIMEOUT))
-            return run(Path(args.tracker), args.today, fetch, get_page)
+            return logged_run(Path(args.tracker), args.today, fetch, get_page)
         if args.command == "install":
             install(Path(args.tracker), args.at, args.python or default_python())
         elif args.command == "uninstall":
             uninstall()
         else:
-            status()
+            status(Path(args.tracker) if args.tracker else None)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

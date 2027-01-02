@@ -36,5 +36,5 @@ Then run it once, `python scripts/morning.py run --tracker <tracker>`, and show 
 ## Change, check or stop
 
 - **New time**: confirm it, then run `install` again (it replaces the old one), or edit your own task.
-- **Is it on?** `python scripts/morning.py status`, and look in your own scheduler.
+- **Is it on, or is a day missing?** `python scripts/morning.py status --tracker <tracker>`, and look in your own scheduler. It names recent days without a brief and the last line of `briefs/runs.log`. A day with no line there: the run never started, most likely because the computer was off. "started" with no end: it was cut off. "failed" says why.
 - **"Stop the morning brief"**: remove your own task if there is one, and run `python scripts/morning.py uninstall`. Say what was removed, or that there was nothing to remove.

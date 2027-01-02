@@ -27,6 +27,7 @@ from tracker import company_facts, parse_day, read_hiring_facts, read_shared_fac
 from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
+NO_VISA_WORD = "visa sponsorship not mentioned"  # ends the reason for an office job abroad that leaves it open
 FACT_MAX_AGE_DAYS = 180  # an older hiring answer is worth asking about again
 
 
@@ -196,7 +197,7 @@ def _decide_on_site(candidate: Candidate, location: str, places: set[str], facts
         return Verdict(NOT_ELIGIBLE, f"{where} without visa sponsorship", quote(facts.sponsor_quote))
     if facts.may_not_sponsor_quote:
         return Verdict(UNCLEAR, f"{where}; may not sponsor visas", quote(facts.may_not_sponsor_quote))
-    return Verdict(UNCLEAR, f"{where}; visa sponsorship not mentioned", quote(location))
+    return Verdict(UNCLEAR, f"{where}; {NO_VISA_WORD}", quote(location))
 
 
 # ---------- hiring facts ----------

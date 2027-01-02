@@ -9,16 +9,18 @@ import argparse
 import csv
 import json
 import sys
+import threading
 import time
 import urllib.error
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ghost_radar
-from boards import BOARD_HOSTS, Board, Posting, parse_board, read_companies
-from fetch_boards import fetch_one
+from boards import BOARD_HOSTS, Board, Posting, api_url, parse_board, read_companies
+from fetch_boards import PER_HOST, WORKERS, fetch_one
 from tracker import APPLIED, company_key, normalize, normalize_url, parse_day, read_rows
 from ui import Ui, clean_record, utf8_output
 from web import FetchError, GetJson, http_get_json, http_get_page
@@ -234,7 +236,11 @@ def check_page(link: str, role: str, get_page: GetPage) -> tuple[str, str, str]:
 
 def check_applications(folder: str | Path, get_json: GetJson | None = None, get_page: GetPage | None = None,
                        sleep: Callable[[float], None] = time.sleep) -> list[dict[str, str]]:
-    """One answer per sent, not closed, row of Targets, in the table's order. Writes nothing."""
+    """One answer per sent, not closed, row of Targets, in the table's order. Writes nothing.
+
+    Sites are read at the same time. Applications on the same board or site wait for each other, so a board
+    is still fetched once, and one job site gets at most PER_HOST requests at once.
+    """
     folder = Path(folder)
     get_json = get_json or (lambda url: http_get_json(url, USER_AGENT, TIMEOUT))
     get_page = get_page or (lambda url: http_get_page(url, USER_AGENT, TIMEOUT))
@@ -245,8 +251,14 @@ def check_applications(folder: str | Path, get_json: GetJson | None = None, get_
     except (OSError, ValueError):
         watched = []  # optional: it only helps with links on a company's own site
     boards = Boards(get_json, sleep)
-    results = []
-    for row in rows:
+    saved_at: dict[str, dict[str, str]] = {}  # the first saved row for each posting link
+    for _, r in history:
+        if r.get("id") and r.get("url"):
+            saved_at.setdefault(r["url"], r)
+    saved_at = {normalize_url(url): r for url, r in reversed(saved_at.items())}  # reversed: the first one wins
+
+    def look(row: dict[str, str]) -> tuple[str, str, Callable[[], tuple[str, str, str]]]:
+        """(the site asked, what must wait for each other there, the check itself). No network yet."""
         link = row.get("Link", "")
         parts = urlsplit(link)
         found = job_of(link)
@@ -256,21 +268,33 @@ def check_applications(folder: str | Path, get_json: GetJson | None = None, get_
             jid = parse_qs(parts.query).get("gh_jid", [""])[0]
             candidates = [(b, jid) for b in own if jid and b.ats == "greenhouse"]
             if not candidates:
-                saved = next((r for _, r in history if r.get("id") and r.get("url")
-                              and normalize_url(r["url"]) == normalize_url(link)), None)
-                if saved:
+                if saved := saved_at.get(normalize_url(link)):
                     candidates = [(b, saved["id"].lower()) for b in own if b.ats == saved.get("ats")]
         if parts.scheme.lower() not in ("http", "https"):
-            answer = UNCHECKED, "no web link saved for this application", ""
-        elif candidates:
-            answer = check_board(candidates, row, boards, history)
-        elif parts.netloc.lower() in BOARD_HOSTS:
-            answer = UNCHECKED, "the link does not name one posting", ""
-        else:
-            answer = check_page(link, row["Role"], get_page)
-        results.append(clean_record({"company": row["Company"], "role": row["Role"], "status": row["Status"],
-                                     "link": link, "answer": answer[0], "reason": answer[1], "new_link": answer[2]}))
-    return results
+            return "", "", lambda: (UNCHECKED, "no web link saved for this application", "")
+        if candidates:
+            board = candidates[0][0]
+            return (urlsplit(api_url(board)).netloc.lower(), f"{board.ats}:{board.slug.lower()}",
+                    lambda: check_board(candidates, row, boards, history))
+        site = parts.netloc.lower()
+        if site in BOARD_HOSTS:
+            return "", "", lambda: (UNCHECKED, "the link does not name one posting", "")
+        return site, site, lambda: check_page(link, row["Role"], get_page)
+
+    jobs = [look(row) for row in rows]
+    limits = {site: threading.Semaphore(PER_HOST) for site, _, _ in jobs}
+    turns = {group: threading.Lock() for _, group, _ in jobs}
+
+    def one(job: tuple[str, str, Callable[[], tuple[str, str, str]]]) -> tuple[str, str, str]:
+        site, group, check = job
+        with turns[group], limits[site]:
+            return check()
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        answers = list(pool.map(one, jobs))
+    return [clean_record({"company": row["Company"], "role": row["Role"], "status": row["Status"],
+                          "link": row.get("Link", ""), "answer": answer[0], "reason": answer[1], "new_link": answer[2]})
+            for row, answer in zip(rows, answers)]
 
 
 # ---------- output ----------

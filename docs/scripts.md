@@ -196,7 +196,7 @@ A title with text aimed at an AI is left out of the sentence. The tracker never 
 ```bash
 python skills/job-outreach/scripts/morning.py run --tracker <folder>
 python skills/job-outreach/scripts/morning.py install --tracker <folder> --at 08:00
-python skills/job-outreach/scripts/morning.py status
+python skills/job-outreach/scripts/morning.py status --tracker <folder>
 python skills/job-outreach/scripts/morning.py uninstall
 ```
 

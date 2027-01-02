@@ -120,6 +120,37 @@ class MorningTest(unittest.TestCase):
         self.assertIn("Acme: Fresh", page)
         self.assertNotIn("Acme: Seen", page)
 
+    def test_office_jobs_abroad_without_a_visa_word_share_one_line(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+        self.write("profile.md", "- City, country: Nairobi, Kenya\n- Open to: remote, relocation\n")
+        reply = jobs("Anywhere Dev", "Berlin Dev", "Sydney Dev", "Visa Dev", "Vague Dev")
+        for job, place, text in zip(reply["jobs"][1:], ("Berlin, Germany", "Sydney, Australia", "Berlin, Germany", "Remote"),
+                                    ("Come to the office.", "Come to the office.", "We offer visa sponsorship.", "Hi.")):
+            job.update(location=place, isRemote=place == "Remote", descriptionPlain=text)
+        code, out = self.run_main("run", "--tracker", str(self.folder), "--today", TODAY, get_json=lambda url: reply)
+        self.assertEqual(code, 0, out)
+        page = (self.folder / "briefs" / f"{TODAY}.md").read_text(encoding="utf-8")
+        listed = [line for line in page.splitlines() if line.startswith("- ")]
+        self.assertEqual([line.split(" | ")[0] for line in listed], ["- Acme: Anywhere Dev", "- Acme: Visa Dev", "- Acme: Vague Dev"])
+        self.assertIn("unclear: remote, but where they hire is not stated", listed[2])
+        line = next(x for x in page.splitlines() if x.startswith("Office jobs abroad"))
+        self.assertIn("(2)", line)
+        self.assertIn("Acme: Berlin Dev, Berlin, Germany <https://jobs.example.com/Berlin Dev>", line)
+        self.assertIn("Sydney Dev", line)
+
+    def test_runs_leave_a_trace_and_status_names_missing_days(self):
+        self.morning_run({}, "2026-12-25")
+        self.morning_run({}, "2026-12-27")
+        log = (self.folder / "briefs" / morning.RUN_LOG).read_text(encoding="utf-8").splitlines()
+        self.assertEqual([line.split(" ", 2)[2] for line in log], ["started", "finished"] * 2)
+        with mock.patch.object(morning, "run", side_effect=RuntimeError("boom")), self.assertRaises(RuntimeError):
+            self.run_main("run", "--tracker", str(self.folder))
+        with mock.patch.object(morning.brief, "local_today", return_value=date(2026, 12, 28)):
+            out = self.run_main("status", "--tracker", str(self.folder))[1]
+        self.assertIn("Latest brief: 2026-12-27.", out)
+        self.assertIn("No brief for: 2026-12-26.", out)
+        self.assertIn("failed: RuntimeError: boom", out)
+
     def test_jobs_of_other_kinds_of_work_are_left_out(self):
         self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
         self.write("targets.csv", "Company,Role,Status,Follow-up,Contact\nOld Co,Backend Developer,Sent,2026-12-20,\n")

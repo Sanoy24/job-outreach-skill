@@ -9,6 +9,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Files are attached only with the browser's own upload tool, never by running code in the browser tool, which can reach any file on your disk. The browser setup now offers to block that tool, and to stop pages handing the agent their own tools.
 - The CV judge's reviewer is always a separate agent: the one that wrote the CV never reviews it. Asking for an application or a judged CV is enough to start it. Where no second agent can be started, you get the review packet to paste into a new chat, or the CV is reported as not judged.
 - Fix something first: issues opened by bots are left out, and more ways of saying "I'm on it" are recognized ("I am sending a fix", "I'd be happy to work on this"). The agent reads each thread before suggesting an issue. Where a project wants comments and pull requests in your own words, it lists the facts to cover instead of drafting them.
+- Morning brief: new jobs that look open to you come first, and "unclear" now says why. Office jobs abroad that don't mention a visa share one line, with their links.
+- Morning brief: each run leaves a line in `briefs/runs.log`, and `morning.py status --tracker` names recent days without a brief.
+- Morning brief and `still_alive.py` are faster: different job sites are read at the same time, never more than four requests at once to one site, and only new jobs are checked against your location.
 
 ## [3.6.0] - 2026-12-30
 

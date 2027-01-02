@@ -61,6 +61,28 @@ class TrackerCase(unittest.TestCase):
         return results[0]
 
 
+class ManyTest(TrackerCase):
+    def test_sites_are_read_at_once_a_board_once_and_answers_keep_their_order(self):
+        import threading
+        self.targets(f"Acme,Backend Engineer,Sent,{LINK},,2027-01-10",
+                     "Acme,Designer,Sent,https://jobs.ashbyhq.com/acme/bbb,,2027-01-10",
+                     *(f"Co{n},Dev,Sent,https://co{n}.example/jobs/dev,,2027-01-10" for n in range(4)))
+        together, asked = threading.Barrier(4, timeout=10), []
+
+        def board(url):
+            asked.append(url)
+            return {"jobs": [ashby()]}
+
+        def page(url):
+            together.wait()  # passes only when all four sites are being read at the same time
+            return url, "Dev. Apply now."
+
+        results = sa.check_applications(self.dir, board, page, sleep=lambda s: None)
+        self.assertEqual([r["company"] for r in results], ["Acme", "Acme", "Co0", "Co1", "Co2", "Co3"])
+        self.assertEqual([r["answer"] for r in results[:2]], [sa.STILL_UP, sa.GONE])
+        self.assertEqual(len(asked), 1)
+
+
 class BoardTest(TrackerCase):
     def test_still_up(self):
         self.assertEqual(self.one(reply(ashby()))["answer"], sa.STILL_UP)

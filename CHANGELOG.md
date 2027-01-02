@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.8.0] - 2027-01-02
+
 ### Added
 - `eligibility.py` says when the company or the posting is already in your tracker, with its status and why it was closed (`--link` finds the same job under another company name). The agent shows you that, or a failed location check, before it prepares anything.
 - CV judge: each suggested line shows the words that matched, and a second review marks verdicts where two reviewers read the same line differently.

@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.7.0] - 2027-01-02
+
 ### Changed
 - Filling in forms: a separate clean window is used before a browser pane built into the agent's app, because "verify you are human" checks often fail in the pane. When such a check fails, the agent makes sure nothing was sent, moves once to a separate window where you answer the check and submit, or gives you the answers to paste. It never tries to get around the check, and notes what worked for next time.
 - Files are attached only with the browser's own upload tool, never by running code in the browser tool, which can reach any file on your disk. The browser setup now offers to block that tool, and to stop pages handing the agent their own tools.

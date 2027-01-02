@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [3.9.0] - 2027-01-02
+
 ### Added
 - `/job-outreach:founder-email`: for a fresh posting at a small startup, an email to the founder next to the normal application. It rests on one true thing found in their product, with saved evidence and a published address. You confirm the claims and send it.
 - The weekly review compares reply rates for founder emails and form-only applications, and says when there are too few to judge.

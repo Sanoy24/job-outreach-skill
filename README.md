@@ -11,7 +11,7 @@ An Agent Skill that finds the jobs that are real, open to you, and have someone 
 Then it helps you reach the right person, with a CV that's true to you.
 
 [![CI](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanoy24/job-outreach-skill/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-3.9.0-D92C35)](https://github.com/Sanoy24/job-outreach-skill/releases/latest)
+[![Version](https://img.shields.io/badge/version-3.9.1-D92C35)](https://github.com/Sanoy24/job-outreach-skill/releases/latest)
 [![Python](https://img.shields.io/badge/python-3.10%2B-1D1B38)](docs/scripts.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-FFC145)](LICENSE)
 

@@ -113,4 +113,4 @@ Follow Step 5 in SKILL.md, on the row the application already has:
 - **Once the user picks the address**, Contact = `Form only; founder's address: Sam Rivera, co-founder, sam@ferncroft.example (their about page, 2026-12-20)`. It counts as form only until the email is sent.
 - **Only when the user says it was sent**, Contact = `Founder email: Sam Rivera, co-founder, sam@ferncroft.example (their about page, 2026-12-20)`, add `Founder email sent YYYY-MM-DD` to "Reply / notes", and set Follow-up to 5 days later. Sent keeps the date they applied. Sent through LinkedIn instead: name that channel, without "Founder email".
 
-One follow-up at most, with something new in it ("Follow-ups" in SKILL.md).
+Two follow-ups at most: the first 5 days after the email, the second 7 days after that, each with something new in it ("Follow-ups" in SKILL.md). Stop at any reply, or when the posting is gone.

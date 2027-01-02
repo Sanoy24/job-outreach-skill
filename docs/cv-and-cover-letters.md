@@ -72,12 +72,14 @@ Must-haves not shown: 2. With a master CV line to read: 1. With none: 1.
 </details>
 
 ```bash
-python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master job-outreach-tracker/cv.md --years 3
+python skills/job-outreach/scripts/cv_check.py cv.md --keywords "Python, PostgreSQL, AWS" --master job-outreach-tracker/cv.md --years 3 --lead "Checkout service"
 python skills/job-outreach/scripts/lint_message.py --channel cover --years 3 cover-letter.md
 python skills/job-outreach/scripts/render.py cv.md -o Sam-Rivera-CV-Ferncroft.pdf     # or .docx, --style classic
 python skills/job-outreach/scripts/render.py cover-letter.md --cv cv.md -o Sam-Rivera-Cover-Letter-Ferncroft.pdf
 python skills/job-outreach/scripts/form_fields.py https://jobs.ashbyhq.com/<company>/<job>   # what the form asks for
 ```
+
+`--lead` names the proof you lead with. If it is a personal project and your paid work shows as much of the posting, the check names the job to lead with instead.
 
 See [`example-cv.md`](../skills/job-outreach/examples/example-cv.md) and [`example-cover-letter.md`](../skills/job-outreach/examples/example-cover-letter.md).
 

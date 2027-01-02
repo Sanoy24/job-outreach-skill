@@ -31,6 +31,7 @@ Your agent runs these for you. You can also run them yourself: they need Python 
 | [`lint_message.py`](#message-linter) | Is this message ready to send? |
 | [`reuse_check.py`](#reuse-check-did-i-already-write-this-sentence) | Did I already write this sentence? |
 | [`intro_script.py`](#intro-script-does-it-fit-the-time) | Does my spoken introduction fit the time limit? |
+| [`profile_check.py`](#profile-check-do-your-public-profiles-match) | Do my LinkedIn, GitHub and portfolio match my CV? |
 | [`reply_rates.py`](#reply-rates-what-is-working) | What is getting replies? |
 | [`cv_check.py`, `cv_review.py`, `render.py`, `check_receipts.py`](cv-and-cover-letters.md) | Is my CV ready, what does it prove, and does it look right? |
 
@@ -132,7 +133,7 @@ python skills/job-outreach/scripts/brief.py --tracker <folder>
 python skills/job-outreach/scripts/brief.py --tracker <folder> --check-postings
 ```
 
-A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
+A to-do is stuck when it has a "Waiting for" and its date has come or it has none. To-dos dated later are not shown. Each section shows a few lines and counts the rest. The times are fixed guesses: 10 minutes for a follow-up, 15 for a to-do, 5 for a stuck one, 30 to apply, 20 to draft, 10 to check something. An email to a founder that was followed up once is marked for one second follow-up; no other target gets one. "Today" is in the profile's time zone; `--today YYYY-MM-DD` sets it, and `--format json` gives the same content as data.
 
 ## Open applications: is the posting still up?
 
@@ -419,6 +420,7 @@ HN "Who is hiring" queries (one per line, used by the HN helper script):
 | `--require`, `--exclude` | Post text must contain every `--require` keyword; drop posts containing any `--exclude` keyword. |
 | `--month YYYY-MM`, `--thread ID` | Search an earlier thread instead of the latest. |
 | `--full` | Include the full post text. |
+| `--wanted` | Only find the newest "Who wants to be hired?" thread, where you post yourself, and say whether this month's is up yet. |
 | `--format table\|csv\|json` | Output format (default `table`). |
 
 ## GitHub organizations: where is a company's public code?
@@ -570,6 +572,21 @@ python skills/job-outreach/scripts/tracker.py --tracker <folder> --add-fact --co
 
 `--export-facts <out.csv>` writes the facts whose source is a public link to a new file, says what it dropped and sends nothing. To share them, see [CONTRIBUTING.md](../CONTRIBUTING.md#proposing-shared-hiring-facts).
 
+## Profile check: do your public profiles match?
+
+`profile_check.py` compares your public profiles with your master CV and the Targets in your profile. It points out a name, job or date that differs, kinds of work a page never names, skills LinkedIn leaves out, numbers your CV does not have and empty GitHub fields.
+
+```text
+$ python skills/job-outreach/scripts/profile_check.py --master cv.md --profile profile.md --linkedin linkedin.txt --github example
+Checked against your CV: LinkedIn, GitHub
+warning: dates: LinkedIn has Feb 2024 to now next to Paylane; your CV has Jan 2024 to now. Use the same dates in both
+warning: skills: LinkedIn does not list skills your CV shows in use: PostgreSQL, Docker
+warning: github: GitHub profile has no bio
+0 error(s), 3 warning(s).
+```
+
+LinkedIn is never opened: you save your own profile's text to a file. `--page FILE` adds another page, such as your portfolio. `--github` asks GitHub's public API about that user name and sends nothing else. A difference is not always a mistake.
+
 ## Reply rates: what is working?
 
 `reply_rates.py` counts replies by segment, proof point, channel, how soon after posting you applied and whether the job was confirmed open to you, from your Targets table. It puts founder emails next to form-only applications once you have sent any. The review workflow uses it.
@@ -605,3 +622,5 @@ not confirmed          0 of 1   -        too few
 ```
 
 Percentages only appear from 10 messages sent. Below that, one reply would swing the rate too far to mean anything. `--since DAYS` limits it to recent messages. For closed targets, the reply is read from your notes ("rejected after interview", "no reply").
+
+The line under the totals says whether the number of interviews means anything yet. It looks only at applications sent 14 or more days ago and compares them with [a usual 3.5 to 6 interviews per 100 applications](https://huntr.co/research/job-search-trends-q2-2026), a rough range that people reported themselves, mostly in North America. "Lower than usual" appears when so few interviews would happen less than 1 time in 10 at the low end of that range. With none at all, that takes about 65 applications.

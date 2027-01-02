@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- `/job-outreach:profiles`: checks that your LinkedIn, GitHub and portfolio match your CV and name the kinds of work you want, gives you text to paste, and finds the monthly Hacker News thread for people looking for work. It never logs in or posts.
+- `profile_check.py`, the check behind it, and `hn_hiring.py --wanted`.
+- Reply rates say whether your number of interviews means anything yet: too early to judge, lower than usual, or in the usual range. Rejections are counted apart from other replies.
+- CV check: with `--lead`, a warning when a personal project leads although your paid work shows as much of the posting. Also when Projects come before Experience, or a stronger bullet stands lower down.
+
+### Changed
+- An email straight to a founder can get a second follow-up, 7 days after the first. Everything else still gets one.
+- Messages, letters and CVs lead with paid work when it shows the same thing as a personal project.
+
 ## [3.11.0] - 2027-01-02
 
 ### Added

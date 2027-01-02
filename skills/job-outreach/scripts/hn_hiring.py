@@ -1,4 +1,7 @@
-"""Search the Hacker News "Ask HN: Who is hiring?" thread for matching job posts."""
+"""Search the Hacker News "Ask HN: Who is hiring?" thread for matching job posts.
+
+With --wanted, only find this month's "Who wants to be hired?" thread, where job seekers post themselves.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ import re
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -27,6 +30,7 @@ USER_AGENT = "job-outreach-hn-helper"
 TIMEOUT = 30
 HITS_PER_PAGE = 500
 THREAD_PREFIX = "Ask HN: Who is hiring?"
+WANTED_PREFIX = "Ask HN: Who wants to be hired?"
 PROFILE_HEADING = re.compile(r'hn\s+"?who is hiring"?\s+queries', re.IGNORECASE)
 
 
@@ -106,15 +110,15 @@ def api_url(path: str, params: dict[str, object]) -> str:
     return f"{API}/{path}?{urlencode(params)}"
 
 
-def find_thread(get_json: GetJson, month: str | None = None) -> Thread:
-    """Latest 'Who is hiring?' thread, or the one titled with `month` ('December 2026')."""
+def find_thread(get_json: GetJson, month: str | None = None, prefix: str = THREAD_PREFIX) -> Thread:
+    """Latest thread whose title starts with `prefix`, or the one titled with `month` ('December 2026')."""
     data = fetch_json(get_json, api_url("search_by_date", {"tags": "story,author_whoishiring", "hitsPerPage": 50}))
     for hit in data.get("hits", []):
         title = hit.get("title", "")
-        if title.startswith(THREAD_PREFIX) and (month is None or f"({month})" in title):
+        if title.startswith(prefix) and (month is None or f"({month})" in title):
             return Thread(str(hit["objectID"]), title, (hit.get("created_at") or "")[:10])
     wanted = f" for {month}" if month else ""
-    raise FetchError(f"no 'Who is hiring?' thread found{wanted}")
+    raise FetchError(f"no '{prefix.removeprefix('Ask HN: ')}' thread found{wanted}")
 
 
 def search_thread(get_json: GetJson, thread_id: str, query: str) -> list[dict]:
@@ -227,6 +231,15 @@ def render(posts: list[Post], thread: Thread, fmt: str, full: bool) -> str:
     return "\n".join(lines)
 
 
+def wanted_text(thread: Thread, today: date) -> str:
+    """Where to post this month, or that the thread is not up yet."""
+    link = f"https://news.ycombinator.com/item?id={thread.id}"
+    if thread.created[:7] == today.strftime("%Y-%m"):
+        return f"{thread.title}  {link}\nUp since {thread.created}."
+    return (f"This month's thread is not up yet. The newest is {thread.title}  {link}\n"
+            "A new one usually goes up on the first working day of the month, at 11:00 US Eastern time (15:00 or 16:00 UTC). Wait for that one.")
+
+
 # ---------- CLI ----------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -239,16 +252,25 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--exclude", action="append", default=[], help="drop posts containing this (repeatable)")
     ap.add_argument("--month", type=parse_month, metavar="YYYY-MM", help="thread month (default latest)")
     ap.add_argument("--thread", help="thread id, skips the lookup")
+    ap.add_argument("--wanted", action="store_true",
+                    help='only find the newest "Who wants to be hired?" thread, to post yourself in')
     ap.add_argument("--full", action="store_true", help="include the full post text")
     ap.add_argument("--format", choices=["table", "csv", "json"], default="table")
     ap.add_argument("--timeout", type=float, default=TIMEOUT, help=f"seconds per request (default {TIMEOUT})")
     return ap
 
 
-def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
+def main(argv: list[str] | None = None, get_json: GetJson | None = None, today: date | None = None) -> int:
     args = build_parser().parse_args(argv)
     utf8_output()
     get_json = get_json or (lambda url: http_get_json(url, USER_AGENT, args.timeout))
+    if args.wanted:
+        try:
+            print(wanted_text(find_thread(get_json, args.month, WANTED_PREFIX), today or datetime.now(timezone.utc).date()))
+        except FetchError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        return 0
     try:
         queries = list(args.query) + (read_profile_queries(args.profile) if args.profile else [])
         tracked: Tracked = read_tracked(args.targets) if args.targets else (set(), set())

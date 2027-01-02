@@ -101,6 +101,7 @@ Say it in plain words in any agent. The Claude Code plugin adds slash commands f
 | "submit the Ferncroft application" | The form filled in in a separate, empty browser, shown to you, and submitted only after your yes | `/job-outreach:submit` |
 | "connect a browser" | Help connecting one your agent can use, or answers to paste if you'd rather not | `/job-outreach:browser` |
 | "help me prepare for the interview" | A 5-minute brief and a practice round | `/job-outreach:interview` |
+| "help recruiters find me" | What differs between your LinkedIn, GitHub, portfolio and CV, text to paste, and where to be listed | `/job-outreach:profiles` |
 | "review my week" | Reply rates, what's working and what to change | `/job-outreach:review` |
 
 ## Installation

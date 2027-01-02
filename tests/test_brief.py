@@ -333,6 +333,31 @@ def answer(company, answer, status="Sent", role="Dev", link="", reason="why", ne
             "reason": reason, "new_link": new_link}
 
 
+class SecondFollowUpTest(unittest.TestCase):
+    """Only an email straight to a founder gets a second follow-up, and only one."""
+
+    def test_who_gets_one(self):
+        for status, contact, notes, expected in (
+            ("Followed up", "Founder email: Sam Rivera, co-founder, sam@x.example", "", True),
+            ("Followed up", "Sam Rivera and Ada Okafor, co-founders, sam@x.example", "", True),
+            ("Followed up", "Sam Rivera, founder, sam@x.example", "Second follow-up sent 2026-12-20", False),
+            ("Sent", "Founder email: Sam Rivera, sam@x.example", "", False),  # the first follow-up is still to come
+            ("Followed up", "Form only; founder's address: Sam Rivera, co-founder, sam@x.example", "", False),
+            ("Followed up", "Ada Okafor, recruiter, ada@x.example", "", False),
+            ("Followed up", "Sam Rivera, founder, LinkedIn", "", False),
+        ):
+            with self.subTest(contact, status=status, notes=notes):
+                self.assertEqual(brief.second_follow_up({"Status": status, "Contact": contact, "Reply / notes": notes}), expected)
+
+    def test_shown_unless_the_posting_is_gone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "targets.csv").write_text(TARGETS + "Acme,Dev,Followed up,2026-12-20,Founder email: sam@x.example\n", encoding="utf-8")
+            for said, expected in (("still up", True), ("gone", False)):
+                data = brief.build(Path(tmp), date.fromisoformat(TODAY), alive=[answer("Acme", said, "Followed up")])
+                self.assertEqual(data["follow_ups"]["items"][0]["second_follow_up"], expected)
+                self.assertEqual("one second follow-up" in brief.render_text(data, brief.Ui(io.StringIO(), color=False)), expected)
+
+
 class PostingTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

@@ -112,6 +112,34 @@ class ReplyRatesTest(unittest.TestCase):
     def test_period(self):
         self.assertEqual(rr.build_report(self.ROWS, TODAY, since_days=14).sent, 2)
 
+    def test_rejections_are_counted_apart(self):
+        rows = [*self.ROWS, row("G", status="Closed", Sent="2026-12-01", **{"Reply / notes": "offer declined", "Close reason": "user-declined"})]
+        report = rr.build_report(rows, TODAY)
+        self.assertEqual((report.replied, report.rejected), (3, 1))
+        self.assertIn("3 replied (1 of them rejections)", rr.render_text(report, rr.Ui(io.StringIO()), None))
+
+    def sent(self, count, interviews=0, day="2026-12-01"):
+        return [row(str(i), status="Interview" if i < interviews else "Sent", Sent=day) for i in range(count)]
+
+    def test_no_interviews_from_new_applications_says_nothing_yet(self):
+        o = rr.build_report(self.sent(54, day="2026-12-20"), TODAY).outlook
+        self.assertEqual((o.verdict, o.settled, o.needed), ("too early", 0, 65))
+        text = rr.render_text(rr.build_report(self.sent(54, day="2026-12-20"), TODAY), rr.Ui(io.StringIO()), None)
+        self.assertIn("no application is 14 days old yet", text)
+
+    def test_outlook_changes_with_enough_settled_applications(self):
+        for count, interviews, verdict in ((64, 0, "too early"), (65, 0, "low"), (20, 1, "too early"), (20, 3, "usual"),
+                                           (200, 2, "low"), (200, 9, "usual")):
+            with self.subTest(count=count, interviews=interviews):
+                self.assertEqual(rr.build_report(self.sent(count, interviews), TODAY).outlook.verdict, verdict)
+
+    def test_outlook_is_all_time_and_names_rows_without_a_date(self):
+        report = rr.build_report([*self.sent(70), row("X", status="Sent")], TODAY, since_days=7)
+        self.assertEqual((report.sent, report.outlook.settled, report.outlook.no_date, report.outlook.verdict), (0, 70, 1, "low"))
+        text = rr.render_text(report, rr.Ui(io.StringIO()), 7)
+        self.assertIn("Lower than usual", text)
+        self.assertIn("1 sent without a date", text)
+
     def test_recruiter_started_rows_are_shown_apart(self):
         inbound = row("G", status="Replied", Sent="2026-12-10", Contact="Ada, recruiter, email, they wrote first; not verified")
         report = rr.build_report([*self.ROWS, inbound], TODAY)

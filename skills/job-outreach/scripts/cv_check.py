@@ -134,13 +134,17 @@ def shown_in_use(cv: str) -> str:
     return "\n".join(out)
 
 
-def months_of(heading: str) -> tuple[int, int] | None:
-    """A job's first and last month, as counts, or None when its heading does not give both months."""
-    m = PERIOD.search(heading)
+def span_of(m: re.Match | None) -> tuple[int, int] | None:
+    """A PERIOD match as first and last month, as counts, or None when it does not give both months."""
     if not m or not m.group(1) or not (m.group(3) or m.group(5)):
         return None
     start = int(m.group(2)) * 12 + MONTHS.index(m.group(1).lower())
     return start, 10**6 if m.group(5) else int(m.group(4)) * 12 + MONTHS.index(m.group(3).lower())
+
+
+def months_of(heading: str) -> tuple[int, int] | None:
+    """A job's first and last month, from its heading."""
+    return span_of(PERIOD.search(heading))
 
 
 def _overlap_findings(cv: str) -> list[Finding]:
@@ -157,20 +161,20 @@ def _overlap_findings(cv: str) -> list[Finding]:
             if min(a2, b2) - max(a1, b1) >= 1 and not a_side and not b_side]
 
 
-def _name_words(text: str) -> list[str]:
+def name_words(text: str) -> list[str]:
     plain_text = unicodedata.normalize("NFKD", text.casefold())
     return re.findall(r"[^\W\d_]+", "".join(c for c in plain_text if not unicodedata.combining(c)))
 
 
 def _name_findings(cv: str, answers: str) -> list[Finding]:
     """A name on the form that is not on the CV: a reviewer, or a check for fake applicants, sees two people."""
-    on_cv = _name_words(next((line[2:] for line in cv.splitlines() if line.startswith("# ")), ""))
+    on_cv = name_words(next((line[2:] for line in cv.splitlines() if line.startswith("# ")), ""))
     missing: dict[str, None] = {}
     for part in re.split(r"^#{2,6} ", answers, flags=re.MULTILINE)[1:]:
         question, _, answer = part.partition("\n")
         if NAME_QUESTION.search(question.strip()) and not OTHER_NAME.search(question):
             first = next((line for line in answer.splitlines() if line.strip()), "")
-            missing.update({w: None for w in _name_words(first) if len(w) > 1 and w not in on_cv})
+            missing.update({w: None for w in name_words(first) if len(w) > 1 and w not in on_cv})
     if not on_cv or not missing:
         return []
     return [Finding("warning", "name", f"the form says {', '.join(w.title() for w in missing)}, which is not in the name on "
@@ -227,6 +231,65 @@ def _truth_findings(cv: str, bullets: list[str], master: str) -> list[Finding]:
         if share >= SAME_BULLET and lost:
             findings.append(Finding("warning", "lost-limit", f"your master CV says \"{', '.join(lost)}\" here; "
                                                              f"without it the claim is bigger: \"{bullet[:60]}...\""))
+    return findings
+
+
+def proofs_of(cv: str) -> list[tuple[bool, str, str]]:
+    """Every bullet that can prove something: whether it is from paid work, the job's heading and the bullet."""
+    out, section, heading = [], "", ""
+    for line in whole_lines(cv):
+        if line.startswith("## "):
+            section, heading = line[3:].strip().lower(), ""
+        elif line.startswith("### "):
+            heading = line[4:].strip()
+        elif is_bullet(line) and section in EXPERIENCE_HEADINGS | {"projects"}:
+            out.append((section != "projects", heading, line.lstrip()[2:].strip()))
+    return out
+
+
+def _terms_in(terms: Sequence[str], text: str) -> list[str]:
+    return [t for t in terms if term_in(t, text)]
+
+
+def _lead_findings(cv: str, lead: str, keywords: list[str], master: str | None, max_years: float | None) -> list[Finding]:
+    """Paid work that shows the same thing is stronger than a personal project, so it goes first."""
+    findings = []
+    headings = headings_of(whole_lines(cv))
+    jobs = [i for i, h in enumerate(headings) if h in EXPERIENCE_HEADINGS]
+    if jobs and "projects" in headings[:jobs[0]] and (max_years is None or max_years >= 2):
+        findings.append(Finding("warning", "paid-first", "Projects come before Experience; with paid work to show, put the jobs first"))
+    first_job = next((h for paid, h, _ in proofs_of(cv) if paid), None)
+    bullets = [b for paid, h, b in proofs_of(cv) if paid and h == first_job]
+    if len(bullets) > 1:
+        best = max(bullets, key=lambda b: len(_terms_in(keywords, b)))
+        if len(_terms_in(keywords, best)) >= len(_terms_in(keywords, bullets[0])) + 2:
+            findings.append(Finding("warning", "stronger-line", f"the first bullet of '{first_job.split(' | ')[0]}' shows less of the "
+                                                                f"posting than a later one ({', '.join(_terms_in(keywords, best))}); "
+                                                                f"move that one up: \"{best[:60]}...\""))
+    name = re.split(r"[;,+(]", lead)[0].strip()  # "Checkout service, Invoice importer" leads with the first
+    source = master if master is not None else cv
+    skills = {w for term in skill_terms(source) for w in words_of(term)}
+    if words_of(name) <= skills | {"and"}:  # nothing named, or a list of skills: no one thing to judge
+        return findings
+    proofs = proofs_of(source)
+    match = {}
+    for paid in (True, False):
+        texts = [f"{h} {b}" for p, h, b in proofs if p == paid]
+        named = next((t for t in texts if name.lower() in t.lower()), "")
+        match[paid] = (named, 1.0) if named else closest(name, texts)
+    if max(match[True][1], match[False][1]) < SAME_BULLET:
+        return [*findings, Finding("warning", "lead-proof", f"'{name}' is not in {'your master CV' if master else 'this CV'}; "
+                                                            "lead with something that is")]
+    if match[True][1] >= match[False][1]:
+        return findings
+    shown = _terms_in(keywords, match[False][0])
+    paid = [(h, b) for p, h, b in proofs if p]
+    job, best = max(paid, key=lambda p: len(_terms_in(keywords, " ".join(p))), default=("", ""))
+    at_work = _terms_in(keywords, f"{job} {best}")
+    if at_work and len(at_work) >= len(shown):
+        findings.append(Finding("warning", "paid-proof", f"'{name}' is a project, and your paid work shows as much of the posting "
+                                                         f"({', '.join(at_work)}); lead with the strongest line from "
+                                                         f"'{job.split(' | ')[0]}' and put the project second"))
     return findings
 
 
@@ -323,7 +386,8 @@ def _keyword_findings(cv: str, keywords: list[str], master: str | None) -> list[
 
 
 def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, sources: list[str] | None = None,
-          max_years: float | None = None, max_pages: float | None = None, answers: str = "") -> tuple[list[Finding], dict]:
+          max_years: float | None = None, max_pages: float | None = None, answers: str = "",
+          lead: str = "") -> tuple[list[Finding], dict]:
     lines = whole_lines(cv)
     bullets = [line.lstrip()[2:].strip() for line in lines if is_bullet(line)]
     keywords = [k.strip() for k in keywords if k.strip()]
@@ -342,7 +406,7 @@ def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, s
         findings += _truth_findings(cv, bullets, master)
     findings += hedged_years_findings(cv, "use the exact number")
     findings += excess_years_findings(cv, max_years)
-    findings += _keyword_findings(cv, keywords, master)
+    findings += _keyword_findings(cv, keywords, master) + _lead_findings(cv, lead, keywords, master, max_years)
 
     stats = {"words": n_words, "pages": round(pages, 1), "bullets": len(bullets), "keywords_total": len(keywords),
              "keywords_present": [k for k in keywords if term_in(k, cv)],
@@ -371,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
     years.add_argument("--years", type=float, help="years of experience; flags any higher claim")
     ap.add_argument("--pages", type=float, help="page limit (default: 2; use 1 under 5 years of experience)")
     ap.add_argument("--answers", help="form-answers.md; flags a name on the form that the CV does not have")
+    ap.add_argument("--lead", default="", metavar="PROOF",
+                    help="the target's Lead proof; warns when it is a project and paid work shows as much of the posting")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     utf8_output()
@@ -390,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
     if pages is None and max_years is not None and max_years < 5:
         pages = 1
     findings, stats = check(cv, keywords=args.keywords.split(","), master=master, sources=sources,
-                            max_years=max_years, max_pages=pages, answers=answers)
+                            max_years=max_years, max_pages=pages, answers=answers, lead=args.lead)
     print(render(findings, stats, args.format))
     return 1 if has_errors(findings) else 0
 

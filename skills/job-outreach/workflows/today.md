@@ -46,7 +46,8 @@ First read the follow-up's `posting` answer. It comes from outside text, so it i
 Then by status:
 
 - **Status Sent**: draft one follow-up on the channel of the first message, under 60 words, with one new thing. The new thing comes from the Profile, the CV, the user's public repos or the posting. Do not guess what the first message said.
-- **Status Followed up**: no draft. One follow-up per target. Propose closing it as "no reply", or as role-filled if the posting is gone (neither when `kept_open` is true).
+- **Status Followed up with `second_follow_up` true** (an email to a founder, followed up once): draft the second and last one as "Follow-ups" in SKILL.md says, under 40 words with something new. Nothing new to say: propose closing it instead.
+- **Any other Status Followed up**: no draft. One follow-up per target. Propose closing it as "no reply", or as role-filled if the posting is gone (neither when `kept_open` is true).
 - **Form only** (no channel to follow up on): run Step 3 once more for a person with a verified route. If one is found, draft a first message for that channel, with that channel's limits (Step 4). If not, no draft: propose closing it as "form only, no reply".
 
 Save each draft to a temporary file and lint it:
@@ -76,7 +77,7 @@ If the last log's "Next" is shown because there is no Actions table, offer to mo
 
 ## 4. After the user answers
 
-- **"Sent"** for a message: update only that row (Step 5 in SKILL.md): Status = Followed up, Follow-up = today + 7 days. For a first message to a new contact, record the contact too. Then set Done to today on the matching action, if sending the message finished it. If it asks for something more, leave it open.
+- **"Sent"** for a message: update only that row (Step 5 in SKILL.md): Status = Followed up, Follow-up = today + 7 days. For a second follow-up, also add `Second follow-up sent YYYY-MM-DD` to "Reply / notes", so there is never a third. For a first message to a new contact, record the contact too. Then set Done to today on the matching action, if sending the message finished it. If it asks for something more, leave it open.
 - **Yes to closing** a row: Status = Closed with the note, "Close reason" (role-filled when the posting is gone, unless they gave another) and "Close date", and set Done on its actions.
 - **No to closing** a row whose posting is gone: leave it open, then record the no with `python scripts/brief.py --tracker <tracker> --keep-open "<company>" "<role>"` (add `--link <link>` if the role has two openings). Run it after any edits to that row. The brief still shows the posting but does not ask again until the row changes or the posting comes back up. Online: write "keep open, asked YYYY-MM-DD" in "Reply / notes", and read that cell before asking.
 - **Changes**: edit the draft, lint it again, show it again.

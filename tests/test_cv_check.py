@@ -58,6 +58,42 @@ class TruthTest(unittest.TestCase):
         self.assertNotIn(("warning", "lost-limit"), rules(master, master=master)[0])
 
 
+class LeadTest(unittest.TestCase):
+    """Paid work goes before a personal project that shows the same thing."""
+
+    MASTER = EXAMPLE.replace("## Skills", "## Projects\n\n- **Queue Lab:** a job queue in Go and PostgreSQL.\n"
+                                          "- **Map Tiles:** a tile server in Rust.\n\n## Skills")
+
+    def found(self, lead, keywords, cv=EXAMPLE, **kw):
+        return {f.rule: f.detail for f in cv_check.check(cv, master=self.MASTER, keywords=keywords, lead=lead, **kw)[0]
+                if f.rule in ("paid-proof", "paid-first", "stronger-line", "lead-proof")}
+
+    def test_a_project_that_paid_work_can_replace(self):
+        found = self.found("Queue Lab; Checkout service", ["PostgreSQL"])
+        self.assertEqual(set(found), {"paid-proof"})
+        self.assertIn("Backend Engineer", found["paid-proof"])
+
+    def test_a_project_that_shows_more_may_lead(self):
+        self.assertEqual(self.found("Queue Lab", ["Go", "PostgreSQL"]), {})
+        self.assertEqual(self.found("Map Tiles", ["Rust"]), {})
+
+    def test_paid_work_or_no_lead_says_nothing(self):
+        for lead in ("Checkout service", "Paylane invoicing", "checkout service, Queue Lab", "Python and PostgreSQL", ""):
+            with self.subTest(lead):
+                self.assertEqual(self.found(lead, ["PostgreSQL"]), {})
+
+    def test_a_lead_that_is_not_in_the_cv(self):
+        self.assertEqual(set(self.found("Weather balloon", ["PostgreSQL"])), {"lead-proof"})
+
+    def test_projects_before_experience(self):
+        early = EXAMPLE.replace("## Experience", "## Projects\n\n- **Queue Lab:** a job queue.\n\n## Experience")
+        self.assertEqual(set(self.found("", [], cv=early, max_years=3)), {"paid-first"})
+        self.assertEqual(self.found("", [], cv=early, max_years=1), {})
+
+    def test_a_later_bullet_that_shows_more(self):
+        self.assertEqual(set(self.found("", ["Docker", "AWS", "ECS"])), {"stronger-line"})
+
+
 class ReviewerDoubtTest(unittest.TestCase):
     """What makes a reviewer, or a check for fake applicants, stop: names, dates and skills that do not add up."""
 

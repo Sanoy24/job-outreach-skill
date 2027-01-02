@@ -99,4 +99,4 @@ Show the need with its source, the person, the message and the tracker change to
 | Link | the need's source |
 | Reply / notes | `Pitch: no posting; need seen <date>` |
 
-The user sends the message. Only when they say they did, set Status, Sent and Follow-up as Step 5 in SKILL.md says. One follow-up, as for any target.
+The user sends the message. Only when they say they did, set Status, Sent and Follow-up as Step 5 in SKILL.md says. Follow-ups as "Follow-ups" in SKILL.md says.

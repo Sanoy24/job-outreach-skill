@@ -73,11 +73,12 @@ Start from the master and change only what is listed here:
 Save it and run this skill's CV checker:
 
 ```
-python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> (--profile <tracker>/profile.md | --years N)
+python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> --lead "<the target's Lead proof>" (--profile <tracker>/profile.md | --years N)
 ```
 
-With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. Never take a keyword off the list to clear an error: add it where it is true, or tell the user it was left out and why. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Three warnings are about doubts a reader would have:
+With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. Never take a keyword off the list to clear an error: add it where it is true, or tell the user it was left out and why. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. These warnings are about what a reader sees first, and the doubts they would have:
 
+- `paid-proof`, `paid-first`, `stronger-line`: a personal project, a section or a weaker bullet stands before paid work that shows as much of the posting. Put the paid work first, and update Lead proof in the tracker to match. Keep the order only with a reason, such as a project about their own product.
 - `only-listed`: a must-have is in Skills but no bullet shows it in use. Bring in the master line that does, if there is one. If not, leave it listed and tell the user.
 - `overlap`: two jobs cover the same months. If both are true, say what kind of work the second was ("client project", "part-time"), from the master or the user. Never move a date.
 - `name` (after step 6, with `--answers`): the form has a name the CV does not. Use one full name on the CV, the form and LinkedIn.

@@ -216,5 +216,26 @@ class MainTest(unittest.TestCase):
         self.assertIn("no queries", err)
 
 
+class WantedTest(unittest.TestCase):
+    """The thread where job seekers post themselves."""
+
+    def text(self, today):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = hn.main(["--wanted"], get_json=fake_api, today=today)
+        return code, out.getvalue()
+
+    def test_this_months_thread_and_one_that_is_not_up_yet(self):
+        code, text = self.text(date(2026, 12, 9))
+        self.assertEqual(code, 0)
+        self.assertIn("item?id=300\nUp since 2026-12-01", text)
+        self.assertIn("not up yet", self.text(date(2027, 1, 2))[1])
+
+    def test_no_thread_is_an_error(self):
+        with redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(hn.main(["--wanted"], get_json=lambda url: {"hits": []}), 1)
+        self.assertIn("Who wants to be hired?", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

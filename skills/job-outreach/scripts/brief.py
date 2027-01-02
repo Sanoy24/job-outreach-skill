@@ -38,6 +38,7 @@ from tracker import (
     REOPENABLE,
     close_reason,
     company_key,
+    contact_channel,
     normalize,
     parse_day,
     read_actions,
@@ -66,6 +67,8 @@ _COUNT = rf"(?:\d{{1,2}}|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
 YEARS_ASKED = re.compile(rf"(?<![\d.])({_COUNT})\s*(\+|plus\b)?(?:\s*(?:-|\u2013|\u2014|to\b)\s*{_COUNT}\s*\+?)?"
                          r"\s*(?:years?|yrs?)\b", re.IGNORECASE)
 REQUIREMENT = re.compile(r"\bexperience\b|\brequir|\bminimum\b|\bat least\b", re.IGNORECASE)
+FOUNDER = re.compile(r"\b(?:co-?)?founders?\b", re.IGNORECASE)
+SECOND_SENT = re.compile(r"\bsecond follow-?up sent\b", re.IGNORECASE)  # in the notes, as SKILL.md Step 5 writes it
 KEPT = "kept_open.csv"  # in the tracker folder: your no to closing an application whose posting is gone
 KEPT_COLUMNS = ["Company", "Role", "Link", "Row", "Said on"]
 
@@ -85,6 +88,14 @@ def _oldest_first(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda i: i["due"] or "9999")
 
 
+def second_follow_up(row: dict[str, str]) -> bool:
+    """One more follow-up is allowed: an email straight to a founder, followed up once and not twice."""
+    contact = row.get("Contact", "")
+    to_founder = contact_channel(contact) == "founder email" or (
+        contact_channel(contact) == "email" and bool(FOUNDER.search(contact)))
+    return row["Status"].lower() == "followed up" and to_founder and not SECOND_SENT.search(row.get("Reply / notes", ""))
+
+
 def follow_ups(rows: list[dict[str, str]], today: date) -> list[dict]:
     items = []
     for row in rows:
@@ -93,7 +104,7 @@ def follow_ups(rows: list[dict[str, str]], today: date) -> list[dict]:
             items.append(_item(f"{row['Company']}: {row['Role']}", "follow up", due, today,
                                company=_flat(row["Company"]), role=_flat(row["Role"]),
                                status=_flat(row["Status"]), link=_flat(row.get("Link", "")), actions=[],
-                               posting="", posting_reason="", new_link="", suggestion=""))
+                               second_follow_up=second_follow_up(row), posting="", posting_reason="", new_link="", suggestion=""))
     return _oldest_first(items)
 
 
@@ -203,6 +214,7 @@ def mark_postings(due: list[dict], alive: Sequence[dict[str, str]],
             if answer["answer"] == GONE:
                 item["kept_open"] = _application(item) in kept
                 item["suggestion"] = _suggestion(item["status"], item["kept_open"])
+                item["second_follow_up"] = False  # never chase a role that is gone
 
 
 def taken_down(shown: list[dict], alive: Sequence[dict[str, str]], today: date,
@@ -546,6 +558,8 @@ def render_text(brief: dict, ui: Ui) -> str:
             room = max(20, width - display_width(tail) - 4)
             out.append(f"  {truncate(item['text'], room, ui.unicode)}  {ui.style(tail, 'grey')}")
             out += _posting_lines(item, width, ui)
+            if item.get("second_follow_up"):
+                out.append("    founder email: one second follow-up, then close it")
             if item.get("actions"):
                 also = "; ".join(a["text"] for a in item["actions"])
                 out.append(f"    {truncate('to-do: ' + also, width - 4, ui.unicode)}")

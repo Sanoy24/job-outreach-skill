@@ -14,12 +14,15 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
 
    Rows whose Contact says "they wrote first" (a recruiter started them), and Replied or Interview rows with no Sent date, are listed apart by the script and are in none of its counts except follow-ups due. By hand, do the same.
 
+   The script also says whether the number of interviews means anything yet, always over all time: "too early to judge", "lower than usual" or "in the usual range". Only applications sent 14 or more days ago count, because younger ones have hardly had time for an answer. The usual range (3.5 to 6 in 100) comes from [people who track their search in one app](https://huntr.co/research/job-search-trends-q2-2026), mostly in North America, so call it rough.
+
    Count only what is in the tracker. If a number cannot be worked out from the data, say so instead of estimating.
 2. Report:
    - **Funnel**: targets found, closed at the gate, sent, followed up, replied, interviews.
    - **Reply rate** by segment, by lead proof point and by contact channel (form only, founder email, email, LinkedIn, warm intro). Show the counts next to each rate, for example "1 of 4". Give a percentage only for 10 or more sent; under that, say there are too few to compare.
    - **Founder emails against form only**, once any founder email was sent: the two rates side by side. The script prints this line, and says "too few to judge" until both have 10 sent. Above that, still add that it is not proof: these companies were smaller, newer and picked by hand.
-   - **Timing and eligibility**: replies by how long after posting the application went out, and by whether the location was confirmed first. The script prints both tables. These show what to change next week: newer postings, or asking before applying. A reply that was a rejection counts as a reply here, so say how many of them were.
+   - **Timing and eligibility**: replies by how long after posting the application went out, and by whether the location was confirmed first. The script prints both tables. These show what to change next week: newer postings, or asking before applying. A reply that was a rejection counts as a reply here, so say how many of them were (`rejected` in the JSON).
+   - **Is it working?** The verdict above, first and in one line. "Too early": say so plainly, and do not recommend changing the CV, the roles or the proof points because nothing has come yet. "Lower than usual": look first at which jobs were picked (age, location, level), then at the top of the CV. Applying to several kinds of role is fine; never call it a problem by itself.
    - **Gate failures**: how many and the most common reasons.
    - **Overdue**: follow-ups past their date.
    - **What the CVs keep missing**, with a local tracker and three or more judged applications: `python scripts/cv_review.py gaps <tracker>/applications` (`workflows/judge.md`). At most three terms, and ask whether any is true and only missing from the master CV.

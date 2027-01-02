@@ -45,6 +45,7 @@ Offer only the way that fits the agent you are running in. If you are not sure w
 | Claude app | If this chat has no browser tool, use the paste-ready route |
 
 - `--isolated` keeps the browser's profile in memory and saves none of it. It starts signed out everywhere, and cookies and logins are gone when it closes.
+- Two safer settings to offer with it: add `--no-webmcp`, so pages cannot hand the agent their own tools, and block the tool `browser_run_code_unsafe` in the agent's permission settings, since it can reach files outside the open folder.
 - Playwright needs Node.js 20 or newer. It opens its own visible browser window.
 - If Playwright is already set up without `--isolated`, offer to add the flag to that entry rather than adding a second one.
 - These commands change the user's setup. Show the command and run it only after they agree. What has to be typed into the agent itself, such as `/chrome`, the user types.

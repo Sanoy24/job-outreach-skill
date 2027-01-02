@@ -107,6 +107,48 @@ class AnswerTest(unittest.TestCase):
             self.assertFalse(flagged(label), label)
 
 
+class ScreeningTest(unittest.TestCase):
+    def about(self, label, kind="choice"):
+        found = form_fields.screening(Form("", "", [Field(label, kind, True)]))
+        return found[0]["about"] if found else ""
+
+    def test_questions_that_can_reject(self):
+        for label, kind, about in (
+            ("Will you now or in the future require visa sponsorship?", "yes/no", "work permit"),
+            ("Are you legally eligible to work in the country you apply in?", "yes/no", "work permit"),
+            ("Where are you currently based?", "text", "location"), ("Which city/country are you located?", "long text", "location"),
+            ("Ready to move to Paris?", "yes/no", "office or move"), ("How many years of experience do you have with Go?", "text", "years"),
+            ("Are you able to work during our core hours (10 am to 2 pm)?", "yes/no", "time zone"),
+            ("What are your salary expectations?", "long text", "pay"), ("How soon can you start?", "choice", "start date"),
+            ("Do you have experience with Swift?", "yes/no", "skill"), ("What is your level of English?", "choice", "skill"),
+            ("Are you over the age of 18?", "yes/no", "a yes or no"),
+        ):
+            with self.subTest(label):
+                self.assertEqual(self.about(label, kind), about)
+
+    def test_other_questions_are_left_alone(self):
+        for label, kind in (("Phone Number (include country code)", "text"), ("Gender", "choice"), ("Full name", "text"),
+                            ("How did you hear about us?", "choice"), ("Do you have any relatives working here?", "yes/no"),
+                            ("Do you consent to our privacy policy?", "yes/no"), ("Resume", "file"), ("Your country site", "note"),
+                            ("Describe your years of experience in Python", "long text")):
+            with self.subTest(label):
+                self.assertEqual(self.about(label, kind), "")
+
+    def test_answers_to_write(self):
+        form = Form("", "", [Field("Why us?", "text", True), Field("Describe your experience with Linux", "long text", True),
+                             Field("Cover letter", "long text", True), Field("LinkedIn Profile", "long text", False),
+                             Field("Anything else we should know?", "long text", False), Field("Salary expectations", "long text", True),
+                             Field("Name", "text", True)])
+        self.assertEqual(form_fields.own_words(form), ["Why us?", "Describe your experience with Linux"])
+
+    def test_the_report_names_them(self):
+        form = Form("Ashby", "Dev", [Field("Do you need a visa?", "yes/no", True), Field("Why us?", "long text", True)])
+        text = form_fields.report(form, form_fields.Ui(io.StringIO()))
+        self.assertIn("work permit: Do you need a visa?", text)
+        self.assertIn("starting from your own words", text)
+        self.assertNotIn("Can be set to reject", form_fields.report(Form("", "", [Field("Name", "text", True)]), form_fields.Ui(io.StringIO())))
+
+
 class MainTest(unittest.TestCase):
     def run_main(self, args, get_json):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:

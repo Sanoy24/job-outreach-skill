@@ -133,6 +133,7 @@ The scripts need Python 3.10+ where the agent runs commands. The rest of the ski
 | [How it works](docs/how-it-works.md) | The pipeline, finding the right person, and where your data lives |
 | [CVs, cover letters and receipts](docs/cv-and-cover-letters.md) | What gets checked, and the research behind the format |
 | [Script reference](docs/scripts.md) | Every script, its options and example output |
+| [How application screening works](docs/how-screening-works.md) | What Ashby, Greenhouse and HireVue say they check, and what the skill does about it |
 | [Examples](skills/job-outreach/examples) | A target card, a CV and a cover letter |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 

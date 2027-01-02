@@ -58,6 +58,36 @@ class TruthTest(unittest.TestCase):
         self.assertNotIn(("warning", "lost-limit"), rules(master, master=master)[0])
 
 
+class ReviewerDoubtTest(unittest.TestCase):
+    """What makes a reviewer, or a check for fake applicants, stop: names, dates and skills that do not add up."""
+
+    def details(self, cv, rule, **kw):
+        return [f.detail for f in cv_check.check(cv, **kw)[0] if f.rule == rule]
+
+    def test_a_name_on_the_form_that_the_cv_does_not_have(self):
+        answers = "## First Name\nSam\n\n## Last Name / Surname\nOtieno\n\n## Company name\nPaylane\n\n## Preferred name\nSammy\n"
+        self.assertEqual(len(self.details(EXAMPLE, "name", answers=answers)), 1)
+        self.assertIn("Otieno", self.details(EXAMPLE, "name", answers=answers)[0])
+        for same in ("## Full name\nsam rivera\n", "## What is your legal first and last name?\n\nSam Rivera\n", "## Why us?\nOtieno\n", ""):
+            self.assertEqual(self.details(EXAMPLE, "name", answers=same), [])
+        self.assertEqual(self.details(EXAMPLE.replace("# Sam Rivera", "# S\u00e1m Rivera"), "name", answers="## Name\nSam Rivera\n"), [])
+
+    def test_two_jobs_over_the_same_months(self):
+        self.assertEqual(self.details(EXAMPLE, "overlap"), [])
+        both = EXAMPLE.replace("Jan 2023 \u2013 Dec 2023", "Jan 2023 \u2013 Jun 2024")
+        self.assertEqual(len(self.details(both, "overlap")), 1)
+        self.assertEqual(self.details(both.replace("### Junior Developer", "### Junior Developer (part-time)"), "overlap"), [])
+        self.assertEqual(self.details(EXAMPLE.replace("Jan 2023 \u2013 Dec 2023", "Jan 2023 \u2013 Jan 2024"), "overlap"), [])
+
+    def test_a_skill_that_is_only_listed(self):
+        self.assertEqual(self.details(EXAMPLE, "only-listed", keywords=["Python", "AWS"]), [])
+        found = self.details(EXAMPLE, "only-listed", keywords=["Redis", "Kubernetes"])
+        self.assertEqual(len(found), 1)  # Kubernetes is a gap, reported as one
+        self.assertIn("Redis", found[0])
+        cv = EXAMPLE.replace("- Containerized 6 services with Docker and moved them to AWS ECS and RDS.\n", "")
+        self.assertIn("bring that one in", self.details(cv, "only-listed", keywords=["Docker"], master=EXAMPLE)[0])
+
+
 class LayoutTest(unittest.TestCase):
     def test_missing_contact_and_sections(self):
         found, _ = rules("# Sam\n\n## Summary\n\nText.\n")

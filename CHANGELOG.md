@@ -4,6 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- [How application screening works](docs/how-screening-works.md): what Ashby, Greenhouse, Workable and HireVue say they check, with sources.
+- Ask before applying: when it is unclear whether a company can hire you, or a truthful form answer may rule you out, the next step is a short question to the recruiter or manager, with a date to stop waiting.
+- `form_fields.py` lists the questions a company can set to reject on, and the ones that need a written answer.
+- Your words first: before a letter or a long answer, you are asked up to three short questions. You can skip them.
+- CV check: warnings for a must-have skill that is only listed, for two jobs over the same months and, with `--answers`, for a name on the form that is not on the CV.
+- Reply rates by how soon after posting you applied, and by whether the job was confirmed open to you.
+- Interview prep covers recorded and AI interviews.
+
+### Changed
+- Shortlist: a job posted over 14 days ago is marked late, and a Ready job with nobody looked up asks for a person first.
+- Searches start with the last week's postings.
+- Before a form is filled in, you are asked to turn off a VPN.
+
 ## [3.9.1] - 2027-01-02
 
 ### Changed

@@ -10,12 +10,14 @@ Input: an optional focus (a role, location or segment). If none is given, use th
    - If the Profile lists HN "Who is hiring" queries, run this skill's HN helper script with them and `--targets`, adding the focus as an extra `--query`.
    - Then the other sources in "Finding targets".
 
+   Start with the last week (`--since 7`) and widen to 30 days only when that gives too few. Say which window the results come from.
+
    Confirm every posting on the live job board, not an aggregator copy.
 3. Run each new posting through Step 1, the eligibility gate. Postings from other sources go through `scripts/eligibility.py` too. Stop after 10 postings checked, counting the ones that turn out closed or failing. Say how many more leads are left, and how many the checker dropped as not open to the user.
    - If a source needs the user's login (for example YC's Work at a Startup), say so, give the link, and continue with public sources.
-4. Show the results as one table: Company, Role, Link, Eligibility (pass or fail with the reason), Real? (the radar's verdict and reason, when it ran), Segment. Passes first, fresh before aging.
+4. Show the results as one table: Company, Role, Link, Eligibility (pass or fail with the reason), Real? (the radar's verdict and reason, when it ran), Segment. Passes first, newest first. Write the age next to the verdict, and "late" past 14 days.
 5. Add the rows to the Targets table: passes as To research, gate fails as Closed with the reason in notes, so later searches skip them. Likely ghosts go in as Closed with "likely ghost:" and the radar's reason, unless the user wants them. Do not add postings that were already gone (404 or closed). List those in one line. Put the radar's verdict and reason in the Ghost check column. If an older tracker does not have that column, add it at the end, after asking. Say what was written.
-6. Name the best one or two passing targets and why, and ask which to take through steps 2 to 4. The aim is a few good applications, not many.
+6. Name the best one or two passing targets and why, and ask which to take through steps 2 to 4. Prefer a recent posting with a confirmed location and a person to write to over an old one with a form only. The aim is a few good applications, not many.
 
 ## Adding companies from a sweep
 

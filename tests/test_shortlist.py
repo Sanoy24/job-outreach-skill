@@ -56,6 +56,22 @@ class ChecksTest(unittest.TestCase):
                 self.assertEqual(sl.judge(row(**cells), TODAY).next, expected)
 
 
+    def test_an_unclear_answer_is_asked_before_applying(self):
+        pick = sl.judge(row(status="Ready", Eligibility="? hiring countries not stated"), TODAY)
+        self.assertEqual(pick.next, "ask if they can hire you, before applying")
+
+    def test_a_ready_job_with_nobody_looked_up_needs_a_person_first(self):
+        self.assertEqual(sl.judge(row(status="Ready", Contact=""), TODAY).next, "find who to contact")
+
+    def test_late(self):
+        for posted, late in (("2026-12-10", False), ("2026-12-09", True), ("2026-08-01", False), ("", False)):
+            with self.subTest(posted):  # 2026-08-01 is already "aging", which says more
+                self.assertEqual(sl.judge(row(Posted=posted), TODAY).late, late)
+        pick = sl.judge(row(status="Ready", Contact="Form only", Posted="2026-12-01"), TODAY)
+        self.assertTrue(pick.next.startswith("apply, but look once more"))
+        self.assertEqual((pick.real.status, pick.real.text.endswith(", late")), ("warn", True))
+
+
 class ShortlistTest(unittest.TestCase):
     def test_order_and_what_is_left_out(self):
         rows = [row("Unknown", Contact="", Eligibility=""), row("Older", Posted="2026-12-01"), row("Newer"),
@@ -82,6 +98,16 @@ class ReplyRatesTest(unittest.TestCase):
         report = rr.build_report(self.ROWS, TODAY)
         self.assertEqual([(r.name, r.replied, r.sent, r.waiting) for r in report.segments], [("Fintech", 1, 3, 1), ("AI", 1, 1, 0)])
         self.assertEqual({r.name: r.sent for r in report.channels}, {"LinkedIn": 2, "email": 1, "form only": 1})
+
+    def test_timing_and_eligibility(self):
+        rows = [row("A", status="Sent", Sent="2026-12-23"), row("B", status="Sent", Sent="2026-12-24", Posted="2026-12-10"),
+                row("C", status="Replied", Sent="2026-12-24", Posted="2026-12-09", Eligibility="? not stated"),
+                row("D", status="Sent", Sent="2026-12-24", Posted="", Eligibility="\u2717 US only")]
+        report = rr.build_report(rows, TODAY)
+        self.assertEqual({r.name: (r.replied, r.sent) for r in report.timing},
+                         {"within 3 days": (0, 1), "4 to 14 days": (0, 1), "over 14 days": (1, 1), "dates not known": (0, 1)})
+        self.assertEqual({r.name: r.sent for r in report.eligibility},
+                         {"confirmed open to you": 2, "not confirmed": 1, "not open to you": 1})
 
     def test_period(self):
         self.assertEqual(rr.build_report(self.ROWS, TODAY, since_days=14).sent, 2)

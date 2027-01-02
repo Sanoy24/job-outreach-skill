@@ -1,4 +1,4 @@
-"""Work out reply rates from the Targets table: by segment, proof point and channel."""
+"""Work out reply rates from the Targets table: by segment, proof point, channel, timing and eligibility."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shortlist import LATE_DAYS, check_open
 from tracker import APPLIED, contact_channel, parse_day, read_rows
 from ui import Cell, Ui, utf8_output
 
@@ -22,6 +23,7 @@ REPLY = re.compile(r"\brepl(?:y|ied)\b|\breject(?:ed|ion)\b|\bdeclined\b|\binter
 INTERVIEW = re.compile(r"\binterview(?:ed|s)?\b", re.IGNORECASE)
 NO_INTERVIEW = re.compile(r"\b(?:no|without|before|not)\s+(?:an?\s+|any\s+|the\s+)?interview(?:ed|s)?\b", re.IGNORECASE)
 INBOUND = re.compile(r"\bthey wrote first\b", re.IGNORECASE)  # in Contact, as workflows/recruiter.md writes it
+EARLY_DAYS = 3
 ENOUGH = 10  # fewer sent than this and one reply swings the rate too far to compare
 
 
@@ -48,6 +50,8 @@ class Report:
     segments: list[Rate]
     proofs: list[Rate]
     channels: list[Rate]
+    timing: list[Rate]  # days from posting to sending
+    eligibility: list[Rate]
     inbound: list[str]  # rows the other side started, in none of the numbers above but overdue
 
 
@@ -86,6 +90,22 @@ def rates(rows: list[dict[str, str]], name_of: Callable[[dict[str, str]], str]) 
     return sorted(groups.values(), key=lambda r: (-r.sent, r.name.casefold()))
 
 
+def timing(row: dict[str, str]) -> str:
+    """How long after the posting went up the application was sent."""
+    posted, sent = parse_day(row.get("Posted", "")), parse_day(row.get("Sent", ""))
+    if not posted or not sent or sent < posted:
+        return "dates not known"
+    days = (sent - posted).days
+    if days <= EARLY_DAYS:
+        return f"within {EARLY_DAYS} days"
+    return f"{EARLY_DAYS + 1} to {LATE_DAYS} days" if days <= LATE_DAYS else f"over {LATE_DAYS} days"
+
+
+def eligibility(row: dict[str, str]) -> str:
+    return {"ok": "confirmed open to you", "no": "not open to you"}.get(check_open(row.get("Eligibility", "")).status,
+                                                                        "not confirmed")
+
+
 def build_report(rows: list[dict[str, str]], today: date, since_days: int | None = None) -> Report:
     own = [row for row in rows if not wrote_first(row)]
     inbound = [row for row in rows if wrote_first(row)]
@@ -103,6 +123,8 @@ def build_report(rows: list[dict[str, str]], today: date, since_days: int | None
         segments=rates(sent, lambda row: row.get("Segment", "")),
         proofs=rates(sent, lambda row: row.get("Lead proof", "")),
         channels=rates(sent, lambda row: contact_channel(row.get("Contact", ""))),
+        timing=rates(sent, timing),
+        eligibility=rates(sent, eligibility),
         inbound=[f"{row['Company']}: {row['Role']} ({row['Status']})" for row in inbound],
     )
 
@@ -143,17 +165,19 @@ def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
                 *(f"  {line}" for line in report.inbound)]
     if not report.sent:
         return "\n".join([*out, "", "Nothing sent in this period, so there are no rates yet."])
-    for title, group in (("Segment", report.segments), ("Lead proof", report.proofs), ("Channel", report.channels)):
+    groups = (("Segment", report.segments), ("Lead proof", report.proofs), ("Channel", report.channels),
+              ("Sent after posting", report.timing), ("Eligibility", report.eligibility))
+    for title, group in groups:
         out += ["", _rate_table(title, group, ui)]
     if line := founder_line(report.channels):
         out += ["", line]
-    if any(r.sent < ENOUGH for r in (*report.segments, *report.proofs, *report.channels)):
+    if any(r.sent < ENOUGH for _, group in groups for r in group):
         out += ["", ui.hint(f"no percentage under {ENOUGH} sent: one reply would swing it too far")]
     return "\n".join(out)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Reply rates by segment, proof point and channel, from the Targets table.")
+    ap = argparse.ArgumentParser(description="Reply rates by segment, proof point, channel, timing and eligibility, from the Targets table.")
     ap.add_argument("--targets", required=True, help="targets.csv")
     ap.add_argument("--since", type=int, metavar="DAYS", help="only messages sent in the last DAYS days (default: all)")
     ap.add_argument("--today", help=argparse.SUPPRESS)  # YYYY-MM-DD, for tests

@@ -21,6 +21,8 @@ PASSES = re.compile(r"✓|\bpass|\beligible\b|\bopen to\b", re.IGNORECASE)
 GHOST = re.compile(r"✗|\bghost\b|\bevergreen\b", re.IGNORECASE)
 AGING = re.compile(r"^\s*!|\baging\b|\brepost", re.IGNORECASE)
 FORM_ONLY = "form only"
+NOT_CHECKED = "not checked"
+LATE_DAYS = 14  # a rule of thumb: by then the first applicants have usually been read
 PROBLEMS = {"ok": 0, "warn": 1, "unclear": 1, "no": 2}
 
 
@@ -41,6 +43,7 @@ class Pick:
     way_in: Check
     proof: str
     posted: str
+    late: bool  # real, but posted over LATE_DAYS ago
     next: str
 
     @property
@@ -60,7 +63,7 @@ def _short(text: str) -> str:
 
 def check_open(eligibility: str) -> Check:
     if not eligibility:
-        return Check("unclear", "not checked")
+        return Check("unclear", NOT_CHECKED)
     for status, pattern, fallback in (("no", FAILS, "no"), ("unclear", UNCLEAR, "unclear"), ("ok", PASSES, "yes")):
         if pattern.search(eligibility):
             return Check(status, _short(eligibility) or fallback)
@@ -84,6 +87,11 @@ def check_real(row: dict[str, str], today: date) -> Check:
     return Check(ghost_radar.MARK[now.verdict], now.reason)
 
 
+def is_late(posted: str, today: date) -> bool:
+    day = parse_day(posted)
+    return day is not None and (today - day).days > LATE_DAYS
+
+
 def check_way_in(contact: str) -> Check:
     channel = contact_channel(contact)
     if not channel:
@@ -94,15 +102,17 @@ def check_way_in(contact: str) -> Check:
     return Check("ok", ", ".join(who[:2]) or contact)  # name and title; the address is in the tracker
 
 
-def next_step(ready: bool, open_to_you: Check, real: Check, way_in: Check, proof: str) -> str:
+def next_step(ready: bool, open_to_you: Check, real: Check, way_in: Check, proof: str, late: bool = False) -> str:
     if open_to_you.status == "unclear":
-        return "check it is open to you"
+        return "check it is open to you" if open_to_you.text == NOT_CHECKED else "ask if they can hire you, before applying"
     if real.status != "ok":
         return "check it is still open"
-    if ready:
-        return "apply" if way_in.text == FORM_ONLY else "apply, then send"
     if way_in.status == "unclear":
         return "find who to contact"
+    if ready and way_in.text == FORM_ONLY:
+        return "apply, but look once more for a person: it is late" if late else "apply"
+    if ready:
+        return "apply, then send"
     return "draft it" if proof else "pick a proof point"
 
 
@@ -110,8 +120,12 @@ def judge(row: dict[str, str], today: date) -> Pick:
     ready = row["Status"].lower() == "ready"
     open_to_you, real = check_open(row.get("Eligibility", "")), check_real(row, today)
     way_in, proof = check_way_in(row.get("Contact", "")), row.get("Lead proof", "")
+    late = real.status == "ok" and is_late(row.get("Posted", ""), today)
+    step = next_step(ready, open_to_you, real, way_in, proof, late)
+    if late:
+        real = Check("warn", f"{real.text}, late")
     return Pick(row["Company"], row["Role"], row.get("Link", ""), ready, open_to_you, real, way_in, proof,
-                row.get("Posted", ""), next_step(ready, open_to_you, real, way_in, proof))
+                row.get("Posted", ""), late, step)
 
 
 def _rank(pick: Pick) -> tuple[bool, int, int]:

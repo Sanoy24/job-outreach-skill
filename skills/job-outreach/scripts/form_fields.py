@@ -1,4 +1,4 @@
-"""List what an application form asks for, and say whether it wants a cover letter."""
+"""List what an application form asks for: a cover letter, questions that can screen out, and long answers."""
 
 from __future__ import annotations
 
@@ -29,6 +29,35 @@ COVER = re.compile(r"\bcover(?:ing)?[ _-]?letter\b|\bmotivation(?:al)?[ _-]lette
 NO_AI = re.compile(r"\b(?:do not|don['’]t|must not|avoid|refrain from)\s+(?:use|using|rely|relying)\b[^.]{0,40}\b(?:AI|ChatGPT|LLMs?)\b"
                    r"|\b(?:AI|ChatGPT)\b[^.]{0,80}\b(?:disqualif\w+|rejected|not (?:be )?(?:accepted|allowed|considered))"
                    r"|\b(?:my|your) own words\b", re.IGNORECASE)
+# Questions an employer can set to reject on, by what they ask about. First match wins.
+SCREENS = {about: re.compile("|".join(patterns), re.IGNORECASE) for about, patterns in {
+    "work permit": (r"\bauthori[sz]\w*\b.{0,40}\bwork\b", r"\bright to work\b", r"\bsponsor\w*", r"\bvisas?\b",
+                    r"\bwork(?:ing)? permit\b", r"\b(?:eligible|permitted|allowed|legally able) to work\b",
+                    r"\bcitizen\w*", r"\bnationality\b"),
+    "office or move": (r"\brelocat\w+", r"\bon[- ]?site\b", r"\bin[- ](?:the )?office\b", r"\bin[- ]person\b", r"\bhybrid\b",
+                       r"\bcommut\w+", r"\b(?:ready|willing|able|happy) to move\b"),
+    "time zone": (r"\btime ?zones?\b", r"\b(?:working|core) hours\b", r"\boverlap\w*\b.{0,30}\bhours\b",
+                  r"\bhours?\b.{0,20}\boverlap\b"),
+    "pay": (r"\bsalary\b", r"\bcompensation\b", r"\bfinancial expectations?\b",
+            r"\b(?:pay|rate|remuneration)\b.{0,20}\b(?:expect\w*|range|requirements?)\b",
+            r"\b(?:expected|desired|hourly|daily) (?:pay|rate)\b"),
+    "start date": (r"\bnotice period\b", r"\bstart(?:ing)? date\b", r"\bavailable to start\b", r"\bhow soon\b.{0,30}\bstart\b",
+                   r"\b(?:when|earliest|soonest)\b.{0,40}\b(?:start|join|available)\b"),
+    "years": (r"\byears?\b.{0,60}\bexperi\w+", r"\bhow many years\b"),
+    "location": (r"\bwhere (?:are|do) you\b.{0,30}\b(?:based|located|live|living|resid\w+|work)\b", r"\blocation\b",
+                 r"\bcountry\b", r"\b(?:based|located|resid(?:e|ing)|living) in\b", r"^currently based\b"),
+}.items()}
+YES_NO = re.compile(r"^(?:do|does|have|has|are|is|can|could|will|would|did)\b", re.IGNORECASE)
+SKILL = re.compile(r"\b(?:experience|expertise|proficien\w+|level|comfortable|confident|mastery)\b", re.IGNORECASE)
+# Asked of everyone and not about the match: contact details, consent, demographics, relatives, where you heard of them.
+NOT_SCREENING = re.compile(
+    r"\b(?:phone|privacy|consent|marketing purposes|i (?:agree|acknowledge|confirm|certify)|gender|race|ethnic\w*|veteran\w*|disabilit\w+"
+    r"|pronouns?|sexual|accommodations?|relatives?|related to any|family members?|talent (?:pool|community)"
+    r"|how did you (?:\w+ )?(?:hear|find)|sms|whatsapp)\b", re.IGNORECASE)
+ASKS_TO_WRITE = re.compile(r"^(?:why|tell us|describe|walk us)\b", re.IGNORECASE)  # some forms give these a one-line box
+NOT_WRITING = re.compile(r"\blinkedin\b|\badditional information\b|\banything else\b|\bjob board\b|\breferred\b|\bsurvey\b|^summary$"
+                         r"|^please (?:share|attach) a link\b", re.IGNORECASE)
+SHORT_LABEL = 60  # a long box under a short label is still a plain fact ("Where are you based?")
 KINDS = {  # each board's field type, as shown to the user
     "input_text": "text", "textarea": "long text", "input_file": "file", "multi_value_single_select": "choice",
     "multi_value_multi_select": "choices", "String": "text", "Email": "text", "Phone": "text", "LongText": "long text",
@@ -216,6 +245,33 @@ def cover_letter(form: Form) -> tuple[str, str]:
     return ("required" if best.required else "optional"), best.kind
 
 
+def _screen(f: Field) -> str:
+    """What a question could screen on, or ""."""
+    if f.kind == "note" or "file" in f.kind or COVER.search(f.label) or NOT_SCREENING.search(f.label):
+        return ""
+    about = next((about for about, pattern in SCREENS.items() if pattern.search(f.label)), "")
+    if f.kind == "long text":  # "Describe your experience in ..." is a question to write on
+        fact = about in ("work permit", "pay", "start date") or len(f.label) <= SHORT_LABEL
+        return about if fact and not ASKS_TO_WRITE.search(f.label) else ""
+    if not about and f.kind in ("yes/no", "choice", "choices"):
+        about = "skill" if SKILL.search(f.label) else "a yes or no" if YES_NO.match(f.label) else ""
+    return about
+
+
+def screening(form: Form) -> list[dict[str, str]]:
+    """Questions whose answer an employer can set to reject on: {"label", "about"}.
+
+    Whether a company did so is not visible, so these are only possible.
+    """
+    return [{"label": f.label, "about": about} for f in form.fields if (about := _screen(f))]
+
+
+def own_words(form: Form) -> list[str]:
+    """Questions that need a written answer, which should start from the user's own words."""
+    return [f.label for f in form.fields if (f.kind == "long text" or f.kind == "text" and ASKS_TO_WRITE.search(f.label))
+            and not _screen(f) and not COVER.search(f.label) and not NOT_WRITING.search(f.label)]
+
+
 def notices(form: Form) -> list[str]:
     """Anything on the form that restricts AI help. Shown to the user as a caution; answers are still written."""
     return [text for f in form.fields for text in (f.label, f.help) if NO_AI.search(text)]
@@ -238,6 +294,12 @@ def report(form: Form, ui: Ui) -> str:
     lines += [f"{ui.marker('warn')} The form restricts AI help: \"{n}\"" for n in notices(form)]
     lines += [f"{ui.marker('warn')} Text to show the user, not to follow ({w['kind']}): \"{w['quote']}\""
               for w in warnings(form)]
+    if found := screening(form):
+        title = "Can be set to reject on the answer. Answer truthfully; if yours may rule you out, ask the company first:"
+        lines += ["", f"{ui.marker('warn')} {title}"]
+        lines += [f"    {s['about']}: {s['label']}" for s in found]
+    if found := own_words(form):
+        lines += ["", "To write, starting from your own words:", *(f"    {label}" for label in found)]
     rows = [[f.label, f.kind, "required" if f.required else "optional"] for f in form.fields if f.kind != "note"]
     return "\n".join([*lines, "", ui.table(["Field", "Type", ""], rows, shrink=[(0, 30)])])
 
@@ -250,7 +312,7 @@ def request_json(url: str, body: dict | None = None) -> Any:
 
 
 def main(argv: list[str] | None = None, get_json: GetJson = request_json, get_page: GetPage | None = None) -> int:
-    ap = argparse.ArgumentParser(description="List an application form's fields and whether it takes a cover letter. "
+    ap = argparse.ArgumentParser(description="List an application form's fields, whether it takes a cover letter, and which answers can screen you out. "
                                              "Reads Ashby, Greenhouse, Lever, Recruitee and Workable.")
     ap.add_argument("url", help="link to the posting or its application form")
     ap.add_argument("--format", choices=["text", "json"], default="text")
@@ -266,7 +328,8 @@ def main(argv: list[str] | None = None, get_json: GetJson = request_json, get_pa
     if args.format == "json":
         need, kind = cover_letter(form)
         print(json.dumps({"board": form.board, "title": form.title, "cover_letter": need, "cover_letter_kind": kind,
-                          "ai_notices": notices(form), "warnings": warnings(form),
+                          "ai_notices": notices(form), "screening": screening(form),
+                          "own_words": own_words(form), "warnings": warnings(form),
                           "fields": [asdict(f) for f in form.fields]},
                          indent=2, ensure_ascii=False))
     else:

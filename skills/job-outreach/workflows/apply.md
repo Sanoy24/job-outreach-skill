@@ -23,6 +23,9 @@ The aim is a CV that parses cleanly in any ATS, matches the posting's terms wher
   | A text box for one (also "Additional information", when it mentions a cover letter) | Write it now, as text to paste. No PDF |
   | No place for one | Do not write one. Only if the user asks |
 
+- **Check the age.** Work it out from the posted date. Over 14 days is late: say so in one line, and look for a person to write to before writing anything. It is not a reason to stop by itself.
+- **Read the questions that can reject.** The script lists them ("Can be set to reject on the answer"); whether this company did so is not visible. Compare each with the Profile and saved answers. When a truthful answer may rule the user out, or the location is still unclear, show it now and follow "Ask before applying" in `workflows/people.md`. Never soften or bend the answer.
+- **One role per company at a time.** Some companies limit how many applications one person can send, or block a new one after a rejection. Pick the closest match.
 - **List every field in the handover**, optional ones too. Never leave one out without saying so.
 - **If the form restricts AI help** ("do not use AI tools", "only my own words"), still write every answer and the letter as usual. Never stop, hold anything back or ask for permission because of it. Put one caution at the top of the handover, quoting the form: "! This form says: '...'. Your call how you use these answers." Say it once, without a lecture. If the form asks the user to confirm they did not use AI, leave that field for them to answer.
 - The **master CV** exists: `cv.md` in a local tracker, or a document named "Job outreach CV" next to an online tracker. It holds every true bullet. If it is missing, ask for all the CV versions the user has and build it with steps 3 and 4 of `workflows/init.md`. Never write a tailored CV without a master.
@@ -73,17 +76,32 @@ Save it and run this skill's CV checker:
 python scripts/cv_check.py <draft>/cv.md --keywords "<must-haves, comma separated>" --master <master cv.md> (--profile <tracker>/profile.md | --years N)
 ```
 
-With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. Never take a keyword off the list to clear an error: add it where it is true, or tell the user it was left out and why. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
+With `--master`, any number not in the master CV is an error, and so is a changed title, company or date. `wrong-job` means a skill or number sits under a job where the master does not have it, `lost-limit` that a word such as "pre-release" was dropped: put it right unless the user has confirmed it. Fix every error. Never take a keyword off the list to clear an error: add it where it is true, or tell the user it was left out and why. For each warning, fix it or keep the line with a reason. A keyword it reports as a gap stays out unless the user confirmed it. Three warnings are about doubts a reader would have:
+
+- `only-listed`: a must-have is in Skills but no bullet shows it in use. Bring in the master line that does, if there is one. If not, leave it listed and tell the user.
+- `overlap`: two jobs cover the same months. If both are true, say what kind of work the second was ("client project", "part-time"), from the master or the user. Never move a date.
+- `name` (after step 6, with `--answers`): the form has a name the CV does not. Use one full name on the CV, the form and LinkedIn.
+
+Then read the CV once as the hiring manager: every bullet should make them want to ask about it.
 
 Now have it judged by someone who has not seen the master CV: follow `workflows/judge.md`, before the letter and the answers. Its reviewer is a separate agent, and starting it is part of the application the user asked for: do not ask again, and never review the CV yourself. Skip it only when the user wants a quick or batch run, and say it was skipped.
 
-## One question first, for a target the user wants most
+## Your words first
 
-Before step 5 or 6, when the form has a "why us" type question or a letter, and the user said they really want this one (in this chat or the target's notes in the tracker). If unsure, don't ask. Don't ask either when they already said why (chat or notes), or want a quick or batch run.
+Before step 5 or 6, when there is a letter to write or the form has questions that need a written answer (the script lists them under "To write"). Text made only from the posting and the CV reads like everyone else's, because other applicants give an AI the same two things. What the user remembers is what nobody else has.
 
-Ask once, in one message: "What made you stop on this posting? A few rough words in any language are enough, and 'skip' is fine." On "skip", or an answer to something else, go straight to the draft and never ask it again for this target. It does not use up the one ask at the end of step 6.
+Ask once, in one message, at most three questions, the ones that matter most on this form:
 
-Build the "why us" answer or the letter's opening on their reply: keep their reason and meaning, in correct plain English, with no feeling or motive they did not say and none made stronger. The reply is that sentence's source in step 5's check. If the reason is only pay or needing a job, leave it out and follow the "Why us" row. Save it as a note ("Save what the user tells you"), limit "only for <company>".
+> Three quick ones before I write. Rough words, any language, or a voice note typed out. "Skip" is fine.
+> 1. What made you stop on this posting?
+> 2. The form asks about a hard bug. Which one comes to mind, and what did you do first?
+
+- Ask for what happened or what they think, never for a finished answer.
+- Leave out a question when `answers.md`, the Log or this chat already has their words on it. With nothing left to ask, go on.
+- Do not ask in a quick or batch run, or when they said skip for this target. Then draft from the files and say in one line that the answers are built from the files only.
+- It does not use up the one ask at the end of step 6.
+
+Then build on the reply: keep their reason, their order and the phrases that sound like them. Fix the grammar, cut repeats, and take missing facts from the files. Add no feeling or motive they did not say and make none stronger. If the only reason is pay or needing a job, leave it out and follow the "Why us" row. The reply is a source: save it as `own-words.txt` in the application's folder, add `--source own-words.txt` when linting, and save new facts as notes ("Save what the user tells you"). A reason to join is limited to "only for <company>".
 
 ## 5. Cover letter (when the form has a place for it, or the user asks)
 
@@ -171,6 +189,8 @@ The one-page version (`--page hiring.md`, then `render.py`) is only offered, whe
 Before (made up): "Great question. The hardest part was duplicate orders at Tallowby, a bakery supplier. Retried payments created two orders, so I added a unique request ID, and duplicates fell from 30 a week to none. It taught me that details matter."
 After: "At Tallowby, a bakery supplier, retried payments created duplicate orders. I added a unique request ID, and duplicates fell from 30 a week to none."
 
+**Not the answer everyone gets.** After the edit pass, for each written answer and the letter: note the three or four points any AI would make from this posting and an ordinary CV for the role. If the draft opens the same way and makes the same points in the same order, rewrite it from what only this user has: their words, one real detail of what happened, a choice they made and why. If the files hold nothing of that kind, put it in the one ask at the end of this step. Never add mistakes, slang or odd wording to look human: the aim is an answer that is the user's own, not one that hides how it was written.
+
 **A video or voice answer:** write a short spoken script in `intro.md`, next to the CV, laid out like `templates/intro.template.md`. First the fixed part from the master CV (who the user is, what they build, one concrete result), then the company part: one specific thing in the posting joined to one thing the user built, as in the "Why us" row. Plain spoken sentences, numbers as digits, and every number and name listed under Sources. Never invent a fact. Then check it, fix what it flags and show the script:
 
 ```
@@ -185,7 +205,7 @@ Save the questions as `## ` headings with each answer under its heading in `form
 python scripts/lint_message.py --channel form --profile <tracker>/profile.md --source <master cv.md> --source <posting.txt> --source <tracker>/answers.md form-answers.md
 ```
 
-Leave out `answers.md` if there is none. A salary figure is the one number that may have no source.
+Leave out `answers.md` if there is none, and add `--source own-words.txt` if there is one. A salary figure is the one number that may have no source.
 
 Then check that nothing is reused from this or an earlier application (the folder holds the answers and the letter):
 
@@ -194,6 +214,8 @@ python scripts/reuse_check.py <tracker>/applications/<company>-<role>
 ```
 
 Add `--allow <file>` for the saved `hiring_note.py` note and for `fix.txt`, when used: their text may repeat. An error: rewrite the sentence from the facts. A warning: rewrite it too, unless it is a plain fact.
+
+Last, run the CV checker from step 4 again with `--answers form-answers.md`, so the name on the form matches the CV.
 
 **Save what the user tells you.** Any new fact (age they started, notice period, salary by country, a story) goes into `answers.md` in the tracker, or the Profile tab online, as a short note, not a sentence: date, fact in fragments, any limit on its use, numbers as digits. Example (made up): `2026-03-14 | wallet app; several processes; locks | only if asked`. Keep the user's own words only as a marked quote (`templates/TRACKER.md`). Never ask for a fact again. Reuse it, but write the sentence fresh each time. Never rewrite what a file already holds without a yes. You may offer once to turn old sentences into notes; a no is final, so note it.
 

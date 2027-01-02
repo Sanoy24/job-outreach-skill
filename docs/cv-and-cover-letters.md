@@ -14,6 +14,8 @@ The apply workflow writes a CV for one posting from your **master CV** (every tr
 - **No invented numbers.** Every number in the CV must be in your master CV. Every number in a cover letter or message must be in your master CV, profile or the posting (`--source`). Anything else is an error. The cover letter's other claims are each traced to a master CV line before it is rendered.
 
 - **Nothing grows while tailoring.** Titles, companies and dates must match your master CV exactly. A skill or number under the wrong job, or a dropped "pre-release", is flagged.
+- **Nothing that raises a doubt.** A must-have skill that is only listed, two jobs over the same months, and a name on the form that isn't on the CV are flagged. They can look like a made-up CV, even when all of it is true.
+- **Answers start from your words.** Before writing a letter or a long answer, it asks up to three short questions. Rough notes in any language are enough, and you can skip them. [Why](how-screening-works.md#what-you-write)
 - **Judged cold.** A separate reviewer reads the finished CV before you do. See below.
 
 No tool can promise an ATS "pass", since every company configures its own. These checks cover what decides it in practice.

@@ -84,7 +84,7 @@ If something is not in the tracker, treat it as not done.
 
 ## Facts allowed in messages
 
-Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Look in all of those first, then write around it. Ask the user only when the draft cannot be finished truthfully without it, and only once (one exception: the question for a target they want most, `workflows/apply.md`): save the answer in the tracker.
+Only facts from the Profile table, the user's CV and their public repos. If a fact is not there, do not use it. Look in all of those first, then write around it. Ask the user only when the draft cannot be finished truthfully without it, and only once (one exception: "Your words first" in `workflows/apply.md`): save the answer in the tracker.
 - Never inflate years of experience. Use the exact number in the profile, with no "about", "around", "almost" or "nearly" in front of it.
 - Check any number the public can verify (downloads, stars, users, traffic) before using it. If the live figure is lower than the profile, leave the number out and tell the user to update the profile.
 - Never claim leadership, titles or results the profile does not state.
@@ -112,7 +112,7 @@ python scripts/eligibility.py --profile <tracker>/profile.md --location "Remote,
 
 It also names any row the tracker already has for that company or posting. With ✗ or such a row, show it to the user and stop: prepare nothing until they say to go on. Three cases need no stop for a tracked row: the row is the very job the user asked you to work on and its Status is To research or Ready, you are answering a message from that company (`workflows/recruiter.md`), where you say what the row holds and go on, or you are checking a list of new postings (`workflows/find.md`), where you record the result, ✗ included, and go on to the next.
 
-The checker, `fetch_boards.py --profile`, `hn_hiring.py --profile` and the sweep first read `hiring_facts.csv` next to the profile. A company's recent "no" drops the role; an answer over six months old is marked "check again". They also read the shared list in `data/shared_hiring_facts.csv`, shown as "shared by others, not verified by you": the user's own answer wins over it, and a shared "no" only marks the role unclear. `--text -` reads the posting text from stdin. With an online tracker, save the Profile, Hiring facts and Targets tabs as `profile.md` (one "- Field: Value" line per row), `hiring_facts.csv` and `targets.csv` in one temporary folder and pass that `profile.md` as `--profile`, here and wherever a script takes one. With no profile at all, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Then check:
+The checker, `fetch_boards.py --profile`, `hn_hiring.py --profile` and the sweep first read `hiring_facts.csv` next to the profile. A company's recent "no" drops the role; an answer over six months old is marked "check again". They also read the shared list in `data/shared_hiring_facts.csv`, shown as "shared by others, not verified by you": the user's own answer wins over it, and a shared "no" only marks the role unclear. `--text -` reads the posting text from stdin. With an online tracker, save the Profile, Hiring facts and Targets tabs as `profile.md` (one "- Field: Value" line per row), `hiring_facts.csv` and `targets.csv` in one temporary folder and pass that `profile.md` as `--profile`, here and wherever a script takes one. With no profile at all, pass `--country`, `--utc`, `--authorized` and `--open-to`. Its verdict is a first pass: ✗ is a fail unless you see the quote misread; ? means the posting does not say, so read it yourself. Still unclear after that: "Ask before applying" in `workflows/people.md`. Then check:
 - Location: can this company hire someone where the user lives, or does it offer relocation and visa sponsorship? "Remote (US)" or a country list that excludes the user is a fail.
 - Years required: fail if the posting requires clearly more years than the user has, or more than the profile's hard filter, or says it auto-rejects below a threshold.
 - Time zones: fail if the stated hiring window excludes the user's time zone.
@@ -126,7 +126,7 @@ If it fails, draft nothing. In a list of postings (`workflows/find.md`), set the
 
 ## Step 2: Application route
 
-Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route always comes first. Read the whole form before preparing anything: `python scripts/form_fields.py <link>` lists every field and says whether it takes a cover letter. If it cannot read the form, open it in a browser. Write the cover letter only when the form has a place for it (an optional field counts) or the user asks, and tell the user about every field, optional ones too. Letters and answers follow `workflows/apply.md`, steps 5 and 6. You can also fill in the form in a browser (`workflows/submit.md`), but it is only ever submitted after the user has seen what is in it and said yes to that application.
+Find the official way to apply (Ashby, Greenhouse, Lever, Workable, a Google Form, the company site). Applying through the official route comes before messaging anyone, except in the cases under "Ask before applying" in `workflows/people.md`. Read the whole form before preparing anything: `python scripts/form_fields.py <link>` lists every field, says whether it takes a cover letter, and names the questions a company can set to reject on. If a truthful answer to one of those may rule the user out, tell them before writing anything, and never suggest a false one. If it cannot read the form, open it in a browser. Write the cover letter only when the form has a place for it (an optional field counts) or the user asks, and tell the user about every field, optional ones too. Letters and answers follow `workflows/apply.md`, steps 5 and 6. You can also fill in the form in a browser (`workflows/submit.md`), but it is only ever submitted after the user has seen what is in it and said yes to that application.
 
 ## Step 3: Contact route (verify, never guess)
 
@@ -225,7 +225,7 @@ Tracker: [what was updated]. Follow up: [date, or "5 days after you send it"].
 ```
 
 Rules for the card:
-- One order of actions, never alternatives. When there is an official application route, it is always: apply first, then send the message. Do not say "before or after".
+- One order of actions, never alternatives. When there is an official application route, it is: apply first, then send the message the same day. Only when "Ask before applying" in `workflows/people.md` holds, it is the other way round: step 1 is the question to the person, step 2 is to apply, with the date to stop waiting. Do not say "before or after".
 - If the application needs a CV or cover letter, step 1 names the files to upload, made with `workflows/apply.md`. If the form has no place for a cover letter, do not make one.
 - If there is nothing to apply to (deep-dive track, warm intro), step 1 is the message.
 - End with one plain question about the next action, for example "Tell me when you have applied and sent it."
@@ -246,6 +246,8 @@ A follow-up goes on the same channel as the first message, in reply to it when p
 ## Finding targets
 
 Check the Targets table first so known companies are not added twice.
+
+**Newest first.** Popular roles fill up with applicants within days, so look at the last week's postings before older ones. Over 14 days is late (a rule of thumb, not a cutoff): worth it for a close match, better with a person to write to.
 
 If the tracker has a Companies table (columns `company,board`; a board is a careers URL or `ats:slug`), start with the board fetch script in this skill's folder. For an online tracker, save the Companies and Targets tabs as temporary CSV files first. It needs Python 3.10+ and nothing else:
 

@@ -6,6 +6,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -52,6 +53,15 @@ WORDS_PER_PAGE = 550
 # Words that limit a claim. Dropping one makes the claim bigger than the master CV's.
 LIMITS = re.compile(r"\b(pre-?release|in development|in progress|prototype|beta|pilot|proof of concept|part[- ]time"
                     r"|about \d+ \w+|contributed|helped|assisted|part of|planned|not yet \w+)\b", re.IGNORECASE)
+# Words that explain why two jobs ran at the same time.
+SIDE_WORK = re.compile(r"\b(freelanc\w*|contract(?:or|ing)?|client|part[- ]time|alongside|intern(?:ship)?|volunteer\w*|consult\w*"
+                       r"|self[- ]employed|side project)\b", re.IGNORECASE)
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_MONTH = r"(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? )?(\d{4})"
+PERIOD = re.compile(_MONTH + r"\s*(?:-|\u2013|\u2014|to)\s*(?:" + _MONTH + r"|(present|now|today|current))", re.IGNORECASE)
+# The form's questions about the applicant's own name.
+NAME_QUESTION = re.compile(r"\b(?:full|first|middle|last|legal|family|given)\b.*\bnames?\b|\bsurname\b|^(?:your )?name$", re.IGNORECASE)
+OTHER_NAME = re.compile(r"\b(?:prefer\w*|company|employer|manager|refer\w*|school|university|emergency)\b", re.IGNORECASE)
 SAME_BULLET = 0.5  # share of a bullet's words found in a master bullet for the two to be the same fact
 
 
@@ -111,6 +121,60 @@ def entries(cv: str) -> dict[str, tuple[str, str, list[str]]]:
         elif lines is not None and line.strip():
             lines.append(line.strip())
     return out
+
+
+def shown_in_use(cv: str) -> str:
+    """The sections that can prove a skill: everything but the top lines, the summary and the skills list."""
+    out, proves = [], False
+    for line in whole_lines(cv):
+        if line.startswith("## "):
+            proves = line[3:].strip().lower() not in SKILLS_HEADINGS | {"summary", "profile", "professional summary", "languages"}
+        elif proves:
+            out.append(line)
+    return "\n".join(out)
+
+
+def months_of(heading: str) -> tuple[int, int] | None:
+    """A job's first and last month, as counts, or None when its heading does not give both months."""
+    m = PERIOD.search(heading)
+    if not m or not m.group(1) or not (m.group(3) or m.group(5)):
+        return None
+    start = int(m.group(2)) * 12 + MONTHS.index(m.group(1).lower())
+    return start, 10**6 if m.group(5) else int(m.group(4)) * 12 + MONTHS.index(m.group(3).lower())
+
+
+def _overlap_findings(cv: str) -> list[Finding]:
+    """Two jobs over the same months with nothing that says how. One shared month is an ordinary change of job."""
+    roles = []
+    for section, heading, lines in entries(cv).values():
+        period = months_of(heading)
+        if section in EXPERIENCE_HEADINGS and period:
+            about = heading + (" " + lines[0] if lines and not is_bullet(lines[0]) else "")
+            roles.append((heading.split(" | ")[0], period, bool(SIDE_WORK.search(about))))
+    return [Finding("warning", "overlap", f"'{a}' and '{b}' cover the same months and nothing says how; reviewers read "
+                                          "that as a mistake. Say it if it is true (part-time, freelance, client project)")
+            for i, (a, (a1, a2), a_side) in enumerate(roles) for b, (b1, b2), b_side in roles[i + 1:]
+            if min(a2, b2) - max(a1, b1) >= 1 and not a_side and not b_side]
+
+
+def _name_words(text: str) -> list[str]:
+    plain_text = unicodedata.normalize("NFKD", text.casefold())
+    return re.findall(r"[^\W\d_]+", "".join(c for c in plain_text if not unicodedata.combining(c)))
+
+
+def _name_findings(cv: str, answers: str) -> list[Finding]:
+    """A name on the form that is not on the CV: a reviewer, or a check for fake applicants, sees two people."""
+    on_cv = _name_words(next((line[2:] for line in cv.splitlines() if line.startswith("# ")), ""))
+    missing: dict[str, None] = {}
+    for part in re.split(r"^#{2,6} ", answers, flags=re.MULTILINE)[1:]:
+        question, _, answer = part.partition("\n")
+        if NAME_QUESTION.search(question.strip()) and not OTHER_NAME.search(question):
+            first = next((line for line in answer.splitlines() if line.strip()), "")
+            missing.update({w: None for w in _name_words(first) if len(w) > 1 and w not in on_cv})
+    if not on_cv or not missing:
+        return []
+    return [Finding("warning", "name", f"the form says {', '.join(w.title() for w in missing)}, which is not in the name on "
+                                       "the CV; use one name on both")]
 
 
 def skill_terms(cv: str) -> list[str]:
@@ -249,11 +313,17 @@ def _keyword_findings(cv: str, keywords: list[str], master: str | None) -> list[
     findings += [Finding("warning", "keyword-gap",
                          f"'{k}' is not in {where}: a real gap. Do not add it unless it is true; ask the user")
                  for k in missing if k not in addable]
+    used = shown_in_use(cv)
+    for k in keywords:
+        if k not in missing and not term_in(k, used):
+            more = ("your master CV has a line that shows it: bring that one in" if master and term_in(k, shown_in_use(master))
+                    else "if the user has used it at work or in a project, ask where")
+            findings.append(Finding("warning", "only-listed", f"'{k}' is named but no job or project line shows it in use; {more}"))
     return findings
 
 
 def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, sources: list[str] | None = None,
-          max_years: float | None = None, max_pages: float | None = None) -> tuple[list[Finding], dict]:
+          max_years: float | None = None, max_pages: float | None = None, answers: str = "") -> tuple[list[Finding], dict]:
     lines = whole_lines(cv)
     bullets = [line.lstrip()[2:].strip() for line in lines if is_bullet(line)]
     keywords = [k.strip() for k in keywords if k.strip()]
@@ -263,6 +333,7 @@ def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, s
     findings = _structure_findings(lines) + _layout_findings(cv, lines) + _wording_findings(cv)
     findings += _length_findings(n_words, pages, max_pages)
     findings += _bullet_findings(bullets, experience_bullets(lines))
+    findings += _overlap_findings(cv) + _name_findings(cv, answers)
     findings += filler_findings(cv) + banned_findings(cv) + ai_word_findings(cv)
     findings += [Finding("warning", "template-phrase", f'"{found}"') for found in phrases(TEMPLATE, cv)]
     if master is not None:
@@ -299,11 +370,13 @@ def main(argv: list[str] | None = None) -> int:
     years.add_argument("--profile", help="profile.md; flags years above the profile's number")
     years.add_argument("--years", type=float, help="years of experience; flags any higher claim")
     ap.add_argument("--pages", type=float, help="page limit (default: 2; use 1 under 5 years of experience)")
+    ap.add_argument("--answers", help="form-answers.md; flags a name on the form that the CV does not have")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     utf8_output()
     try:
         cv = read_text(args.cv)
+        answers = read_text(args.answers) if args.answers else ""
         master = read_text(args.master) if args.master else None
         max_years = profile_years(args.profile) if args.profile else args.years
         sources = [read_text(args.profile)] if args.profile else []
@@ -317,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     if pages is None and max_years is not None and max_years < 5:
         pages = 1
     findings, stats = check(cv, keywords=args.keywords.split(","), master=master, sources=sources,
-                            max_years=max_years, max_pages=pages)
+                            max_years=max_years, max_pages=pages, answers=answers)
     print(render(findings, stats, args.format))
     return 1 if has_errors(findings) else 0
 

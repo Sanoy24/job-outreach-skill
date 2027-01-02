@@ -100,8 +100,8 @@ Work these 4 this week
    Next: apply, then send  https://jobs.example.com/ferncroft/platform
 
 2. Larkfield Labs: Backend Engineer (Python)
-   ✓ UTC+0 to UTC+4   ✓ posted 2 weeks ago   ! form only
-   Next: apply  https://jobs.example.com/larkfield/backend
+   ✓ UTC+0 to UTC+4   ! posted 2 weeks ago, late   ! form only
+   Next: apply, but look once more for a person: it is late  https://jobs.example.com/larkfield/backend
 
 3. Brightloom: Platform Engineer
    ✓ remote worldwide   ✓ posted 4 days ago   ✓ Lena Fischer, LinkedIn note
@@ -109,13 +109,13 @@ Work these 4 this week
 
 4. Quillstone: Data Engineer
    ? time zone not stated   ! reposted once under a new ID   ? no one yet
-   Next: check it is open to you  https://jobs.example.com/quillstone/data
+   Next: ask if they can hire you, before applying  https://jobs.example.com/quillstone/data
 
 left out, not open to you: Quayside AI (US only)
 left out, likely ghost: Northwind Labs (open 3.6 years: evergreen)
 ```
 
-Targets marked Ready come first, since only the sending is left. Then come the ones with the fewest open questions, then the newest. A posting's age is worked out again on every run, so an old "fresh" verdict doesn't hide a role that has gone stale. Use `--limit N` to show more than 5, or `--format json`.
+Targets marked Ready come first, since only the sending is left. Then come the ones with the fewest open questions, then the newest. A posting's age is worked out again on every run, so an old "fresh" verdict doesn't hide a role that has gone stale. Past 14 days it is marked late, a rule of thumb: [popular roles fill up fast](how-screening-works.md). Use `--limit N` to show more than 5, or `--format json`.
 
 ## Daily brief: what is due today
 
@@ -396,6 +396,11 @@ Reads an application form before you start on it: every field, which ones are re
 python skills/job-outreach/scripts/form_fields.py https://jobs.ashbyhq.com/<company>/<job>
 ```
 
+It also lists:
+
+- **Questions that can be set to reject**, such as work permit, location, time zone, years or pay. Some systems reject on such an answer the moment you apply. Whether a company does so is not visible, so this only says it is possible. Answer truthfully; if your answer may rule you out, ask the company first.
+- **Questions to write**, which should start from your own words.
+
 If the form says not to use AI, it quotes that line. On other sites it exits with code 3, and the form has to be opened in a browser. `--format json` gives the same as data.
 
 ## Injection check: is this text trying to steer your agent?
@@ -523,7 +528,7 @@ python skills/job-outreach/scripts/tracker.py --tracker <folder> --add-fact --co
 
 ## Reply rates: what is working?
 
-`reply_rates.py` counts replies by segment, proof point and channel from your Targets table, and puts founder emails next to form-only applications once you have sent any. The review workflow uses it.
+`reply_rates.py` counts replies by segment, proof point, channel, how soon after posting you applied and whether the job was confirmed open to you, from your Targets table. It puts founder emails next to form-only applications once you have sent any. The review workflow uses it.
 
 ```text
 $ python skills/job-outreach/scripts/reply_rates.py --targets targets.csv
@@ -543,6 +548,14 @@ Channel    Replied  Waiting  Rate
 email      1 of 1   -        too few
 form only  0 of 1   -        too few
 LinkedIn   0 of 1   1        too few
+
+Sent after posting  Replied  Waiting  Rate
+within 3 days       1 of 2   -        too few
+4 to 14 days        0 of 1   1        too few
+
+Eligibility            Replied  Waiting  Rate
+confirmed open to you  1 of 2   1        too few
+not confirmed          0 of 1   -        too few
 
 → no percentage under 10 sent: one reply would swing it too far
 ```

@@ -16,15 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cv_check import (
-    SAME_BULLET,
-    SKILLS_HEADINGS,
-    closest,
-    is_bullet,
-    skill_terms,
-    term_in,
-)
-from ui import Ui, strip_control_chars, utf8_output
+from cv_check import SAME_BULLET, SKILLS_HEADINGS, closest, skill_terms, term_in
+from cv_markdown import is_bullet, whole_lines
+from ui import Ui, read_text, strip_control_chars, utf8_output
 
 VERDICTS = ("meets", "unclear", "missing")
 KINDS = ("must", "nice")
@@ -67,7 +61,15 @@ def quoted_in(quote: str, text: str) -> bool:
     """Whether the quote is in the text word for word. '...' may skip words."""
     parts = [flat(part).strip(" .,;:\"'") for part in re.split(r"\.\.\.|…", quote)]
     parts = [part for part in parts if part]
-    return bool(parts) and all(part in flat(text) for part in parts)
+    whole = flat(text)
+    return bool(parts) and all(_has_words(part, whole) for part in parts)
+
+
+def _has_words(part: str, text: str) -> bool:
+    """Whole words only: "Java" is not in "JavaScript", and "C" is not in "C++"."""
+    before = r"(?<!\w)" if re.match(r"\w", part) else ""
+    after = r"(?![\w#]|\+\+)" if re.search(r"\w$", part) else ""
+    return re.search(before + re.escape(part) + after, text) is not None
 
 
 def check_criteria(criteria: object, posting: str) -> list[dict]:
@@ -103,21 +105,22 @@ def verdicts_of(review: object) -> dict[str, dict]:
 
 
 def section_of(quote: str, cv: str) -> str:
-    """The CV section a quote comes from. Outside Skills wins, since that is the stronger proof."""
+    """The CV section a quote comes from, or "" when none holds it whole. Outside Skills wins: the stronger proof."""
     first = next((p for p in re.split(r"\.\.\.|…", quote) if p.strip()), quote)
-    section, found = "header", []
-    for line in cv.splitlines():
+    sections: list[tuple[str, list[str]]] = [("header", [])]
+    for line in whole_lines(cv):
         if line.startswith("## "):
-            section = line[3:].strip().lower()
-        elif flat(first).strip(" .,;:\"'") in flat(line):
-            found.append(section)
+            sections.append((line[3:].strip().lower(), []))
+        else:
+            sections[-1][1].append(line)
+    found = [name for name, lines in sections if quoted_in(first, "\n".join(lines))]
     return next((s for s in found if s != "header" and s not in SKILLS_HEADINGS), found[0] if found else "")
 
 
 def master_lines(terms: list[str], master: str, cv: str) -> tuple[list[str], list[str]]:
     """Master CV bullets with any of the terms: those not on the CV, and those already behind a CV bullet."""
-    bullets = [line.strip()[2:] for line in master.splitlines() if is_bullet(line)]
-    on_cv = [closest(line.strip()[2:], bullets) for line in cv.splitlines() if is_bullet(line)]
+    bullets = [line.strip()[2:] for line in whole_lines(master) if is_bullet(line)]
+    on_cv = [closest(line.strip()[2:], bullets) for line in whole_lines(cv) if is_bullet(line)]
     behind = {original for original, share in on_cv if share >= SAME_BULLET}
     hits = [(sum(term_in(t, b) for t in terms), b) for b in bullets]
     ranked = [b for n, b in sorted(hits, key=lambda h: -h[0]) if n]
@@ -138,7 +141,9 @@ def judge(criteria: list[dict], review: object, cv: str, master: str) -> list[Po
         if status == "meets":
             if not quoted_in(quote, cv):
                 status, why = "unclear", "the reviewer's quote is not on the CV, so this is not proven"
-            elif section_of(quote, cv) in SKILLS_HEADINGS | {"header"}:
+            elif not (section := section_of(quote, cv)):
+                status, why = "unclear", "the reviewer's quote runs over two sections, so this is not proven"
+            elif section in SKILLS_HEADINGS | {"header"}:
                 status, why = "listed", "named, but no line shows it in use"
             else:
                 status = "shown"
@@ -159,19 +164,22 @@ def lost_since(points: list[Point], previous: object) -> list[Point]:
 
 
 def line_with(quote: str, cv: str) -> str:
-    return next((line for line in cv.splitlines() if quoted_in(quote, line)), "")
+    return next((line for line in whole_lines(cv) if quoted_in(quote, line)), "")
 
 
 def borderline(points: list[Point], previous: object, cv: str) -> list[Point]:
-    """Points two reviewers judged differently from the same CV line: a matter of opinion, not a better CV."""
+    """Points two reviewers judged differently from one line of the CV as it is now.
+
+    The earlier CV is not known here, so whether that line was edited in between is for the reader to say.
+    """
     before = verdicts_of(previous)
     found = []
     for p in points:
         old = before.get(p.id, {})
         line = line_with(p.quote, cv)
-        if line and (old.get("verdict") == "meets") != (p.status in ("shown", "listed")):
-            if line == line_with(str(old.get("quote") or ""), cv):
-                found.append(p)
+        changed = (old.get("verdict") == "meets") != (p.status in ("shown", "listed"))
+        if line and changed and line == line_with(str(old.get("quote") or ""), cv):
+            found.append(p)
     return found
 
 
@@ -219,16 +227,12 @@ def render(points: list[Point], review: dict, lost: list[Point], ui: Ui, split: 
     if isinstance(missed, list) and missed:
         out.append(f"In the posting but not in the criteria: {'; '.join(map(str, missed))}")
     out += [f"Lost since the last review: {p.need} ({p.id})" for p in lost]
-    out += [f"Borderline, two reviewers read the same line differently: {p.need} ({p.id})" for p in split]
+    out += [f"Borderline unless you edited its line, two reviewers read it differently: {p.need} ({p.id})" for p in split]
     musts = [p for p in points if p.kind == "must" and p.status != "shown"]
     fixable = sum(bool(p.unused or p.used) for p in musts)
     out.append(f"Must-haves not shown: {len(musts)}. With a master CV line to read: {fixable}. "
                f"With none: {len(musts) - fixable}.")
     return "\n".join(out)
-
-
-def read(path: str) -> str:
-    return strip_control_chars(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def clean(value: object) -> object:
@@ -241,7 +245,7 @@ def clean(value: object) -> object:
 
 
 def load(path: str) -> object:
-    text = read(path)
+    text = read_text(path)
     fenced = re.search(r"```(?:json)?\s*\n(.*?)\n```", text, re.DOTALL)
     try:
         return clean(json.loads(fenced.group(1) if fenced else text))
@@ -263,7 +267,7 @@ def gaps(applications: Path) -> tuple[int, list[tuple[str, int, int, list[str]]]
             criteria, verdicts = load(str(folder / "criteria.json")), verdicts_of(load(str(reviews[-1])))
             open_points = [c for c in criteria if verdicts.get(str(c["id"]), {}).get("verdict") != "meets"]
             found = {str(t).lower(): (str(t), c["kind"]) for c in reversed(open_points) for t in c["terms"]}
-        except (ReviewError, KeyError, TypeError, AttributeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             print(f"warning: skipped {folder.parent.name}: {exc}", file=sys.stderr)
             continue
         reviewed += 1
@@ -311,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ReviewError(f"no such folder: {args.applications}")
             print(render_gaps(*gaps(Path(args.applications)), ui))
             return 0
-        cv, posting = read(args.cv), read(args.posting)
+        cv, posting = read_text(args.cv), read_text(args.posting)
         criteria = check_criteria(load(args.criteria), posting)
         if args.command == "packet":
             out = Path(args.out)
@@ -320,11 +324,11 @@ def main(argv: list[str] | None = None) -> int:
             print(out)
             return 0
         review = load(args.review)
-        points = judge(criteria, review, cv, read(args.master))
+        points = judge(criteria, review, cv, read_text(args.master))
         previous = load(args.previous) if args.previous else None
-        lost = lost_since(points, previous) if previous else []
-        split = borderline(points, previous, cv) if previous else []
-    except (OSError, ReviewError) as exc:
+        lost = lost_since(points, previous) if args.previous else []
+        split = borderline(points, previous, cv) if args.previous else []
+    except (OSError, ValueError) as exc:  # ReviewError is a ValueError
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(render(points, review, lost, ui, split))

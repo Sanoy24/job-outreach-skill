@@ -11,7 +11,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import utf8_output
+from cv_markdown import is_bullet, whole_lines
+from ui import read_text, utf8_output
 from writing_rules import (
     TEMPLATE,
     Finding,
@@ -54,28 +55,33 @@ LIMITS = re.compile(r"\b(pre-?release|in development|in progress|prototype|beta|
 SAME_BULLET = 0.5  # share of a bullet's words found in a master bullet for the two to be the same fact
 
 
+# Skills that are also ordinary words: "go live" is not Go. In a text they need a capital, and REST needs all of them.
+ORDINARY_WORDS = {"go", "rest", "spark", "rust", "swift", "express", "chef", "puppet", "dart", "flask", "helm", "make",
+                  "salt", "vault", "react", "node", "next", "ray", "looker", "segment", "r", "c"}
+
+
 def term_pattern(term: str) -> str:
     """Whole-term match that also accepts the singular or plural form ('payment' / 'payments')."""
     term = term.strip()
     stem = term[:-1] if term.lower().endswith("s") and len(term) > 3 else term
-    body = re.escape(stem) + ("s?" if stem[-1:].isalpha() else "")
+    body = r"\s+".join(map(re.escape, stem.split())) + ("s?" if stem[-1:].isalpha() else "")
     return r"(?<![\w+#.])" + body + r"(?![\w+#])"
 
 
-def term_in(term: str, text: str) -> bool:
-    return re.search(term_pattern(term), text, re.IGNORECASE) is not None
-
-
 def count_term(term: str, text: str) -> int:
-    return len(re.findall(term_pattern(term), text, re.IGNORECASE))
+    found = [m.group() for m in re.finditer(term_pattern(term), text, re.IGNORECASE)]
+    name = term.strip().lower()
+    if name in ORDINARY_WORDS:
+        found = [word for word in found if (word.isupper() if name == "rest" else word != word.lower())]
+    return len(found)
+
+
+def term_in(term: str, text: str) -> bool:
+    return count_term(term, text) > 0
 
 
 def headings_of(lines: list[str]) -> list[str]:
     return [line[3:].strip().lower() for line in lines if line.startswith("## ")]
-
-
-def is_bullet(line: str) -> bool:
-    return re.match(r"\s*[-*] \S", line) is not None
 
 
 def experience_bullets(lines: list[str]) -> list[str]:
@@ -96,7 +102,7 @@ def entries(cv: str) -> dict[str, tuple[str, str, list[str]]]:
     """Every '### ' entry (a role, a degree) by its key: section, heading and lines."""
     out: dict[str, tuple[str, str, list[str]]] = {}
     section, lines = "", None
-    for line in cv.splitlines():
+    for line in whole_lines(cv):
         if line.startswith("## "):
             section, lines = line[3:].strip().lower(), None
         elif line.startswith("### "):
@@ -114,7 +120,7 @@ def skill_terms(cv: str) -> list[str]:
         if line.startswith("## "):
             section = line[3:].strip().lower()
         elif section in SKILLS_HEADINGS:
-            text = re.sub(r"^\s*[-*] |\*\*[^*]*:\*\*|\*", "", line)
+            text = re.sub(r"^\s*[-*] |\*\*[^*]*(?::\*\*|\*\*:)|\*", "", line)
             terms.update({t.strip(): None for t in re.split(r"[,;()/·]", text) if 1 < len(t.strip()) < 30})
     return list(terms)
 
@@ -150,7 +156,7 @@ def _truth_findings(cv: str, bullets: list[str], master: str) -> list[Finding]:
             if moved:
                 findings.append(Finding("warning", "wrong-job", f"your master CV does not say {', '.join(moved)} for "
                                                                 f"'{heading.split(' | ')[0]}': \"{line[:60]}...\""))
-    master_bullets = [line.strip()[2:] for line in master.splitlines() if is_bullet(line)]
+    master_bullets = [line.strip()[2:] for line in whole_lines(master) if is_bullet(line)]
     for bullet in bullets:
         original, share = closest(bullet, master_bullets)
         lost = [q for q in phrases([LIMITS.pattern], original) if q.lower() not in bullet.lower()]
@@ -248,7 +254,7 @@ def _keyword_findings(cv: str, keywords: list[str], master: str | None) -> list[
 
 def check(cv: str, *, keywords: Sequence[str] = (), master: str | None = None, sources: list[str] | None = None,
           max_years: float | None = None, max_pages: float | None = None) -> tuple[list[Finding], dict]:
-    lines = cv.splitlines()
+    lines = whole_lines(cv)
     bullets = [line.lstrip()[2:].strip() for line in lines if is_bullet(line)]
     keywords = [k.strip() for k in keywords if k.strip()]
     n_words = len(re.findall(r"[^\W_][\w'’.+#-]*", cv))
@@ -297,13 +303,16 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     utf8_output()
     try:
-        cv = Path(args.cv).read_text(encoding="utf-8")
-        master = Path(args.master).read_text(encoding="utf-8") if args.master else None
+        cv = read_text(args.cv)
+        master = read_text(args.master) if args.master else None
         max_years = profile_years(args.profile) if args.profile else args.years
-        sources = [Path(args.profile).read_text(encoding="utf-8")] if args.profile else []
-    except OSError as exc:
+        sources = [read_text(args.profile)] if args.profile else []
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.profile and max_years is None:
+        print("warning: could not find years of experience in the profile; skipping the years check",
+              file=sys.stderr)
     pages = args.pages
     if pages is None and max_years is not None and max_years < 5:
         pages = 1

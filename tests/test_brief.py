@@ -95,7 +95,8 @@ class BriefTest(unittest.TestCase):
         self.write("targets.csv", TARGETS + "Acme,Developer,Ready,,form only\n")
         data = self.data()
         self.assertEqual(set(data), {"today", "nothing_to_do", "follow_ups", "actions", "stuck", "jobs",
-                                     "second_chances", "recordings", "taken_down", "minutes_shown"})
+                                     "second_chances", "recordings", "taken_down", "minutes_shown",
+                                     "unreadable_follow_ups"})
         self.assertEqual(data["today"], TODAY)
         job = data["jobs"]["items"][0]
         self.assertEqual(set(job), {"text", "due", "days_late", "minutes", "company", "role", "next", "link"})
@@ -442,6 +443,17 @@ class PostingTest(unittest.TestCase):
         self.assertIn("Acme: Dev", text)
         self.assertIn("boom", data["posting_check_note"])
         self.assertEqual((self.folder / "targets.csv").read_text(encoding="utf-8"), self.targets)
+
+
+class UnreadableDateTest(unittest.TestCase):
+    def test_a_follow_up_date_that_cannot_be_read_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "targets.csv").write_text(
+                "Company,Role,Status,Follow-up\nFerncroft,Dev,Sent,12/30/2026\nPaylane,Dev,Sent,\n", encoding="utf-8")
+            data = brief.build(Path(tmp), date(2027, 1, 2))
+            self.assertEqual(data["unreadable_follow_ups"], ["Ferncroft: Dev (12/30/2026)"])
+            self.assertFalse(data["nothing_to_do"])
+            self.assertIn("Ferncroft: Dev (12/30/2026)", brief.render_text(data, brief.Ui()))
 
 
 if __name__ == "__main__":

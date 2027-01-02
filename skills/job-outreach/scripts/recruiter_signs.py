@@ -89,6 +89,9 @@ WHY = {
 }
 
 NEGATION = re.compile(r"\b(?:never|not|nobody|no\s+one|without|cannot|\w+n['\u2019]t)\b|\bno\s+(?:\w+\s+){0,2}$", re.IGNORECASE)
+# A "not" that still asks for it: "do not forget to pay", "cannot start until you pay", "not processed without the fee".
+STILL_ASKED = re.compile(r"(?:\b(?:not|never)|n['\u2019]t)\s+(?:forget|hesitate|delay|fail|wait)\b|\b(?:until|unless)\b|"
+                         r"(?:\b(?:not|never|cannot)\b|n['\u2019]t\b).*\bwithout\b", re.IGNORECASE)
 NEGATED_AFTER = re.compile(r"^\W*(?:\w+\s+){0,2}?(?:is|are|will|would)\s*(?:never\b|not\b|n['\u2019]t\b)", re.IGNORECASE)
 CLAUSE = re.compile(r"[;:,(]|\s[-\u2013\u2014]\s|\b(?:but|however)\b", re.IGNORECASE)
 ASIDE = re.compile(r",\s*(?:ever|under\s+any\s+circumstances|at\s+any\s+(?:stage|point|time))\s*,", re.IGNORECASE)
@@ -122,7 +125,8 @@ AFTER_OFFER = re.compile(r"\b(?:after|once)\b.{0,30}?\b(?:offer|sign(?:ed|ing)?|
 
 FREE_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com",
              "aol.com", "icloud.com", "me.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net", "mail.com",
-             "yandex.com", "mail.ru"}
+             "yandex.com", "mail.ru", "zohomail.com", "zohomail.eu", "tutanota.com", "fastmail.com", "qq.com", "163.com", "rediffmail.com"}
+FREE_FAMILIES = {"yahoo", "outlook", "hotmail", "live", "gmx", "yandex"}  # the same mailboxes under country domains
 # Words a fake domain adds to a real company's name.
 ADDED = re.compile(r"(?:careers?|jobs?|hr|recruit(?:ing|ment|er)?|talent|hiring|hire|team|staffing|work|apply|official|"
                    r"online|global|group|inc|llc|ltd|\d)+")
@@ -148,7 +152,8 @@ def _excused(sign: str, sentence: str, m: re.Match) -> bool:
     before = CLAUSE.split(sentence[:m.start()])[-1]
     if sign == "no_interview":  # the sign is itself a "no"
         return bool(NEGATION.search(before))
-    if NEGATION.search(before) or NEGATION.search(m.group()) or NEGATED_AFTER.search(sentence[m.end():]):
+    denied = NEGATION.search(before) and not STILL_ASKED.search(before)
+    if denied or NEGATION.search(m.group()) or NEGATED_AFTER.search(sentence[m.end():]):
         return True
     if sign == "upfront_fee":
         if not DEMAND.search(sentence):
@@ -194,6 +199,8 @@ def _mismatch(sender: str, company: str) -> str:
     label = labels[-3 if second_level else -2].replace("-", "")
     if label in names:
         return ""
+    if label in FREE_FAMILIES:
+        return address[0]
     return address[0] if any(_imitates(label, name) for name in names) else ""
 
 

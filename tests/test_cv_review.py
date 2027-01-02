@@ -92,13 +92,30 @@ class JudgeTest(unittest.TestCase):
         now = list(points(c1=("missing", "")).values())
         self.assertEqual([p.id for p in cv_review.lost_since(now, review())], ["c1"])
 
-
     def test_same_line_judged_differently_is_borderline(self):
         quote = "built it in Python, handling 40,000 orders a month"
         now = list(points().values())
         self.assertEqual([p.id for p in cv_review.borderline(now, review(c1=("unclear", "built it in Python")), CV)], ["c1"])
         self.assertEqual(cv_review.borderline(now, review(c1=("meets", quote)), CV), [])
         self.assertEqual(cv_review.borderline(now, review(c1=("unclear", "Cloud: AWS")), CV), [])
+
+    def test_borderline_leaves_room_for_an_edited_line(self):
+        now = list(points().values())
+        out = cv_review.render(now, review(), [], cv_review.Ui(), now[:1])
+        self.assertIn("Borderline unless you edited its line", out)
+
+    def test_an_empty_earlier_review_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {"cv": CV, "posting": POSTING, "criteria": json.dumps(CRITERIA), "review": json.dumps(review()),
+                     "master": MASTER, "previous": "{}"}
+            args = ["check"]
+            for name, text in files.items():
+                Path(tmp, name).write_text(text, encoding="utf-8")
+                args += [f"--{name}", str(Path(tmp, name))]
+            err = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                self.assertEqual(cv_review.main(args), 2)
+        self.assertIn("no list of verdicts", err.getvalue())
 
     def test_suggested_line_names_the_word_that_matched(self):
         out = cv_review.render(list(points().values()), review(), [], cv_review.Ui())
@@ -174,6 +191,17 @@ class CommandTest(unittest.TestCase):
         self.assertRegex(out, r"Kubernetes\s+2\s+2\s+acme-dev, ferncroft-dev")
         self.assertNotIn("Python", out)
         self.assertNotIn("Led a team", out)  # asked for and missing only once
+
+
+class WholeWordTest(unittest.TestCase):
+    def test_a_quote_must_be_whole_words(self):
+        self.assertFalse(cv_review.quoted_in("Java", "Built it in JavaScript"))
+        self.assertFalse(cv_review.quoted_in("C", "Wrote C++"))
+        self.assertTrue(cv_review.quoted_in("Java.", "Built it in Java, then left"))
+
+    def test_a_quote_over_two_lines_has_a_section(self):
+        cv = "# Sam\n\n## Experience\n\n- Built a queue\n  in Go\n\n## Skills\n\nGo\n"
+        self.assertEqual(cv_review.section_of("Built a queue in Go", cv), "experience")
 
 
 if __name__ == "__main__":

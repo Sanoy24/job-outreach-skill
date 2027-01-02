@@ -286,6 +286,25 @@ class MorningTest(unittest.TestCase):
         self.assertEqual(self.install()[0], 2)
         self.assertEqual(self.calls, [])
 
+    def test_a_search_by_hand_does_not_hide_a_job_from_the_brief(self):
+        self.write("companies.csv", "company,board\nAcme,ashby:acme\n")
+
+        def shown(day, *titles):
+            with mock.patch.object(morning, "date", mock.Mock(wraps=date, today=lambda: date.fromisoformat(day))):
+                return self.morning_run({"acme": titles}, day)[2]
+
+        self.assertIn("Old job", shown("2027-01-04", "Old job"))
+        self.assertIn("Old job", shown("2027-01-04", "Old job"))  # the same day again
+        # The search by hand saved both jobs in a snapshot the day before the next brief.
+        history = self.folder / "board-history"
+        saved = next(history.glob("*.csv"))
+        text = saved.read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if "Old job" in line)
+        saved.with_name("2027-01-05.csv").write_text(text + row.replace("Old job", "New job") + "\n", encoding="utf-8")
+        page = shown("2027-01-06", "Old job", "New job")
+        self.assertIn("New job", page)
+        self.assertNotIn("Old job", page)
+
 
 if __name__ == "__main__":
     unittest.main()

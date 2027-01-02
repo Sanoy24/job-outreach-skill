@@ -42,37 +42,52 @@ def company_key(name: str) -> str:
     return re.sub(r"[\s\-_.,'\u2019]+", "", (name or "").casefold())
 
 
-ID_PARAMS = ("id", "gh_jid")  # query params that identify a posting (HN items, embedded Greenhouse jobs)
+ID_PARAMS = ("id", "gh_jid", "token", "jk", "currentjobid", "jobid", "job_id", "job")  # query params that identify a posting (HN items, embedded Greenhouse jobs)
 
 
 def normalize_url(url: str) -> str:
     """Compare URLs by host and path, keeping only query params that identify a posting."""
-    parts = urlsplit((url or "").strip().lower())
+    text = (url or "").strip().lower()
+    try:
+        parts = urlsplit(text)
+    except ValueError:  # such as a "https://[company].com" left from a template
+        return text
     keep = [f"{k}={v}" for k, v in parse_qsl(parts.query) if k in ID_PARAMS]
     base = f"{parts.netloc.removeprefix('www.')}{parts.path}".rstrip("/")
     return f"{base}?{'&'.join(keep)}" if keep else base
 
 
-def _names(company: str) -> set[str]:
-    """The names a company goes by in one cell: "Ferncroft (ferncroft.example)" is also "Ferncroft"."""
-    parts = [company, re.sub(r"\([^)]*\)", " ", company), *re.findall(r"\(([^)]*)\)", company)]
-    return {key for part in parts if (key := company_key(part))}
+def _names(company: str) -> tuple[set[str], set[str]]:
+    """The names in one cell, and what is in its brackets: "Ferncroft (ferncroft.example)" is also "Ferncroft"."""
+    def keys(parts: list[str]) -> set[str]:
+        return {key for part in parts if (key := company_key(part))}
+    return keys([company, re.sub(r"\([^)]*\)", " ", company)]), keys(re.findall(r"\(([^)]*)\)", company))
+
+
+def _same_company(a: str, b: str) -> bool:
+    """Brackets can hold another name, but sharing only them, as in "(Remote)" or "(YC S24)", is no match."""
+    (names_a, extra_a), (names_b, extra_b) = _names(a), _names(b)
+    return bool(names_a & names_b or names_a & extra_b or extra_a & names_b)
+
+
+# A long number, or a code such as a UUID. A title like "web3-engineer" can be the same at two companies.
+JOB_ID = re.compile(r"\d{5}|^(?=.*\d)[0-9a-f-]{8,}$")
 
 
 def _posting_id(url: str) -> tuple[str, str]:
     """(host, job ID) when a link ends in one: boards serve the same job with and without the company's name."""
     host, _, path = normalize_url(url).partition("/")
     last = path.removesuffix("/apply").removesuffix("/application").rpartition("/")[2]
-    return (host, last) if len(last) >= 6 and re.search(r"\d", last) and "?" not in last else ("", "")
+    return (host, last) if JOB_ID.search(last) and "?" not in last else ("", "")
 
 
 def known_rows(rows: list[dict[str, str]], company: str, link: str = "") -> list[dict[str, str]]:
-    """The targets already saved for this company or this posting."""
-    names, url, job = _names(company), normalize_url(link), _posting_id(link)
-    return [row for row in rows
-            if names & _names(row["Company"])
+    """The targets already saved for this company or this posting, leaving out logged scam messages."""
+    url, job = normalize_url(link), _posting_id(link)
+    return [row for row in rows if not _logged_scam(row) and (
+            _same_company(company, row["Company"])
             or (url and url == normalize_url(row.get("Link", "")))
-            or (job[1] and job == _posting_id(row.get("Link", "")))]
+            or (job[1] and job == _posting_id(row.get("Link", ""))))]
 
 
 def _logged_scam(row: dict[str, str]) -> bool:
@@ -147,8 +162,9 @@ def close_reason(row: dict[str, str]) -> str:
 
 
 def parse_day(text: str) -> date | None:
+    m = re.match(r"\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)", text or "")
     try:
-        return date.fromisoformat(text[:10])
+        return date(*map(int, m.groups())) if m else None
     except ValueError:
         return None
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path
+
+from ui import read_text
 
 # Hard rules from SKILL.md.
 BANNED = [
@@ -65,11 +66,17 @@ HARD_PART = (r"\bthe (?:(?:most )?(?:interesting|challenging|difficult)|hard(?:e
 NOT_Y_ENDING = re.compile(r",\s+not\s+[^,;:]{1,60}?[.!?\"'”’)]*$", re.IGNORECASE)
 # Overused verbs: allowed, but a plainer word usually reads better.
 FILLER_SOFT = [r"\bspearhead(?:ed|ing)?\b", r"\bleverag(?:e|ed|ing)\b", r"\butiliz(?:e|ed|ing)\b"]
-YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+                "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+YEARS_COUNT = r"(?<![\d.])(?:\d{1,2}(?:\.\d+)?|" + "|".join(rf"\b{word}" for word in NUMBER_WORDS) + ")"
+YEARS = re.compile(rf"({YEARS_COUNT})\s*\+?[\s-]*(?:years?|yrs?)\b", re.IGNORECASE)
+# Years of something else: "a 10-year-old codebase", "over 2 years of data", "about 3 years ago".
+NOT_EXPERIENCE = re.compile(r"[\s-]+(?:old|ago|contract|lease|warranty|roadmap|plan|anniversary|archive|"
+                            r"(?:of|worth\s+of)\s+(?:\w+\s+)?(?:data|history|records|logs|backlog|orders|transactions|"
+                            r"invoices|archives|messages))\b", re.IGNORECASE)
 HEDGED_YEARS = re.compile(
     r"\b(?:about|around|almost|nearly|roughly|approximately|close to|over|more than)\s+"
-    r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:years?|yrs?)\b",
-    re.IGNORECASE)
+    + YEARS_COUNT + r"\s*\+?[\s-]*(?:years?|yrs?)\b", re.IGNORECASE)
 NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*%?")
 
 
@@ -104,7 +111,7 @@ def profile_years(path: str) -> float | None:
     The value is after the line's last colon, or on the next non-empty line
     (never inside the experience table that follows it).
     """
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    lines = read_text(path).splitlines()
     for i, line in enumerate(lines):
         if not re.search(r"total professional experience", line, re.IGNORECASE):
             continue
@@ -176,15 +183,23 @@ def repeated_shape_findings(text: str) -> list[Finding]:
     return findings
 
 
+def _years_level(text: str, m: re.Match) -> str:
+    return "warning" if NOT_EXPERIENCE.match(text, m.end()) else "error"
+
+
+def _count(text: str) -> float:
+    return NUMBER_WORDS.index(text.lower()) + 1 if text.lower() in NUMBER_WORDS else float(text)
+
+
 def hedged_years_findings(text: str, advice: str) -> list[Finding]:
-    return [Finding("error", "years", f'hedged years "{m.group(0)}"; {advice}') for m in HEDGED_YEARS.finditer(text)]
+    return [Finding(_years_level(text, m), "years", f'hedged years "{m.group(0)}"; {advice}') for m in HEDGED_YEARS.finditer(text)]
 
 
 def excess_years_findings(text: str, max_years: float | None) -> list[Finding]:
     if max_years is None:
         return []
-    return [Finding("error", "years", f'claims "{m.group(0)}"; profile says {max_years:g}')
-            for m in YEARS.finditer(text) if float(m.group(1)) > max_years]
+    return [Finding(_years_level(text, m), "years", f'claims "{m.group(0)}"; profile says {max_years:g}')
+            for m in YEARS.finditer(text) if _count(m.group(1)) > max_years]
 
 
 def has_errors(findings: list[Finding]) -> bool:

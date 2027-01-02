@@ -263,6 +263,18 @@ class MainTest(unittest.TestCase):
         self.assertIn("no boards", err)
 
 
+class SlugAndLayoutTest(unittest.TestCase):
+    def test_a_board_name_with_a_space_is_written_the_right_way_in_the_request(self):
+        board = boards.parse_board("https://jobs.ashbyhq.com/Scale%20Up", "Scale Up")
+        self.assertEqual(board.slug, "Scale Up")
+        self.assertIn("/Scale%20Up", boards.api_url(board))
+
+    def test_tags_with_attributes_still_break_the_line(self):
+        text = boards.html_to_text('<div>Remote<br class="x">US only</div><p class="y">Pay</p><table><tr><td>A</td><td>B</td></tr></table>')
+        self.assertNotIn("RemoteUS", text)
+        self.assertNotIn("AB", text)
+
+
 if __name__ == "__main__":
     unittest.main()
 

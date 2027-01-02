@@ -101,6 +101,6 @@ For a local tracker inside a git repository, check `.gitignore` and offer to add
 
 ## Finish
 
-Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), any `TODO` fields under Lessons / decisions, and Next: "Run the find workflow".
+Add one Log row: today's date, "Set up the tracker" (or "Migrated to one tracker"), and under Lessons / decisions any `TODO` fields, plus "No note in the home folder" if the user said "no note". Add one open Actions row: "Run the find workflow".
 
 Then say in a few lines: the full path of the tracker and master CV, that it is found from any folder, that each job now gets its own CV picked from the master, and any `TODO` left. End with the voice question above and one offer: "Want me to find jobs that fit now?" On a yes, run `workflows/find.md`. Companies to watch can be added any time; do not ask for them here.

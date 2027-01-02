@@ -72,6 +72,11 @@ class OverlapTests(unittest.TestCase):
             self.assertTrue(got.line, text)
         self.assertEqual(overlap_line("1 to 5pm", "UTC+0", "UTC+0", day=WINTER).hours, 4)
 
+    def test_only_the_start_says_am_or_pm(self):
+        for text, want in (("9am to 5", 8), ("9am to 12", 3), ("1pm to 5", 4), ("9am to 17:00", 8)):
+            self.assertEqual(overlap_line(text, "UTC+0", "UTC+0", day=WINTER).hours, want, text)
+        self.assertEqual(overlap_line("9pm to 5", "UTC+0", "UTC+0", "21:00 to 05:00", day=WINTER).hours, 8)
+
     def test_missing_or_unreadable(self):
         for hours, zone in (("", "UTC+3"), ("flexible", "UTC+3"), ("10-13 and 15-19", "UTC+3"), (MINE, "")):
             got = overlap_line(hours, zone, "Europe/Berlin", day=WINTER)

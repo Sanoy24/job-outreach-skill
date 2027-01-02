@@ -4,6 +4,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
@@ -82,6 +83,11 @@ class PdfTest(unittest.TestCase):
             self.assertFalse(set(starts) & set(".) "), (width, lines))
         self.assertEqual("".join(t for t, _ in pdf_writer.wrap([("a ", False), ("b", True), (", c", False)],
                                                                10, 500, render.STYLES["modern"].family)[0]), "a b, c")
+
+    def test_joined_pieces_wider_than_a_line_are_taken_apart(self):
+        family = render.STYLES["modern"].family
+        lines = pdf_writer.wrap([("x" * 15, True), ("y" * 15, False)], 10, 100, family)
+        self.assertEqual(lines, [[("x" * 15, "bold")], [("y" * 15, "regular")]])
 
     def test_letter_detection_and_paper(self):
         self.assertTrue(cv_markdown.is_letter(cv_markdown.parse(LETTER)[0]))
@@ -277,6 +283,75 @@ class InputTest(unittest.TestCase):
                 cv_markdown.parse(bad)
         with self.assertRaises(ValueError):
             build("# A", ".txt")
+
+
+class PlainMarkdownTest(unittest.TestCase):
+    def blocks(self, text):
+        return cv_markdown.parse(f"# Sam Rivera\nsam@example.com\n\n## Experience\n\n{text}\n")[0][3:]
+
+    def test_a_wrapped_bullet_stays_one_bullet(self):
+        self.assertEqual(self.blocks("- Built a queue\n  that holds 40 jobs\n- Next"),
+                         [("ListBullet", "Built a queue that holds 40 jobs"), ("ListBullet", "Next")])
+
+    def test_comments_and_dividers_are_left_out(self):
+        self.assertEqual(self.blocks("<!-- ask\nSam -->\n- One\n\n---\n\n1. First\n2. Second"),
+                         [("ListBullet", "One"), ("Normal", "1. First"), ("Normal", "2. Second")])
+
+    def test_marks_do_not_reach_the_page(self):
+        def shown(text):
+            return "".join(t for t, _ in cv_markdown.inline(text))
+        self.assertEqual(shown("*Lead* of `core`, _part time_"), "Lead of core, part time")
+        self.assertEqual(shown("2 * 3 * 4, snake_case_name, *.py"), "2 * 3 * 4, snake_case_name, *.py")
+        self.assertEqual(shown("[sam@example.com](mailto:sam@example.com) [+1 555 0100](tel:+15550100)"),
+                         "sam@example.com +1 555 0100")
+
+    def test_skills_with_the_colon_outside_the_bold_stay_on_their_own_lines(self):
+        self.assertEqual(len(self.blocks("**Languages**: Python\n**Databases**: Postgres")), 2)
+
+    def test_the_name_under_the_sign_off_is_its_own_line(self):
+        blocks, title = cv_markdown.parse("# Sam Rivera\nsam@example.com\n\nI built a queue.\n\nKind regards,\nSam Rivera\n")
+        self.assertEqual(cv_markdown.letter_blocks(blocks, title, "1 May 2026")[-2:],
+                         [("Normal", "Kind regards,"), ("LetterName", "Sam Rivera")])
+
+
+class PdfCharactersTest(unittest.TestCase):
+    CV = "# Sam Rivera\nsam@example.com\n\n## Experience\n\n### Dev \u00b7 Ferncroft | 2024\n- {}\n"
+
+    def test_common_symbols_are_written_plainly(self):
+        self.assertIn("p95 400 -> 90 ms, >= 99%", pdf_text(build(self.CV.format("p95 400 \u2192 90 ms, \u2265 99%"), ".pdf")))
+
+    def test_a_character_the_fonts_lack_is_an_error_that_names_it(self):
+        with self.assertRaisesRegex(ValueError, "\u0141"):
+            build(self.CV.format("\u0141ukasz"), ".pdf")
+        build(self.CV.format("\u0141ukasz"), ".docx")
+
+    def test_an_address_in_brackets_links_to_the_address(self):
+        self.assertEqual(pdf_writer.link_target("(github.com/sam/queue)."), "https://github.com/sam/queue")
+        self.assertEqual(pdf_writer.link_target("(https://x.example/a_(b))"), "https://x.example/a_(b)")
+
+    def test_an_address_longer_than_the_line_is_cut_and_still_links_to_all_of_it(self):
+        url = "https://x.example/" + "a" * 200
+        data = build(self.CV.format(url), ".pdf")
+        self.assertGreater(data.count(b"(" + url.encode() + b")"), 1)
+        size, width = 10, 300
+        for line in pdf_writer.wrap([(url, False)], size, width, "helvetica"):
+            self.assertLessEqual(sum(font_metrics.text_width(w, size, "helvetica", v) for w, v in line), width)
+
+    def test_a_cv_that_fills_its_page_exactly_stays_on_one(self):
+        # The end of a full page: whatever fitted line by line must still fit when kept together.
+        tail = "\n## Education\n\n### Degree \u00b7 School | 2018 \u2013 2022\n"
+        for style in ("modern", "classic"):
+            for n in range(30, 62):
+                cv = self.CV.format("\n- ".join(["filler"] * n)) + tail
+                kept = build(cv, ".pdf", style=style).count(b"/Type /Page ")
+                with unittest.mock.patch.object(pdf_writer, "_kept_together", lambda *a: 0.0):
+                    self.assertEqual(kept, build(cv, ".pdf", style=style).count(b"/Type /Page "), (style, n))
+
+    def test_a_job_keeps_its_first_bullet_on_its_page(self):
+        for n in range(30, 62):
+            cv = self.CV.format("\n- ".join(["filler"] * n)) + "\n### Lead \u00b7 Paylane | 2023\n- firstbullet\n"
+            pages = re.findall(rb"stream\n(BT.*?)endstream", build(cv, ".pdf"), re.DOTALL)
+            self.assertTrue(any(b"Paylane" in page and b"firstbullet" in page for page in pages), n)
 
 
 if __name__ == "__main__":

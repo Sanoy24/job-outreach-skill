@@ -291,5 +291,26 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.run_main(["--channel", "dm"], "  \n")[0], 2)
 
 
+class MoreYearsTest(unittest.TestCase):
+    def levels(self, text):
+        found = [*writing_rules.excess_years_findings(text, 3.5), *writing_rules.hedged_years_findings(text, "")]
+        return [f.level for f in found]
+
+    def test_words_hyphens_and_decimals(self):
+        self.assertEqual(self.levels("I have 3.5 years of Go"), [])
+        for text in ("ten years of Python", "a 10-year career", "4.5 years in backend work"):
+            self.assertEqual(self.levels(text), ["error"], text)
+
+    def test_years_of_something_else_are_only_a_warning(self):
+        for text in ("moved a 10-year-old codebase", "over 2 years of data", "a 12 year contract"):
+            self.assertEqual(self.levels(text), ["warning"], text)
+
+    def test_a_file_saved_by_notepad_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profile.md"
+            path.write_bytes(b"\xef\xbb\xbfTotal professional experience in years: 4")
+            self.assertEqual(writing_rules.profile_years(str(path)), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

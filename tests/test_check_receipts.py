@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import sys
@@ -85,6 +86,19 @@ class MainTest(unittest.TestCase):
     def test_json(self):
         data = json.loads(self.run_cli(f"- 40,000 orders [a]({URL})\n", "--format", "json")[1])
         self.assertEqual((data[0]["status"], data[0]["url"]), ("ok", URL))
+
+
+class AddressTest(unittest.TestCase):
+    def test_addresses_in_brackets_and_bold(self):
+        def urls(text):
+            return cr.read_claims(f"- {text}\n")[0][1]
+        self.assertEqual(urls("Built it (https://x.example/a)."), ["https://x.example/a"])
+        self.assertEqual(urls("**https://x.example/a**"), ["https://x.example/a"])
+        self.assertEqual(urls("[Ruby](https://x.example/Ruby_(language))"), ["https://x.example/Ruby_(language)"])
+
+    def test_an_answer_that_breaks_off_or_takes_too_long_is_unclear(self):
+        for error in (http.client.IncompleteRead(b""), urllib.error.URLError(TimeoutError("timed out"))):
+            self.assertEqual(cr.check_link("Claim", URL, page(error=error)).status, "unclear")
 
 
 if __name__ == "__main__":

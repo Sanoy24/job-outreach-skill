@@ -33,5 +33,17 @@ class BuildTest(unittest.TestCase):
         self.assertFalse(any(n.endswith("profile.md") for n in names))
 
 
+class PrivateFileTest(unittest.TestCase):
+    def test_a_file_that_is_not_in_git_stays_out(self):
+        private = build.SKILL_DIR / "data" / "zz-test-only.local.csv"
+        private.write_text("x", encoding="utf-8")
+        self.addCleanup(private.unlink)
+        with redirect_stderr(io.StringIO()) as err:
+            files = build.skill_files()
+        self.assertNotIn(private, files)
+        self.assertIn(build.SKILL_DIR / "SKILL.md", files)
+        self.assertIn("zz-test-only", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

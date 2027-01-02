@@ -11,7 +11,11 @@ from datetime import date
 Block = tuple[str, str]
 Run = tuple[str, bool]  # text, bold
 
-LABEL_LINE = re.compile(r"^\*\*[^*]{1,40}:\*\*")
+LABEL_LINE = re.compile(r"^\*\*[^*]{1,40}(?::\*\*|\*\*:)")
+COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+RULE_LINE = re.compile(r"([-*_])(?:\s*\1){2,}")
+NUMBERED = re.compile(r"\d{1,2}[.)] \S")
+ITALIC = re.compile(r"(?<![\w*/])\*(?![\s*.])([^*\n]+?)(?<!\s)\*(?![\w*])|(?<![^\s(])_(?!\s)([^_\n]+?)(?<!\s)_(?![^\s).,;:!?])")
 CONTACT_LINE = re.compile(r"@|\+?\d[\d ()-]{7,}\d|\(UTC")
 
 
@@ -19,10 +23,34 @@ def inline(text: str) -> list[Run]:
     """Inline Markdown to (text, bold) runs. [text](url) becomes 'text (url)' unless text is the url."""
     def link(m: re.Match[str]) -> str:
         label, url = m.group(1), m.group(2)
-        bare = re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+        bare = re.sub(r"^(?:https?://(www\.)?|mailto:|tel:)", "", url).rstrip("/")
+        if url.startswith("tel:") and re.sub(r"\D", "", label) == re.sub(r"\D", "", bare):
+            return label  # the same number, written with spaces
         return label if label.rstrip("/") in (url.rstrip("/"), bare) else f"{label} ({bare})"
-    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, text)
-    return [(part, bool(i % 2)) for i, part in enumerate(re.split(r"\*\*(.+?)\*\*", text)) if part]
+    text = re.sub(r"\[([^\]]+)\]\(((?:[^()]|\([^()]*\))+)\)", link, text)
+    parts = re.split(r"\*\*(.+?)\*\*", text.replace("***", "**"))
+    # Italics and code marks are not used in these files, so only their text is kept.
+    return [(ITALIC.sub(lambda m: m[1] or m[2], part).replace("`", ""), bool(i % 2)) for i, part in enumerate(parts) if part]
+
+
+def is_bullet(line: str) -> bool:
+    return re.match(r"\s*[-*] \S", line) is not None
+
+
+def whole_lines(markdown: str) -> list[str]:
+    """The lines without comments, each bullet with the lines it wraps onto."""
+    out: list[str] = []
+    open_bullet = False
+    for line in COMMENT.sub("", markdown).splitlines():
+        text = line.strip()
+        starts = (not text or is_bullet(line) or text.startswith(("#", "|", "![")) or LABEL_LINE.match(text)
+                  or RULE_LINE.fullmatch(text) or NUMBERED.match(text))
+        if open_bullet and not starts:
+            out[-1] = f"{out[-1].rstrip()} {text}"
+            continue
+        open_bullet = is_bullet(line) and not RULE_LINE.fullmatch(text)
+        out.append(line)
+    return out
 
 
 def split_pipe(text: str) -> str:
@@ -46,7 +74,7 @@ def parse(markdown: str) -> tuple[list[Block], str]:
         flush()
         blocks.append((style, text))
 
-    for raw in markdown.splitlines():
+    for raw in whole_lines(markdown):
         line = raw.strip()
         if line.startswith(("|", "![")):
             raise ValueError(f"tables and images are not ATS-safe; remove: {line[:40]}")
@@ -55,6 +83,9 @@ def parse(markdown: str) -> tuple[list[Block], str]:
             after_entry = False
             if in_header and blocks and blocks[-1][0] == "Header":
                 in_header = False  # the header block ends at the first blank line after it
+            continue
+        if RULE_LINE.fullmatch(line):  # a divider; the headings already divide the page
+            flush()
             continue
         is_entry = line.startswith("### ")
         if line.startswith("# "):
@@ -67,13 +98,16 @@ def parse(markdown: str) -> tuple[list[Block], str]:
         elif is_entry:
             add("Entry", split_pipe(line[4:]))
             in_header = False
+        elif re.match(r"#{4,} ", line):
+            add("Normal", f"**{line.lstrip('#').strip().replace('**', '')}**")
+            in_header = False
         elif in_header:
             blocks.append(("Header", line))
         elif re.match(r"[-*] \S", line):
             add("ListBullet", line[2:].strip())
         elif after_entry:
             blocks.append(("EntrySub", split_pipe(line)))
-        elif LABEL_LINE.match(line):
+        elif LABEL_LINE.match(line) or NUMBERED.match(line):
             add("Normal", line)
         else:
             buffer.append(line)
@@ -120,6 +154,10 @@ def letter_blocks(blocks: list[Block], title: str, today: str) -> list[Block]:
     if role is not None:
         body[:role] = [("LetterTo", text) for _, text in body[:role]]
         body[role] = ("LetterRole", body[role][1][2:-2])
+    if body and title and body[-1][0] == "Normal":  # "Kind regards," and the name on the next line are one paragraph
+        sign_off = re.fullmatch(r"([^,]{2,40},)\s+(.{2,60})", body[-1][1])
+        if sign_off and len(sign_off[1].split()) <= 4 and is_signature(sign_off[2], title):
+            body[-1:] = [("Normal", sign_off[1]), ("Normal", sign_off[2])]
     if body and title and is_signature(body[-1][1], title):
         body[-1] = ("LetterName", body[-1][1])
     return head + ([("LetterDate", today)] if head else []) + body
@@ -127,6 +165,6 @@ def letter_blocks(blocks: list[Block], title: str, today: str) -> list[Block]:
 
 def header_line(line: str) -> tuple[list[Run], str]:
     """Runs of a header line and its kind: "bold" (headline), "grey" (contact details) or "plain"."""
-    if re.fullmatch(r"\*\*.+\*\*", line):
+    if re.fullmatch(r"\*\*[^*]+\*\*", line):
         return [(line[2:-2], True)], "bold"
     return inline(line), "grey" if CONTACT_LINE.search(line) else "plain"

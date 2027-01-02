@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import injection
 from ui import clean_record
@@ -34,6 +34,7 @@ TEXT_PARAMS = {
 BOARD_HOSTS = {
     "jobs.ashbyhq.com": "ashby",
     "boards.greenhouse.io": "greenhouse",
+    "boards.eu.greenhouse.io": "greenhouse",
     "job-boards.greenhouse.io": "greenhouse",
     "job-boards.eu.greenhouse.io": "greenhouse",
     "jobs.lever.co": "lever",
@@ -72,12 +73,12 @@ def parse_board(spec: str, company: str = "") -> Board:
         segments = [s for s in parts.path.split("/") if s]
         if ats is None or not segments:
             raise ValueError(f"not a supported job board URL: {spec}")
-        slug = segments[0]
+        slug = unquote(segments[0])  # "Scale%20Up" is the board "Scale Up"
         if ats == "greenhouse" and slug == "embed":  # boards.greenhouse.io/embed/job_board?for=slug
             match = re.search(r"(?:^|&)for=([^&]+)", parts.query)
             if not match:
                 raise ValueError(f"cannot find board slug in: {spec}")
-            slug = match.group(1)
+            slug = unquote(match.group(1))
     else:
         ats, sep, slug = spec.partition(":")
         ats = ats.strip().lower()
@@ -109,7 +110,8 @@ def _day(value: object) -> str:
     return ""
 
 
-BLOCK_TAGS = re.compile(r"<\s*(?:br|/p|/div|/h[1-6]|/ul|/ol|/tr)\s*/?>", re.IGNORECASE)
+BLOCK_TAGS = re.compile(r"<\s*(?:br|/?(?:p|div|h[1-6]|ul|ol|table|tr|section|article|blockquote)|/(?:td|th))(?:\s[^<>]*)?/?>",
+                        re.IGNORECASE)
 
 
 def html_to_text(raw: str, escaped: bool = False) -> str:
@@ -230,7 +232,7 @@ PARSERS: dict[str, Callable[[Any, Board], list[Posting]]] = {
 
 
 def api_url(board: Board, with_text: bool = False) -> str:
-    url = API_URLS[board.ats].format(slug=board.slug)
+    url = API_URLS[board.ats].format(slug=quote(board.slug, safe=""))
     extra = TEXT_PARAMS[board.ats] if with_text else ""
     if extra:
         url += ("&" if "?" in url else "?") + extra

@@ -170,5 +170,19 @@ class CliTest(unittest.TestCase):
             self.assertIn("not a Targets table", err)
 
 
+class NegatedWordsTest(unittest.TestCase):
+    def test_a_note_that_denies_a_ghost_job_is_not_one(self):
+        self.assertNotEqual(sl.check_real(row(**{"Ghost check": "not a ghost, posted last week"}), TODAY).status, "no")
+        self.assertEqual(sl.check_real(row(**{"Ghost check": "likely ghost"}), TODAY).status, "no")
+
+    def test_a_reply_without_an_interview_is_not_an_interview(self):
+        def interview(note):
+            return rr.got_interview(row(status="Replied", **{"Reply / notes": note}))
+        self.assertFalse(interview("rejected without an interview"))
+        self.assertFalse(interview("They said no, no interview"))
+        self.assertTrue(interview("Interview on Monday"))
+        self.assertTrue(interview("had the interview, no second interview"))
+
+
 if __name__ == "__main__":
     unittest.main()

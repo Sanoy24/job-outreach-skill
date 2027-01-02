@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import re
 import shlex
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -31,7 +33,7 @@ import eligibility
 import fetch_boards
 import ghost_radar
 import roles
-from boards import read_companies
+from boards import Posting, read_companies
 from leads import Lead, as_dict
 from still_alive import GetPage
 from tracker import normalize, read_tracked
@@ -44,6 +46,7 @@ TAG = f"# {TASK}"  # ends our crontab line
 NEW_SHOWN = 8  # new jobs listed in the file; the rest are counted
 ABROAD_SHOWN = 5  # office jobs abroad that do not mention a visa, named on their one line
 RUN_LOG = "runs.log"  # in briefs/: a scheduled run has no screen, so this is the only trace of one that broke
+SEEN = "seen.json"  # in board-history/: every posting a brief has read, with the day it first did
 DAYS_CHECKED = 7  # how far back `status` looks for days without a brief
 
 
@@ -106,6 +109,34 @@ def abroad_line(leads: list[Lead]) -> list[str]:
     return [f"Office jobs abroad that do not mention a visa ({len(leads)}): {named}{more}"]
 
 
+def first_seen(folder: Path, postings: list[Posting], today: str, is_new: Callable[[Posting], bool],
+               notes: list[str]) -> Callable[[Posting], bool]:
+    """Whether a posting was first read today by this brief. On the first run that keeps the list, `is_new` decides.
+
+    The board snapshots cannot tell: a search by hand saves every posting there, also those it never showed.
+    """
+    path = folder / "board-history" / SEEN
+    try:
+        known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    except (OSError, ValueError):
+        known = None
+    started = isinstance(known, dict)
+
+    def key(p: Posting) -> str:
+        return f"{p.company}|{ghost_radar.posting_key(as_dict(p, with_text=False))}"
+
+    # "" is a posting that was there before the list began. One first read today is still new on a second run today.
+    days = {key(p): today if started or is_new(p) else "" for p in postings} | (known if started else {})
+    try:
+        path.parent.mkdir(exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(days, indent=0), encoding="utf-8")
+        tmp.replace(path)
+    except OSError as exc:
+        notes.append(f"Which jobs this brief has shown could not be saved: {_flat(str(exc))}")
+    return lambda p: days.get(key(p), today) == today
+
+
 def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str, str]]) -> list[str]:
     """Markdown lines on jobs the watched boards did not show before today.
     Those jobs are also added to `fitting`, as (company, title, link, text)."""
@@ -131,13 +162,13 @@ def new_jobs(folder: Path, get_json: GetJson, fitting: list[tuple[str, str, str,
     leads = [Lead(p) for p in fetch_boards.select(postings, exclude=exclude, tracked=tracked)]
     latest = history.days[-1] if history.days else ""  # "" if the snapshot could not be saved
 
-    def is_new(lead: Lead) -> bool:
-        p = lead.posting
+    def is_new(p: Posting) -> bool:
         seen = history.roles.get(ghost_radar.role_key(p.company, p.title, p.location), {})
         sighting = seen.get(ghost_radar.posting_key(as_dict(p, with_text=False)))
         return sighting is None or sighting.first_seen == latest
 
-    leads = [lead for lead in leads if is_new(lead)]  # before the checks: they read every word of a posting
+    fresh = first_seen(folder, postings, date.today().isoformat(), is_new, notes)
+    leads = [lead for lead in leads if fresh(lead.posting)]  # before the checks: they read every word of a posting
     if candidate:
         facts: list[dict[str, str]] = []
         try:

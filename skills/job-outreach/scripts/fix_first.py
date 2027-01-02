@@ -58,10 +58,13 @@ BOT_TITLE = re.compile(r"^\s*dependency dashboard\s*$", re.IGNORECASE)  # Renova
 CLAIM = re.compile(
     r"\b(?:i(?:'m| am|'ll| will)(?: be| now| currently| also)?(?: start(?:ing)?(?: to)?)? "
     r"(?:work(?:ing)? on|tak(?:e|ing)|pick(?:ing)? (?:this|it) up|fix(?:ing)?)\b|"
+    r"i(?:'d)? (?:really )?(?:want|wish|plan|intend|hope)(?: to)? (?:to )?(?:work on|take|fix|tackle|pick (?:this|it) up)\b|"
+    r"let me (?:take|work on|fix|tackle|try|give (?:this|it) a (?:try|go|shot))\b|"
+    r"i(?:'ll| will) (?:give (?:this|it) a (?:try|go|shot)|tackle|look into (?:this|it))\b|"
     r"(?:can|could|may) i (?:work on|take|pick up|have|be assigned)\b|assign (?:this|it|the issue)? ?"
     r"(?:to )?me\b|i(?:'d| would| will)(?: be)? (?:like|love|happy|glad) to (?:work on|take|fix|pick|"
     r"(?:raise|open|send|submit) (?:a|the|my) (?:fix|pr|patch|pull request))\b|"
-    r"i(?:'m| am|'ll| will)(?: be| now| currently| also)? (?:send|open|submit|prepar|rais)(?:e|ing)? (?:a|the|my) "
+    r"i(?:'m| am|'ll| will)(?: be| now| currently| also)? (?:send|open|submit|prepar|rais)(?:e|t?ing)? (?:a|the|my) "
     r"(?:fix|pr|patch|pull request)\b|(?:currently )?working on (?:this|it|"
     r"a (?:fix|pr|patch))\b|i(?:'ve| have)? (?:just )?(?:opened|submitted|raised|sent) (?:a )?(?:pr|pull request)\b)"
     r"|^\s*/(?:assign|take)\b", re.IGNORECASE | re.MULTILINE)

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +22,19 @@ FAMILIES = {
     "times": {"regular": "Times-Roman", "bold": "Times-Bold", "italic": "Times-Italic"},
     "helvetica": {"regular": "Helvetica", "bold": "Helvetica-Bold", "italic": "Helvetica-Oblique"},
 }
+
+
+# The built-in PDF fonts hold the Windows-1252 characters. These have a plain way to write them.
+PLAIN = {"\u2192": "->", "\u2190": "<-", "\u21d2": "=>", "\u2265": ">=", "\u2264": "<=", "\u2260": "!=", "\u2248": "~", "\u2212": "-",
+         "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2015": "\u2014", "\u2032": "'", "\u2033": '"', "\u25cf": "\u2022", "\u25aa": "\u2022",
+         "\u2023": "\u2022", "\u00ad": "", "\u200b": "", "\u200c": "", "\u200d": "", "\u2060": "", "\ufe0f": "", "\ufeff": ""}
+
+
+def printable(text: str) -> tuple[str, set[str]]:
+    """The text in characters the PDF fonts have, and those that have no place there."""
+    text = unicodedata.normalize("NFC", text)
+    text = "".join(" " if unicodedata.category(c) == "Zs" and c != " " else PLAIN.get(c, c) for c in text)
+    return text, {c for c in text if c != "\t" and not c.encode("cp1252", errors="ignore")}
 
 
 def pdf_string(text: str) -> bytes:
@@ -50,9 +65,25 @@ URL_RE = re.compile(r"^(https?://)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s]*)?$"
 LINK_TLDS = {"com", "io", "dev", "org", "net", "co", "me", "app", "ai", "so", "xyz", "tech", "page", "site", "info", "be"}
 
 
+class Part(str):
+    """A part of an address too long for one line. It still links to the whole address."""
+
+    target: str | None = None
+
+
+def address_in(word: str) -> str:
+    """The word without the brackets and punctuation around it. "wiki/Ruby_(language)" keeps its own brackets."""
+    word = word.lstrip("(").rstrip(".,;:")
+    while word.endswith(")") and word.count(")") > word.count("("):
+        word = word[:-1].rstrip(".,;:")
+    return word
+
+
 def link_target(word: str) -> str | None:
     """The URI a word should link to: emails and web addresses, never things like 'Node.js' or '99.9%'."""
-    word = word.rstrip(".,;:)")
+    if isinstance(word, Part):
+        return word.target
+    word = address_in(word)
     if EMAIL_RE.match(word):
         return "mailto:" + word
     m = URL_RE.match(word)
@@ -65,6 +96,33 @@ def link_target(word: str) -> str | None:
     if m.group(1) or m.group(2) or bare:
         return word if m.group(1) else "https://" + word
     return None
+
+
+def _fitting(words: list[tuple[Line, bool]], size: float, width: float, family: str) -> Iterator[tuple[Line, bool]]:
+    """The words, with one that is wider than a whole line taken apart into its pieces."""
+    for pieces, spaced in words:
+        if sum(text_width(piece, size, family, v) for piece, v in pieces) <= width:
+            yield pieces, spaced
+        else:
+            parts = [part for piece in pieces for part in _cut(piece, size, width, family)]
+            yield from (([part], spaced and n == 0) for n, part in enumerate(parts))
+
+
+def _cut(piece: tuple[str, str], size: float, width: float, family: str) -> Iterator[tuple[str, str]]:
+    """A piece that fits on one line, or its parts when it does not."""
+    text, variant = piece
+    if text_width(text, size, family, variant) <= width:
+        yield piece
+        return
+    target, start = link_target(text), 0
+    while start < len(text):
+        end = start + 1
+        while end < len(text) and text_width(text[start:end + 1], size, family, variant) <= width:
+            end += 1
+        part = Part(text[start:end])
+        part.target = target
+        yield part, variant
+        start = end
 
 
 def wrap(runs: list[Run], size: float, width: float, family: str, italic: bool = False) -> list[Line]:
@@ -86,7 +144,7 @@ def wrap(runs: list[Run], size: float, width: float, family: str, italic: bool =
     lines: list[Line] = []
     line: Line = []
     used = 0.0
-    for pieces, spaced in words:
+    for pieces, spaced in _fitting(words, size, width, family):
         variant = pieces[0][1]
         space = text_width(" ", size, family, variant) if line and spaced else 0.0
         w = sum(text_width(piece, size, family, v) for piece, v in pieces)
@@ -147,10 +205,12 @@ class PdfWriter:
                 current = want
             ops.append(b" /%s %.2f Tf " % (FONT_KEYS[variant], size) + pdf_string(word) + b" Tj")
             if target:
-                shown = text_width(word.rstrip(".,;:)"), size, self.family, variant)
+                address = word if isinstance(word, Part) else address_in(word)
+                begin = cursor + text_width(word[:word.index(address)], size, self.family, variant)
+                shown = text_width(address, size, self.family, variant)
                 page.links.append(
                     b"<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [%.2f %.2f %.2f %.2f] "
-                    b"/A << /S /URI /URI " % (cursor, baseline - size * 0.25, cursor + shown, baseline + size)
+                    b"/A << /S /URI /URI " % (begin, baseline - size * 0.25, begin + shown, baseline + size)
                     + pdf_string(target) + b" >> >>")
             cursor += text_width(word, size, self.family, variant)
         ops.append(b" ET")
@@ -279,11 +339,41 @@ def _draw_header_line(writer: PdfWriter, text: str) -> None:
                      color=GREY if kind == "grey" else BLACK, leading=1.28)
 
 
+def _kept_together(writer: PdfWriter, blocks: list[Block], start: int, body: float) -> float:
+    """Height of a heading or job entry with what must stay on its page: its detail line and its first bullet."""
+    # Measured as it is drawn below: too high an estimate would push the end of a full page onto a second one.
+    height, width = 0.0, writer.right - writer.left
+    for i, (style, text) in enumerate(blocks[start:], start):
+        if style == "Heading1":
+            if i > start:
+                break
+            height += 24.6 if writer.look.dates == "right" else 22.9
+            continue
+        left, _, right = text.partition("\t")
+        size = body + {"Entry": 0.2, "EntrySub": -0.3}.get(style, 0)
+        room = width - (BULLET_INDENT if style == "ListBullet" else 0)
+        if right and writer.look.dates == "right":
+            room -= text_width(right, size, writer.family, "italic" if style == "EntrySub" else "regular") + 12
+        height += len(wrap(inline(left), size, room, writer.family)) * size * 1.24
+        if style == "Entry":
+            height += 0 if blocks[i - 1][0] == "Heading1" else 3
+        elif style != "EntrySub":
+            break
+    return height
+
+
 def render_pdf(blocks: list[Block], title: str, out: Path, paper: str, look: Look) -> None:
+    written = [printable(text) for _, text in blocks]
+    if missing := set().union(*(unknown for _, unknown in written)):
+        raise ValueError(f"the PDF fonts do not have: {' '.join(sorted(missing))}  Replace them, or write a .docx instead")
+    blocks = [(style, text) for (style, _), (text, _) in zip(blocks, written, strict=True)]
+    title = printable(title)[0]
     letter = is_letter(blocks)
     writer = PdfWriter(paper, look, LETTER_MARGIN if letter else look.margin)
     body = look.body_size(letter)
     for i, (style, text) in enumerate(blocks):
+        if style in ("Heading1", "Entry"):
+            writer.ensure(_kept_together(writer, blocks, i, body))
         if style == "Title":
             name = text.upper() if look.name_upper else text
             color = look.accent if look.dates == "inline" else BLACK

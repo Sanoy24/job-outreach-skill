@@ -10,6 +10,8 @@ Input: an optional period. If none is given, use the last 7 days. Also show tota
    python scripts/reply_rates.py --targets <tracker>/targets.csv [--since 7]
    ```
 
+   With `--since`, the targets found and those closed before sending are still counted for all time, and the script says so: most rows have no date for them.
+
    Rows whose Contact says "they wrote first" (a recruiter started them), and Replied or Interview rows with no Sent date, are listed apart by the script and are in none of its counts except follow-ups due. By hand, do the same.
 
    Count only what is in the tracker. If a number cannot be worked out from the data, say so instead of estimating.

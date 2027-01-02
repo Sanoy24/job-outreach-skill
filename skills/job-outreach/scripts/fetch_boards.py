@@ -186,7 +186,7 @@ def update_history(directory: str, postings: list[Posting]) -> ghost_radar.Histo
     """Save every posting fetched, not only the matches: reposts and shrinking boards need them all."""
     try:
         ghost_radar.save_snapshot(directory, [as_dict(p, with_text=False) for p in postings])
-    except OSError as exc:
+    except (OSError, ValueError) as exc:  # ValueError: text that cannot be written as UTF-8
         print(f"warning: could not save the snapshot: {exc}", file=sys.stderr)
     return ghost_radar.load_history(directory)
 

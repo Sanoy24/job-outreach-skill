@@ -205,5 +205,18 @@ class HiringFactsTest(unittest.TestCase):
         self.assertEqual(tracker.read_shared_facts()[1], [])
 
 
+class LinkAndDateTest(unittest.TestCase):
+    def test_job_ids_in_the_address_keep_two_jobs_apart(self):
+        for name in ("jk", "currentJobId", "token", "gh_jid"):
+            a, b = (tracker.normalize_url(f"https://jobs.example/view?{name}={n}&utm_source=x") for n in (1, 2))
+            self.assertNotEqual(a, b, name)
+
+    def test_a_date_without_zeros_or_with_slashes_is_read(self):
+        self.assertEqual({str(tracker.parse_day(t)) for t in ("2027-1-5", "2027/01/05", "2027-01-05 (moved)")},
+                         {"2027-01-05"})
+        for text in ("12/30/2026", "", "2027-13-01", "soon"):
+            self.assertIsNone(tracker.parse_day(text), text)
+
+
 if __name__ == "__main__":
     unittest.main()

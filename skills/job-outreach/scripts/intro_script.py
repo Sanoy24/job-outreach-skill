@@ -41,10 +41,17 @@ def read_script(text: str) -> str:
 
 def read_limit(text: str, default: int | None = DEFAULT_SECONDS) -> int | None:
     """Seconds from the '- Limit:' line; `default` (60) when it says nothing."""
-    match = re.search(r"^- Limit:[ \t]*(\d+(?:\.\d+)?)[ \t]*(min)?", text, re.MULTILINE | re.IGNORECASE)
-    if not match:
+    line = re.search(r"^- Limit:[ \t]*([^(\n]*)", text, re.MULTILINE | re.IGNORECASE)
+    stated = line.group(1).strip() if line else ""
+    if not stated or re.match(r"(?:none|no\b|not\b|[-?]+$)", stated, re.IGNORECASE):
         return default
-    return round(float(match.group(1)) * (60 if match.group(2) else 1))
+    if clock := re.match(r"(\d{1,2}):(\d{2})\b", stated):
+        return int(clock[1]) * 60 + int(clock[2])
+    # In "1-2 minutes" the second number is the limit.
+    amount = re.match(r"(?:\D{0,12}?)(?:\d+(?:\.\d+)?\s*(?:-|\u2013|to)\s*)?(\d+(?:\.\d+)?)\s*(m|s|$)", stated, re.IGNORECASE)
+    if not amount:
+        raise ValueError(f'could not read the limit "{stated}"; write it as "90 seconds" or "2 minutes"')
+    return round(float(amount[1]) * (60 if amount[2].lower() == "m" else 1))
 
 
 def _facts(text: str) -> list[str]:
@@ -120,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     utf8_output()
     try:
         result = check(Path(args.file), args.seconds, args.wpm)
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if not result["words"]:

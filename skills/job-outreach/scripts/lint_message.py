@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ui import utf8_output
+from ui import read_text, utf8_output
 from writing_rules import (
     TEMPLATE,
     Finding,
@@ -199,7 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def read_draft(path: str, stdin: TextIO | None) -> str:
     if path != "-":
-        return Path(path).read_text(encoding="utf-8")
+        return read_text(path)
     if stdin is not None:
         return stdin.read()
     # Decode as UTF-8 regardless of the console's code page.
@@ -212,10 +212,10 @@ def main(argv: list[str] | None = None, stdin: TextIO | None = None) -> int:
     try:
         text = read_draft(args.file, stdin)
         max_years = profile_years(args.profile) if args.profile else args.years
-        sources = [Path(p).read_text(encoding="utf-8") for p in args.source]
+        sources = [read_text(p) for p in args.source]
         if args.profile:
-            sources.append(Path(args.profile).read_text(encoding="utf-8"))
-    except OSError as exc:
+            sources.append(read_text(args.profile))
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if not text.strip():

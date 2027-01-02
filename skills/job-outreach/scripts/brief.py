@@ -37,6 +37,7 @@ from tracker import (
     FINAL,
     REOPENABLE,
     close_reason,
+    company_key,
     normalize,
     parse_day,
     read_actions,
@@ -94,6 +95,13 @@ def follow_ups(rows: list[dict[str, str]], today: date) -> list[dict]:
                                status=_flat(row["Status"]), link=_flat(row.get("Link", "")), actions=[],
                                posting="", posting_reason="", new_link="", suggestion=""))
     return _oldest_first(items)
+
+
+def undated(rows: list[dict[str, str]]) -> list[str]:
+    """Sent applications whose Follow-up cell holds something that is not a date: they would never come due."""
+    return [f"{_flat(row['Company'])}: {_flat(row['Role'])} ({_flat(row['Follow-up'])})" for row in rows
+            if row["Status"].lower() in ("sent", "followed up") and re.search(r"\d", row.get("Follow-up", ""))
+            and not parse_day(row["Follow-up"])]
 
 
 def check_postings(folder: Path, get_json: GetJson | None = None,
@@ -286,7 +294,7 @@ def second_chances(rows: list[dict[str, str]], postings: Sequence[Sequence[str]]
     closed: dict[str, tuple[str, str]] = {}  # company: (reason, close date or "")
     out: set[str] = set()
     for row in rows:
-        company, status = normalize(row["Company"]), row["Status"].lower()
+        company, status = company_key(row["Company"]), row["Status"].lower()
         reason = close_reason(row) if status == "closed" else ""
         if reason in REOPENABLE:
             if closed.get(company, ("",))[0] != "experience":  # the years still have to fit
@@ -298,7 +306,7 @@ def second_chances(rows: list[dict[str, str]], postings: Sequence[Sequence[str]]
              for p in shortlist(rows, today)[0]]
     items = []
     for company, role, link, *text in [*found, *postings]:
-        key = normalize(company)
+        key = company_key(company)
         if key in closed and key not in out:
             reason, day = closed[key]
             if reason == "experience":
@@ -482,7 +490,9 @@ def build(folder: Path, today: date, postings: Sequence[Sequence[str]] = (),
             and (normalize(i["company"]), normalize(i["role"])) not in recording]
     found = {"follow_ups": due, "taken_down": taken_down(shown, alive, today, kept), "actions": todo, "stuck": stuck, "second_chances": again,
              "recordings": record, "jobs": work}
-    brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values())}
+    unread = undated(rows)
+    brief: dict = {"today": today.isoformat(), "nothing_to_do": not any(found.values()) and not unread,
+                   "unreadable_follow_ups": unread}
     for key, _, cap in SECTIONS:
         brief[key] = {"items": found[key][:cap], "more": max(0, len(found[key]) - cap)}
     brief["minutes_shown"] = sum(i["minutes"] for key, _, _ in SECTIONS for i in brief[key]["items"])
@@ -545,6 +555,9 @@ def render_text(brief: dict, ui: Ui) -> str:
                 out.append(f"    {item['command']}")  # never cut, so it can be copied
         if more:
             out.append(ui.style(f"  +{more} more", "grey"))
+    if unread := brief["unreadable_follow_ups"]:
+        out += ["", f"{ui.marker('warn')} Follow-up date not readable, so it never comes due. Write it as YYYY-MM-DD:",
+                *(f"  {line}" for line in unread)]
     return "\n".join(out)
 
 

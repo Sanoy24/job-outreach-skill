@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from boards import BOARD_HOSTS
 from ui import Ui, clean_record, utf8_output
 
 FRESH, AGING, GHOST, UNKNOWN = "fresh", "aging", "likely ghost", "unknown"
@@ -55,7 +56,7 @@ class Sighting:
 class History:
     days: list[str] = field(default_factory=list)                        # snapshot dates, sorted
     roles: dict[tuple, dict[str, Sighting]] = field(default_factory=dict)  # role key -> posting key -> sighting
-    counts: dict[str, dict[str, int]] = field(default_factory=dict)       # company -> day -> open roles
+    counts: dict[str, dict[str, dict[str, int]]] = field(default_factory=dict)  # company -> day -> board -> open roles
 
     @property
     def empty(self) -> bool:
@@ -65,11 +66,17 @@ class History:
 # ---------- keys ----------
 
 def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+    return re.sub(r"[\W_]+", " ", (text or "").casefold()).strip()
 
 
 def role_key(company: str, title: str, location: str) -> tuple:
     return (_norm(company), _norm(title), _norm(location))
+
+
+def board_of(row: dict) -> str:
+    """Which of a company's boards a saved row came from: on a shared job site, the first part of the path says it."""
+    host, _, path = re.sub(r"^https?://", "", (row.get("url") or "").lower()).partition("/")
+    return f"{row.get('ats', '')}:{host}" + (f"/{path.partition('/')[0]}" if host in BOARD_HOSTS else "")
 
 
 def posting_key(p: dict) -> str:
@@ -109,8 +116,8 @@ def load_history(directory: str | Path | None) -> History:
         with path.open(encoding="utf-8", newline="") as fh:
             for row in csv.DictReader(fh):
                 company = row.get("company", "")
-                history.counts.setdefault(company, {})
-                history.counts[company][day] = history.counts[company].get(day, 0) + 1
+                boards = history.counts.setdefault(company, {}).setdefault(day, {})
+                boards[board_of(row)] = boards.get(board_of(row), 0) + 1
                 ids = history.roles.setdefault(role_key(company, row.get("title", ""), row.get("location", "")), {})
                 s = ids.get(posting_key(row))
                 if s is None:
@@ -151,8 +158,13 @@ def shrinking(history: History, company: str) -> str:
     window = [d for d in days[:-1] if 0 < (date.fromisoformat(latest) - date.fromisoformat(d)).days <= 90]
     if not window:
         return ""
-    peak_day = max(window, key=lambda d: counts[d])
-    peak, now = counts[peak_day], counts[latest]
+
+    def on_boards_read_now(day: str) -> int:
+        """Roles open that day on the boards that answered last time: one that failed is not a cut in jobs."""
+        return sum(n for board, n in counts[day].items() if board in counts[latest])
+
+    peak_day = max(window, key=on_boards_read_now)
+    peak, now = on_boards_read_now(peak_day), on_boards_read_now(latest)
     if peak >= 5 and now <= peak * 0.7:
         weeks = max(1, (date.fromisoformat(latest) - date.fromisoformat(peak_day)).days // 7)
         return f"{company} roles down {round(100 * (peak - now) / peak)}% in {weeks} week{'s' if weeks > 1 else ''}"

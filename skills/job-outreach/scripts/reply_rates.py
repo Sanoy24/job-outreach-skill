@@ -20,6 +20,7 @@ WAITING_STATUSES = {"sent", "followed up"}
 NO_REPLY = re.compile(r"\bno (?:reply|response|answer)\b|\bnever replied\b", re.IGNORECASE)
 REPLY = re.compile(r"\brepl(?:y|ied)\b|\breject(?:ed|ion)\b|\bdeclined\b|\binterview", re.IGNORECASE)
 INTERVIEW = re.compile(r"\binterview(?:ed|s)?\b", re.IGNORECASE)
+NO_INTERVIEW = re.compile(r"\b(?:no|without|before|not)\s+(?:an?\s+|any\s+|the\s+)?interview(?:ed|s)?\b", re.IGNORECASE)
 INBOUND = re.compile(r"\bthey wrote first\b", re.IGNORECASE)  # in Contact, as workflows/recruiter.md writes it
 ENOUGH = 10  # fewer sent than this and one reply swings the rate too far to compare
 
@@ -64,7 +65,8 @@ def got_reply(row: dict[str, str]) -> bool:
 
 
 def got_interview(row: dict[str, str]) -> bool:
-    return row["Status"].lower() == "interview" or (got_reply(row) and bool(INTERVIEW.search(row.get("Reply / notes", ""))))
+    return row["Status"].lower() == "interview" or (
+        got_reply(row) and bool(INTERVIEW.search(NO_INTERVIEW.sub("", row.get("Reply / notes", "")))))
 
 
 def wrote_first(row: dict[str, str]) -> bool:
@@ -118,9 +120,10 @@ def _rate_table(title: str, group: list[Rate], ui: Ui) -> str:
 
 def render_text(report: Report, ui: Ui, since_days: int | None) -> str:
     period = f"sent in the last {since_days} days" if since_days is not None else "all time"
-    totals = (f"{report.found} targets, {report.closed_before_sending} closed before sending, {report.sent} sent, "
-              f"{report.replied} replied, {report.interviews} reached an interview")
-    out = [ui.heading("Reply rates", period), "", totals]
+    table = f"{report.found} targets, {report.closed_before_sending} closed before sending"
+    outcome = f"{report.sent} sent, {report.replied} replied, {report.interviews} reached an interview"
+    totals = [f"{table}, {outcome}"] if since_days is None else [outcome, f"All time, not this period: {table}"]
+    out = [ui.heading("Reply rates", period), "", *totals]
     if report.overdue:
         out.append(f"{ui.marker('warn')} {report.overdue} follow-up{'s' if report.overdue > 1 else ''} due")
     if report.inbound:

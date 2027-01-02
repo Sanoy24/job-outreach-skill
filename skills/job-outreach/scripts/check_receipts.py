@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import http.client
 import json
 import re
 import sys
@@ -19,7 +20,8 @@ from web import http_get_page
 from writing_rules import NUMBER, numbers
 
 USER_AGENT = "job-outreach-receipts/1.0"
-LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(?<![(\w])(https?://[^\s)>]+)")
+URL = r"https?://(?:[^\s()<>]|\([^\s()<>]*\))+"  # brackets only in pairs, as in /wiki/Ruby_(language)
+LINK = re.compile(rf"\[([^\]]+)\]\(({URL})\)|(?<!\w)({URL})")
 BULLET = re.compile(r"^\s*[-*]\s+(\S.*)$")
 LOGIN = re.compile(r"/(?:log-?in|sign-?in|auth|sso)\b", re.IGNORECASE)
 BLOCKED = {401, 403, 405, 429, 999}  # often a refusal of scripts, not a dead page
@@ -41,8 +43,8 @@ def read_claims(markdown: str) -> list[tuple[str, list[str]]]:
     for line in strip_control_chars(markdown).splitlines():
         m = BULLET.match(line)
         if m:
-            urls = [link.group(2) or link.group(3).rstrip(".,;") for link in LINK.finditer(m.group(1))]
-            text = re.sub(r"\s+", " ", LINK.sub("", m.group(1)).replace("**", "")).strip(" .:;,-")
+            urls = [link.group(2) or link.group(3).rstrip(".,;:*_'\"") for link in LINK.finditer(m.group(1))]
+            text = re.sub(r"\s+", " ", re.sub(r"\(\s*\)", "", LINK.sub("", m.group(1))).replace("**", "")).strip(" .:;,-")
             claims.append((text, urls))
     return claims
 
@@ -61,7 +63,11 @@ def check_link(claim: str, url: str, get_page: GetPage) -> Receipt:
         return Receipt("no", claim, url, f"does not open (HTTP {exc.code})")
     except TimeoutError:
         return Receipt("unclear", claim, url, "too slow to answer; open it yourself")
+    except (http.client.HTTPException, LookupError) as exc:
+        return Receipt("unclear", claim, url, f"its answer could not be read ({type(exc).__name__}); open it yourself")
     except (OSError, ValueError) as exc:  # URLError is an OSError
+        if isinstance(getattr(exc, "reason", None), TimeoutError):
+            return Receipt("unclear", claim, url, "too slow to answer; open it yourself")
         return Receipt("no", claim, url, f"could not reach it: {getattr(exc, 'reason', exc)}")
     if LOGIN.search(final_url) and not LOGIN.search(url):
         return Receipt("no", claim, url, "asks for a login, so the reader cannot see it")

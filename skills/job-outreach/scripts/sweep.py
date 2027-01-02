@@ -45,6 +45,8 @@ STATE_DIR = "board-sweep"  # next to the profile, so it stays in the user's trac
 JOURNAL = "journal.jsonl"
 RESULTS = "open-companies.json"
 PART = 200  # boards between progress lines and saves of the results
+# The job site was busy or down for a moment. That says nothing about the board, so it is not a failed try.
+TEMPORARY = re.compile(r"rate limited|HTTP 50[234]")
 MAX_TRIES = 3  # a board that keeps failing is given up on after this many runs
 OUTAGE_MIN = 10  # a part this size with nothing reachable means the connection, not the boards
 
@@ -94,6 +96,8 @@ def pending(boards: list[Board], records: Iterable[dict]) -> list[Board]:
     tries: Counter[str] = Counter()
     for r in records:
         key, error = r.get("board"), r.get("error")
+        if error and TEMPORARY.search(str(error)):
+            continue  # the site was busy, which says nothing about the board
         if not key:
             continue
         if error is None or error == "not found":
@@ -371,12 +375,12 @@ def add_and_say(args: argparse.Namespace, choose: Callable[[], list[dict]]) -> i
 
 def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Candidate, journal: TextIO,
                workers: int, verbose: bool) -> bool:
-    """Read one part, recording each board as it finishes. False when nothing could be reached."""
+    """Read one part, recording each board as it finishes. False when nothing could be reached, or most was refused."""
     unreachable: list[dict] = []
-    answered = 0
+    answered = busy = 0
 
     def on_board(board: Board, result: list[Posting] | Exception) -> None:
-        nonlocal answered
+        nonlocal answered, busy
         record: dict = {"board": board_key(board), "slug": board.slug, "company": board.company}
         if isinstance(result, Exception):
             record["error"] = fb.failure_kind(result)
@@ -384,10 +388,15 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
                 unreachable.append(record)  # held back until it is clear the connection works
                 return
         else:
-            record |= {"roles": len(result), "open": open_jobs(result, candidate)}
+            try:
+                record |= {"roles": len(result), "open": open_jobs(result, candidate)}
+            except Exception as exc:  # noqa: BLE001 - one odd posting must not stop the sweep at this board every time
+                record["error"] = f"could not be checked ({type(exc).__name__})"
+                result = []
             if domain := company_domain(board, result):
                 record["domain"] = domain
         answered += 1
+        busy += bool(TEMPORARY.search(record.get("error", "")))
         write_record(journal, record)
 
     fb.fetch_all(part, get_json, True, workers=workers, verbose=verbose, on_board=on_board)
@@ -395,7 +404,7 @@ def sweep_part(part: list[Board], get_json: GetJson, candidate: eligibility.Cand
         return False
     for record in unreachable:
         write_record(journal, record)
-    return True
+    return busy < OUTAGE_MIN or busy * 2 < answered  # go on later when the site is refusing most requests
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -529,7 +538,8 @@ def main(argv: list[str] | None = None, get_json: GetJson | None = None) -> int:
             for start in range(0, len(todo), size):
                 part = todo[start:start + size]
                 if not sweep_part(part, web, candidate, journal, args.workers, args.verbose):
-                    print("error: none of these boards could be reached; check the connection and run this again",
+                    print("error: most of these boards could not be reached, or their site is refusing requests for now; "
+                          "check the connection, or wait an hour, and run this again",
                           file=sys.stderr)
                     status = 1
                     break

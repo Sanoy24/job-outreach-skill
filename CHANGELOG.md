@@ -4,6 +4,36 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+- "Already in your tracker" no longer matches two companies that share only a note in brackets, such as "(Remote)", or jobs that share only a title in their link, and it leaves out logged scam messages. It no longer stops you from applying to a job you saved yourself or answering a recruiter, and for a closed job it shows why it was closed, from the notes too.
+- A session opened inside the tracker's folder finds the tracker there.
+- `eligibility.py` still gives its verdict when `targets.csv` cannot be read, and a malformed link no longer stops it.
+- CV judge: a verdict that changed because you edited the line is no longer called borderline for certain, and an empty earlier review is an error again.
+- PDF: text joined to a bold word no longer runs past the margin when the two are wider than a line.
+- Eligibility: "you don't need to be authorized to work in the US", "US national holidays" and rules about other people are no longer read as rules for you. "Able to work in Germany" and "must be a US person" are recognized more often. A country you need a visa for no longer counts as one you can work in, and `--country` replaces the profile's country.
+- Time zones: an ordinary "us" or "est" is no longer a time zone, and "9am to 5", team time ranges and preferred hours are read correctly.
+- Brief: a Sent job whose follow-up date cannot be read is named instead of never coming due. Dates such as 2027-1-5 and 2027/01/05 are read.
+- Morning brief: a job you already fetched in a search by hand still shows up as new.
+- Ghost check: a board that could not be read no longer looks like a company cutting jobs, job titles in other scripts are told apart, and a saved "not a ghost" is not a ghost.
+- Reply rates: "no interview" in the notes is no longer an interview, and with `--since` the numbers that cover the whole table say so.
+- Sweep: a job site that is busy no longer uses up a board's tries, and the sweep stops when a site refuses most requests. One odd posting no longer stops it.
+- Job boards: board names with spaces, the EU Greenhouse address and job text with styled line breaks are read correctly. A bad link or a connection that breaks off stops only its own row.
+- `form_fields.py` also reads the help text under each question, and lists Greenhouse's compliance and demographic questions.
+- Fix something first: "I want to work on this", "let me take this" and similar comments count as taken.
+- Text aimed at an AI is found when it is split by a line break, by soft hyphens or hidden behind a flag emoji.
+- Recruiter check: "don't forget to pay the fee" and "you can't start until you pay" are warnings, and so are free mail addresses such as yahoo.co.uk.
+- Take-home check: more git settings that can run a program, commands split over two lines, and files disguised with a NUL byte are found. Files it did not read are named.
+- CV and letters: a bullet wrapped over two lines stays one bullet, comments, dividers, italics and code marks no longer reach the page, and the name under "Kind regards," gets its own line.
+- PDF: characters the fonts lack are an error that names them instead of a silent "?", common symbols such as arrows are written plainly, very long links are cut to fit and still work, and a job keeps its first bullet on its page.
+- CV check: "go live" is not Go and "the rest" is not REST, a term is found across a line break, and a missing years line in the profile gives a warning.
+- CV judge: a quote must match whole words, so "Java" is not proven by "JavaScript".
+- Message and CV checks: "ten years", "10-year career" and "3.5 years" are read correctly, and years of something else ("a 10-year-old codebase") are only a warning.
+- Files saved by Notepad are read, and one that is not UTF-8 gives a clear error.
+- Receipts: links in brackets or bold are checked, and a page that is too slow is "unclear", not "dead".
+- Intro script: limits such as "1:30" and "1-2 minutes" are read, and an unreadable one is an error.
+- Instructions: with an online tracker, the agent saves your profile for the scripts, remembers a "keep it open", and knows which folder to attach files from. The posting's text is saved with each application. A job you asked about is not closed without asking you.
+- The release zip holds only files that are in git.
+
 ## [3.8.0] - 2027-01-02
 
 ### Added

@@ -54,7 +54,7 @@ Offer only the way that fits the agent you are running in. If you are not sure w
 - Never change permission settings, turn off a confirmation or pass a flag that lifts file limits to make this work.
 - When you offer the command, say in a line or two what a clean browser does not protect (below).
 
-A newly added server usually needs a new session. First save the prepared files, then add a Log row whose Next says exactly where to pick up ("Submit Ferncroft: files are ready in applications/ferncroft-platform-engineer"). Tell the user to start a new session and say "submit Ferncroft".
+A newly added server usually needs a new session. First save the prepared files, then add an Actions row that says exactly where to pick up ("Submit Ferncroft: files are ready in applications/ferncroft-platform-engineer"); in an older tracker without an Actions table, the Log row's Next. Tell the user to start a new session and say "submit Ferncroft".
 
 ### Their everyday browser, only if they ask
 

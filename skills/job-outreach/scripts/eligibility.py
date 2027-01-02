@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -23,7 +24,16 @@ from posting_facts import (
     sentences,
 )
 from time_zones import parse_utc, time_zone_check
-from tracker import company_facts, known_rows, parse_day, read_hiring_facts, read_rows, read_shared_facts
+from tracker import (
+    CLOSE_REASONS,
+    close_reason,
+    company_facts,
+    known_rows,
+    parse_day,
+    read_hiring_facts,
+    read_rows,
+    read_shared_facts,
+)
 from ui import Ui, clean_record, utf8_output
 
 ELIGIBLE, NOT_ELIGIBLE, UNCLEAR = "eligible", "not eligible", "unclear"
@@ -72,6 +82,29 @@ def filled_fields(path: str) -> dict[str, str]:
             for k, v in profile_fields(path).items()}
 
 
+NEEDS_PERMIT = re.compile(r"\b(?:needs?|requires?|requiring|without|no|not|don['\u2019]t)\b[^.;]{0,40}?\b(?:visas?|sponsor\w*|permits?|authori\w+)|"
+                          r"\b(?:visas?|sponsorship|permits?)\s+(?:is\s+|are\s+)?(?:needed|required)", re.IGNORECASE)
+NO_PERMIT_NEEDED = re.compile(r"\b(?:no|without(?:\s+a)?)\s+(?:visas?|sponsorship|(?:work\s+)?permits?)(?:\s+(?:is\s+)?(?:needed|required))?\s+"
+                              r"(?=(?:for|in)\b)|\b(?:do(?:es)?\s+not|don['\u2019]t)\s+(?:need|require)\s+(?:a\s+)?(?:visa|sponsorship|permit)\w*",
+                              re.IGNORECASE)
+WORK_RIGHT = re.compile(r"\b(?:citizen\w*|national|passport|resident|residen\w+|authori[sz]ed|right\s+to\s+work|(?:can|may)\s+work|"
+                        r"permit|visa)\b", re.IGNORECASE)
+
+
+def work_rights(text: str) -> set[str]:
+    """Countries a "Work authorization" line says the user can work in, leaving out those where they need a visa."""
+    found: set[str] = set()
+    for clause in re.split(r"[;.\n]|\bbut\b", NO_PERMIT_NEEDED.sub(" can work ", text)):
+        need = NEEDS_PERMIT.search(clause)
+        if need:
+            clause = clause[:need.start()]
+            if not WORK_RIGHT.search(clause):  # "US and Germany: need a visa"
+                continue
+        for place in geo.find_places(clause):
+            found |= {place} if place in geo.COUNTRIES else set(geo.REGIONS.get(place, ()))
+    return found
+
+
 def candidate_from_profile(path: str) -> Candidate:
     """Read Basics from profile.md: 'City, country', 'Time zone', 'Work authorization', 'Open to'."""
     fields = profile_fields(path)
@@ -79,7 +112,7 @@ def candidate_from_profile(path: str) -> Candidate:
     country = geo.canonical_country(location.split(",")[-1]) or geo.canonical_country(location)
     if not country:
         raise ValueError(f"{path}: cannot read a country from 'City, country' ({location!r})")
-    authorized = {p for p in geo.find_places(fields.get("work authorization", "")) if p in geo.COUNTRIES}
+    authorized = work_rights(fields.get("work authorization", ""))
     open_to = fields.get("open to", "").lower()
     return Candidate(
         country=country,
@@ -163,6 +196,8 @@ def _decide_stated_places(candidate: Candidate, facts: PostingFacts, is_remote: 
 
 def _decide_remote(candidate: Candidate, location: str, places: set[str], facts: PostingFacts, checks: list[str],
                    time_zone_quote: str) -> Verdict:
+    if not candidate.remote:
+        return Verdict(NOT_ELIGIBLE, "remote role, and you are not open to remote", quote(location))
     if facts.residency and not places - {"Worldwide"}:  # time zones or "worldwide" do not answer this
         return Verdict(UNCLEAR, f"asks you to be based in {facts.residency}", quote(facts.residency_quote), checks)
     if facts.worldwide_quote or "Worldwide" in places:
@@ -174,8 +209,6 @@ def _decide_remote(candidate: Candidate, location: str, places: set[str], facts:
         if facts.sponsors and candidate.relocation:
             return Verdict(UNCLEAR, f"remote within {where}; they mention sponsorship", quote(facts.sponsor_quote))
         return Verdict(NOT_ELIGIBLE, f"remote, but only within {where}", quote(location))
-    if not candidate.remote:
-        return Verdict(NOT_ELIGIBLE, "remote role, and you are not open to remote", quote(location))
     if checks:
         return Verdict(ELIGIBLE, f"remote; {checks[0]}", quote(time_zone_quote), checks)
     return Verdict(UNCLEAR, "remote, but where they hire is not stated", quote(location or "no location given"))
@@ -335,6 +368,9 @@ def candidate_from_args(args: argparse.Namespace) -> Candidate:
         if not country:
             raise ValueError(f"unknown country {args.country!r}")
         candidate = candidate or Candidate(country)
+        if country != candidate.country:  # the profile's own country and time zone no longer apply
+            candidate.authorized -= {candidate.country}
+            candidate.utc = None
         candidate.country = country
         candidate.authorized |= {country}
     if candidate is None:
@@ -343,7 +379,11 @@ def candidate_from_args(args: argparse.Namespace) -> Candidate:
         candidate.utc = parse_utc(args.utc)
         if candidate.utc is None:
             raise ValueError(f"cannot read --utc {args.utc!r}; use an offset like +3 or -5:30")
-    candidate.authorized |= {c for name in args.authorized.split(",") if (c := geo.canonical_country(name))}
+    for name in filter(None, map(str.strip, args.authorized.split(","))):
+        places = work_rights(name)
+        if not places:
+            raise ValueError(f"unknown country {name!r} in --authorized")
+        candidate.authorized |= places
     if args.open_to is not None:
         candidate.remote = "remote" in args.open_to.lower()
         candidate.relocation = "reloc" in args.open_to.lower()
@@ -364,15 +404,22 @@ def postings_from_args(args: argparse.Namespace) -> list[dict]:
 
 
 def targets_beside(profile: str) -> list[dict[str, str]]:
-    """The Targets table next to the profile; empty when there is none."""
+    """The Targets table next to the profile; empty when there is none, or with a warning when it cannot be read."""
     path = Path(profile).with_name("targets.csv")
-    return read_rows(str(path)) if path.is_file() else []
+    try:
+        return read_rows(str(path)) if path.is_file() else []
+    except (OSError, ValueError, csv.Error) as exc:  # the location check does not need this table
+        print(f"warning: did not check whether this is already in your tracker: {exc}", file=sys.stderr)
+        return []
 
 
 def tracked_line(row: dict[str, str]) -> str:
     when = f", sent {row['Sent']}" if row.get("Sent") else ""
-    why = f": {reason}" if (reason := row.get("Close reason") or row.get("Eligibility")) else ""
-    return f"{row['Company']}, {row['Role']} ({row['Status'] or 'no status'}{when}){why}"
+    reason = row.get("Eligibility", "")
+    if row["Status"].lower() == "closed":  # any of the three can hold the reason, so show them all
+        closed = [CLOSE_REASONS.get(close_reason(row), ""), quote(row.get("Reply / notes", ""))]
+        reason = "; ".join(filter(None, [*closed, f"eligibility: {reason}" if reason else ""]))
+    return f"{row['Company']}, {row['Role']} ({row['Status'] or 'no status'}{when})" + (f": {reason}" if reason else "")
 
 
 def posting_warnings(posting: dict) -> list[dict]:

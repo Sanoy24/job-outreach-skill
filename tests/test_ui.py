@@ -80,6 +80,11 @@ class TableTest(unittest.TestCase):
         self.assertEqual(ui_mod.pad("日本", 6), "日本  ")
 
 
+class TextTest(unittest.TestCase):
+    def test_half_an_emoji_is_dropped(self):
+        self.assertEqual(ui_mod.strip_control_chars("Dev \ud83d now"), "Dev  now")
+
+
 if __name__ == "__main__":
     unittest.main()
 

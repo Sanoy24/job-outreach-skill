@@ -322,5 +322,13 @@ class CommandLineTest(unittest.TestCase):
             self.assertTrue(err)
 
 
+class ClaimTest(unittest.TestCase):
+    def test_other_ways_to_take_an_issue(self):
+        for text in ("I want to work on this", "Let me take this one", "I'll give it a try", "I am submitting a PR"):
+            self.assertTrue(ff.CLAIM.search(text), text)
+        for text in ("I want to know if this still happens", "Let me know if you need more"):
+            self.assertFalse(ff.CLAIM.search(text), text)
+
+
 if __name__ == "__main__":
     unittest.main()

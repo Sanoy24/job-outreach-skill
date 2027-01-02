@@ -149,5 +149,19 @@ class MainTest(unittest.TestCase):
         self.assertIn("keep it to 1", out.getvalue())
 
 
+class OrdinaryWordTest(unittest.TestCase):
+    def test_a_skill_that_is_also_a_word_needs_its_capital(self):
+        self.assertFalse(cv_check.term_in("Go", "ready to go live"))
+        self.assertTrue(cv_check.term_in("Go", "Python, Go"))
+        self.assertFalse(cv_check.term_in("REST", "the rest of the team"))
+        self.assertTrue(cv_check.term_in("REST", "a REST API"))
+
+    def test_a_term_is_found_across_a_line_break(self):
+        self.assertTrue(cv_check.term_in("machine learning", "machine\nlearning"))
+
+    def test_skills_with_the_colon_outside_the_bold(self):
+        self.assertEqual(cv_check.skill_terms("## Skills\n\n**Languages**: Python, Go\n"), ["Python", "Go"])
+
+
 if __name__ == "__main__":
     unittest.main()

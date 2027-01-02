@@ -502,8 +502,8 @@ python skills/job-outreach/scripts/intro_script.py intro.md --seconds 60
 A tracker made before the Actions table keeps its to-dos in the last log row's "Next" text. This shows them as Actions rows and writes nothing until you add `--move`:
 
 ```bash
-python scripts/tracker.py --tracker <folder>
-python scripts/tracker.py --tracker <folder> --move
+python skills/job-outreach/scripts/tracker.py --tracker <folder>
+python skills/job-outreach/scripts/tracker.py --tracker <folder> --move
 ```
 
 It splits the text at line breaks, semicolons and sentence ends, keeps your words, and fills Target and Due only when a row names one tracked company or one date. Your log stays as it is.
@@ -513,7 +513,7 @@ It splits the text at line breaks, semicolons and sentence ends, keeps your word
 When a company says outright whether it can hire in your country, the agent offers to save it. After your yes:
 
 ```bash
-python scripts/tracker.py --tracker <folder> --add-fact --company Acme --country Kenya --hires no \
+python skills/job-outreach/scripts/tracker.py --tracker <folder> --add-fact --company Acme --country Kenya --hires no \
     --source "email from their recruiter at Acme" --date 2026-12-20
 ```
 

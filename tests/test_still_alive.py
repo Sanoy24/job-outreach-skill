@@ -217,5 +217,10 @@ class CliTest(TrackerCase):
         self.assertIn("gone", table.getvalue())
 
 
+class BadLinkTest(TrackerCase):
+    def test_a_link_that_is_no_address_does_not_stop_the_others(self):
+        self.assertIsNone(sa.job_of("https://[company].example/jobs/1"))
+
+
 if __name__ == "__main__":
     unittest.main()

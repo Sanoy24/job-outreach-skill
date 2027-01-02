@@ -161,7 +161,7 @@ class SnapshotTest(HistoryCase):
         self.write(0, [job("2", company="Beta")])
         history = gr.load_history(self.dir)
         self.assertEqual(history.days, [TODAY.isoformat()])
-        self.assertEqual(sum(sum(c.values()) for c in history.counts.values()), 2)
+        self.assertEqual(sum(sum(b.values()) for c in history.counts.values() for b in c.values()), 2)
 
     def test_notes(self):
         self.assertIn("no board history yet", gr.history_note(gr.History()))
@@ -232,6 +232,18 @@ class FetchBoardsSnapshotTest(unittest.TestCase):
         self.assertIn("! open 4 months", out)
         self.assertIn("2 likely ghost (2 hidden)", out)
         self.assertIn("--show-ghosts", out)
+
+
+class TwoBoardsTest(HistoryCase):
+    def test_a_board_that_failed_is_not_a_cut_in_jobs(self):
+        def on(board, n):
+            return [job(f"{board}{i}", title=f"Role {board}{i}") | {"url": f"https://{board}.example/{i}"} for i in range(n)]
+        self.write(21, on("one", 6) + on("two", 6))
+        self.write(0, on("one", 6))
+        self.assertEqual(gr.shrinking(gr.load_history(self.dir), "Acme"), "")
+
+    def test_titles_in_other_scripts_stay_apart(self):
+        self.assertNotEqual(gr._norm("\u0418\u043d\u0436\u0435\u043d\u0435\u0440"), gr._norm("\u041c\u0435\u043d\u0435\u0434\u0436\u0435\u0440"))
 
 
 if __name__ == "__main__":

@@ -129,5 +129,19 @@ class MainTest(unittest.TestCase):
             self.assertIn("Open it in a browser", err)
 
 
+class WholeFormTest(unittest.TestCase):
+    def test_greenhouse_compliance_and_demographic_questions_are_listed(self):
+        data = {"title": "Dev", "questions": [
+                    {"label": "Why us?", "description": "<p>Please do not use AI to write this.</p>", "required": True,
+                     "fields": [{"type": "textarea"}]}],
+                "compliance": [{"type": "eeoc", "questions": [
+                    {"label": "VeteranStatus", "required": False, "fields": [{"type": "multi_value_single_select"}]}]}],
+                "demographic_questions": {"description": "<p>Optional</p>", "questions": [
+                    {"label": "Pronouns", "required": False, "type": "multi_value_single_select"}]}}
+        form = form_fields.greenhouse("acme", "1", lambda url, body=None: data)
+        self.assertEqual([f.label for f in form.fields][:3], ["Why us?", "VeteranStatus", "Pronouns"])
+        self.assertEqual(form_fields.notices(form), ["Please do not use AI to write this."])
+
+
 if __name__ == "__main__":
     unittest.main()

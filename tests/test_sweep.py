@@ -426,5 +426,23 @@ class BoardByHandTest(unittest.TestCase):
         self.assertEqual(list(self.tmp.iterdir()), [])
 
 
+class BusySiteTest(unittest.TestCase):
+    def test_a_busy_site_does_not_use_up_the_tries(self):
+        board = sweep.named_board("Acme", "ashby:acme")
+        key = sweep.board_key(board)
+        for error, left in (("rate limited", 1), ("HTTP 503", 1), ("not found", 0), ("HTTP 500", 0)):
+            records = [{"board": key, "error": error}] * 5
+            self.assertEqual(len(sweep.pending([board], records)), left, error)
+
+    def test_the_sweep_stops_when_the_site_refuses_most_requests(self):
+        part = [sweep.named_board(f"Made Up {n}", f"ashby:made-up-{n}") for n in range(12)]
+
+        def busy(url):
+            raise urllib.error.HTTPError(url, 503, "busy", {}, None)
+
+        candidate = sweep.eligibility.Candidate("Kenya", utc=3)
+        self.assertFalse(sweep.sweep_part(part, busy, candidate, io.StringIO(), 2, False))
+
+
 if __name__ == "__main__":
     unittest.main()

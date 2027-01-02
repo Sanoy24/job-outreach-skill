@@ -65,10 +65,10 @@ def baseline(history: list[tuple[str, dict[str, str]]], job_id: str, sent: str) 
 
 def job_of(link: str) -> tuple[Board, str] | None:
     """The board and posting id a link on a job board names; the id is "" if it names no posting."""
-    parts = urlsplit(link)
-    if parts.netloc.lower() not in BOARD_HOSTS:
-        return None
     try:
+        parts = urlsplit(link)
+        if parts.netloc.lower() not in BOARD_HOSTS:
+            return None
         board = parse_board(link)
     except ValueError:
         return None
@@ -260,16 +260,18 @@ def check_applications(folder: str | Path, get_json: GetJson | None = None, get_
     def look(row: dict[str, str]) -> tuple[str, str, Callable[[], tuple[str, str, str]]]:
         """(the site asked, what must wait for each other there, the check itself). No network yet."""
         link = row.get("Link", "")
-        parts = urlsplit(link)
+        try:
+            parts = urlsplit(link)
+        except ValueError:  # such as "https://[company].com", left from a template
+            return "", "", lambda: (UNCHECKED, "the saved link is not a valid web address", "")
         found = job_of(link)
         candidates = [found] if found and found[1] else []
         if not found:  # a company's own site: use its watched board when the posting id is known
             own = [b for b in watched if company_key(b.company) == company_key(row["Company"])]
             jid = parse_qs(parts.query).get("gh_jid", [""])[0]
             candidates = [(b, jid) for b in own if jid and b.ats == "greenhouse"]
-            if not candidates:
-                if saved := saved_at.get(normalize_url(link)):
-                    candidates = [(b, saved["id"].lower()) for b in own if b.ats == saved.get("ats")]
+            if not candidates and (saved := saved_at.get(normalize_url(link))):
+                candidates = [(b, saved["id"].lower()) for b in own if b.ats == saved.get("ats")]
         if parts.scheme.lower() not in ("http", "https"):
             return "", "", lambda: (UNCHECKED, "no web link saved for this application", "")
         if candidates:

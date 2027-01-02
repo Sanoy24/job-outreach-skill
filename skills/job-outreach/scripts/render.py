@@ -12,6 +12,7 @@ from cv_markdown import is_letter, letter_blocks, letterhead, parse, written_dat
 from docx_writer import render_docx
 from looks import STYLES
 from pdf_writer import render_pdf
+from ui import read_text
 
 
 def render(markdown: str, out: Path, paper: str = "a4", style: str = "modern") -> None:
@@ -33,7 +34,7 @@ def add_letterhead(markdown: str, cv: Path) -> str:
     blocks, title = parse(markdown)
     if title or not is_letter(blocks):
         return markdown
-    head = letterhead(cv.read_text(encoding="utf-8")) if cv.is_file() else ""
+    head = letterhead(read_text(cv)) if cv.is_file() else ""
     if not head:
         raise ValueError(f"the letter has no header and no CV to take it from was found at {cv}; pass --cv <cv.md>")
     return f"{head}\n\n{markdown.lstrip()}"
@@ -50,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     source = Path(args.markdown)
     try:
-        markdown = add_letterhead(source.read_text(encoding="utf-8"), Path(args.cv or source.with_name("cv.md")))
+        markdown = add_letterhead(read_text(source), Path(args.cv or source.with_name("cv.md")))
         render(markdown, Path(args.output), args.paper, args.style)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

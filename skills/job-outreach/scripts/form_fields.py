@@ -47,6 +47,7 @@ class Field:
     label: str
     kind: str
     required: bool
+    help: str = ""  # the text under the question
 
 
 @dataclass(frozen=True)
@@ -60,9 +61,9 @@ class Unreadable(ValueError):
     """The form cannot be read by a script."""
 
 
-def field(label: str, kinds: list[str], required: object) -> Field:
-    text = " ".join(html_to_text(label or "").split())
-    return Field(text, " or ".join(dict.fromkeys(KINDS.get(k, k.replace("_", " ")) for k in kinds)), bool(required))
+def field(label: str, kinds: list[str], required: object, help_text: str | None = "") -> Field:
+    text, more = (" ".join(html_to_text(t or "").split()) for t in (label, help_text))
+    return Field(text, " or ".join(dict.fromkeys(KINDS.get(k, k.replace("_", " ")) for k in kinds)), bool(required), more)
 
 
 # ---------- one reader per job board ----------
@@ -70,9 +71,19 @@ def field(label: str, kinds: list[str], required: object) -> Field:
 def greenhouse(slug: str, job: str, get_json: GetJson) -> Form:
     data = fetch_json(get_json, f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs/{job}?questions=true")
     questions = (data.get("questions") or []) + (data.get("location_questions") or [])
-    return Form("Greenhouse", data.get("title", ""), [
-        field(q.get("label", ""), kinds, q.get("required")) for q in questions
-        if (kinds := [f.get("type", "") for f in q.get("fields") or [] if f.get("type") != "input_hidden"])])
+    notes: list[Field] = []
+    for block in data.get("compliance") or []:  # veteran status, disability and similar, asked by US employers
+        questions += block.get("questions") or []
+        notes += [field(block["description"], ["infobox"], False)] if block.get("description") else []
+    fields = [field(q.get("label", ""), kinds, q.get("required"), q.get("description")) for q in questions
+              if (kinds := [f.get("type", "") for f in q.get("fields") or [] if f.get("type") != "input_hidden"])]
+    demographic = data.get("demographic_questions") or {}
+    for q in demographic.get("questions") or []:
+        kind = str(q.get("type") or "multi_value_single_select")
+        fields.append(field(q.get("label", ""), [kind], q.get("required"), q.get("description")))
+    if demographic.get("description"):
+        notes.append(field(demographic["description"], ["infobox"], False))
+    return Form("Greenhouse", data.get("title", ""), fields + notes)
 
 
 ASHBY_QUERY = """query ApiJobPosting($org: String!, $id: String!) {
@@ -92,7 +103,8 @@ def ashby(org: str, job: str, get_json: GetJson) -> Form:
             fields.append(field(section["descriptionHtml"], ["infobox"], False))
         for entry in section.get("fieldEntries") or []:
             spec = entry.get("field") or {}
-            fields.append(field(spec.get("title", ""), [spec.get("type", "")], entry.get("isRequired")))
+            fields.append(field(spec.get("title", ""), [spec.get("type", "")], entry.get("isRequired"),
+                                entry.get("descriptionHtml")))
     return Form("Ashby", posting.get("title", ""), fields)
 
 
@@ -135,7 +147,11 @@ class LeverPage(HTMLParser):
         if tag == "title":
             self._in_title = True
         elif tag == "input" and name.endswith("[baseTemplate]"):   # the company's own questions, as JSON
-            for q in json.loads(a.get("value") or "{}").get("fields") or []:
+            try:
+                questions = json.loads(a.get("value") or "{}").get("fields") or []
+            except (ValueError, AttributeError) as exc:
+                raise Unreadable("the company's own questions on this Lever form could not be read") from exc
+            for q in questions:
                 self.fields.append(field(q.get("text", ""), [q.get("type", "")], q.get("required")))
         elif tag == "input" and name in LEVER_FIELDS:
             self.fields.append(Field(LEVER_FIELDS[name], "file" if name == "resume" else "text", "required" in a))
@@ -202,12 +218,12 @@ def cover_letter(form: Form) -> tuple[str, str]:
 
 def notices(form: Form) -> list[str]:
     """Anything on the form that restricts AI help. Shown to the user as a caution; answers are still written."""
-    return [f.label for f in form.fields if NO_AI.search(f.label)]
+    return [text for f in form.fields for text in (f.label, f.help) if NO_AI.search(text)]
 
 
 def warnings(form: Form) -> list[dict]:
     """Text on the form that tries to steer the agent; "field" is the label it is in."""
-    return [{**found, "field": injection.snippet(label)} for label in [form.title, *(f.label for f in form.fields)]
+    return [{**found, "field": injection.snippet(label)} for label in [form.title, *(text for f in form.fields for text in (f.label, f.help) if text)]
             for found in injection.find(label)]
 
 

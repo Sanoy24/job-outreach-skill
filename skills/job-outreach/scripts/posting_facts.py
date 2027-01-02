@@ -41,11 +41,18 @@ RESTRICT = [  # sentences that limit where the candidate must be
 ]
 AUTHORIZATION = [
     re.compile(r"\b(?:must|need to|needs to|required to|should)\s+(?:be\s+)?(?:legally\s+)?(?:authori[sz]ed|eligible|"
-               r"permitted|able)\s+to\s+(?:legally\s+)?work\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
+               r"permitted|legally\s+able)\s+to\s+(?:legally\s+)?work\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
+    # Plain "able to work in" is often about skills or hours, so the place has to follow at once.
+    re.compile(r"\bable\s+to\s+(?:legally\s+work\s+in|work\s+for\s+(?:any|an?)\s+(?:\w+\s+)?employer\s+in|"
+               r"work\s+in(?=\s+(?:the\s+)?" + geo.NAME_LIST + r")(?!\s+(?:\S+\s+){1,4}(?:hours?|times?|time[- ]?zones?|shifts?|markets?)\b))"
+               r"\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\b(?:work|employment)\s+authori[sz]ation\s+(?:in|for)\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
     re.compile(r"\b(?:legally\s+)?authori[sz]ed\s+to\s+work\s+in\s+(?:the\s+)?" + PLACE, re.IGNORECASE),
 ]
-US_PERSON = re.compile(r"\b(?:U\.?S\.?|United States)\s+(?:citizen(?:ship)?|person|national)s?\b|\bsecurity clearance\b|"
+US_PERSON = re.compile(r"\b(?:U\.?S\.?|United States)\s+(?:(?:citizen(?:ship)?|person)s?\b|"
+                       r"nationals?\b(?!\s+(?:holiday|team|average|market|brand|campaign|security|chain|retail|news|network|park|"
+                       r"carrier|account|sales|office|health|standard|survey|media|press|bank|championship|lab|league|institut)))|"
+                       r"\bsecurity clearance\b|"
                        r"\b(?:secret|top secret|TS/SCI)\s+clearance\b|\bgreen card\b|\bITAR\b", re.IGNORECASE)
 # Wording that names citizenship or green cards without requiring them.
 US_PERSON_WELCOME = re.compile(r"\bgreen\s+cards?\s+(?:sponsorship|support|applications?|process(?:ing)?)\b|"
@@ -66,6 +73,14 @@ HEDGE = re.compile(r"\bevery\s+(?:role|position|candidate)\b|\ball\s+(?:roles|po
                    r"\bnot\s+(?:always|guaranteed)\b|\bmay\s+not\s+be\s+able\b", re.IGNORECASE)
 # "Unable to sponsor for all roles" can mean none of them or not every one.
 ALL_ROLES = re.compile(r"\ball\s+(?:roles|positions|candidates)\b", re.IGNORECASE)
+# "You do not need to be based in the US", "US citizenship is not required": the rule does not apply.
+NOT_BEFORE = re.compile(r"(?:\b(?:not|never)|n['\u2019]t)\s+(?:currently\s+|actually\s+)?"
+                        r"(?:(?:need|have|required)\s+(?:to\s+be\s+)?(?:legally\s+)?)?$", re.IGNORECASE)
+NOT_AFTER = re.compile(r"^[^.,;]*?\b(?:(?:is|are)\s+not|isn['\u2019]t|aren['\u2019]t|not)\s+(?:\w+ly\s+)?"
+                       r"(?:required|needed|necessary|mandatory|a\s+(?:must|requirement))\b", re.IGNORECASE)
+# "Our customers must be based in the US": a rule for someone else.
+OTHERS = re.compile(r"\b(?:customer|client|user|vendor|supplier|partner|merchant|patient|guest|member)s?\s+(?:who\s+|that\s+)?$",
+                    re.IGNORECASE)
 PAY_SENTENCE = re.compile(r"\b(?:salary|compensation|pay\s+range|base\s+pay|pay\s+transparency|OTE)\b", re.IGNORECASE)
 HYBRID = re.compile(r"\bhybrid\b|\bin[- ]office\b|\bon[- ]?site\b", re.IGNORECASE)
 # Only phrases about where they hire. "Globally distributed team" describes the team, not hiring.
@@ -81,20 +96,29 @@ def place_list(sentence: str, m: re.Match[str]) -> set[str]:
     return places or geo.find_places(sentence[m.end("place"):])
 
 
+def applies(rx: re.Pattern[str], sentence: str) -> re.Match[str] | None:
+    """The first match that states a rule for the candidate: not denied, and not about customers."""
+    for m in rx.finditer(sentence):
+        before = sentence[:m.start()]
+        if not (NOT_BEFORE.search(before) or OTHERS.search(before) or NOT_AFTER.search(sentence[m.start():])):
+            return m
+    return None
+
+
 def sentences(text: str) -> list[str]:
     return [s.strip() for s in SENTENCE_SPLIT.split(text or "") if s.strip()]
 
 
 def authorization_places(sentence: str) -> list[set[str]]:
     """Places the sentence says the candidate must already be authorized to work in, per phrase."""
-    found = [place_list(sentence, m) for rx in AUTHORIZATION if (m := rx.search(sentence))]
+    found = [place_list(sentence, m) for rx in AUTHORIZATION if (m := applies(rx, sentence))]
     return [places - {"Worldwide"} for places in found if places - {"Worldwide"}]
 
 
 def requires_us_person(sentence: str) -> bool:
     required = US_PERSON_WELCOME.sub(" ", sentence)
-    m = US_PERSON.search(required)
-    return m is not None and not NEGATION.search(required[:m.start()][-25:])
+    return any(not NEGATION.search(required[:m.start()][-25:]) and not NOT_AFTER.search(required[m.end():])
+               for m in US_PERSON.finditer(required))
 
 
 @dataclass
@@ -118,7 +142,7 @@ class PostingFacts:
     def _read_places(self, sentence: str) -> None:
         if not PAY_SENTENCE.search(sentence):  # pay ranges say who the pay applies to, not who can apply
             for rx in RESTRICT:
-                m = rx.search(sentence)
+                m = applies(rx, sentence)
                 places = place_list(sentence, m) if m else set()
                 if places:
                     self.allowed |= places

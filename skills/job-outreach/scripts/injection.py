@@ -8,7 +8,9 @@ import json
 import re
 import sys
 import unicodedata
+from collections.abc import Iterator
 from html.parser import HTMLParser
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,9 +41,14 @@ INSTRUCTION = [re.compile(p, re.IGNORECASE) for p in (
      r"pretend|act\s+as|of\s+course|certainly|understood|I\s+will|I['\u2019]ll|as\s+an)\b)"),
 )]
 
+PHRASES = INSTRUCTION[:-1]  # without the role line, which is about how one line begins
+
 # Zero-width, direction marks and overrides, and the invisible "tag" letters.
-HIDDEN_CHAR = re.compile("[\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
-FLAG_EMOJI = re.compile("\U0001f3f4[\U000e0020-\U000e007f]+")
+HIDDEN_CHAR = re.compile("[\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff"
+                         "\U000e0000-\U000e007f\U000e0100-\U000e01ef]")
+SOFT_HYPHEN = "\u00ad"  # ordinary in web text, so it is not reported, but it must not split a phrase
+# The flags of England, Scotland and Wales: a black flag, a few tag letters and the closing tag. Longer is hidden text.
+FLAG_EMOJI = re.compile("\U0001f3f4[\U000e0030-\U000e0039\U000e0061-\U000e007a]{3,6}\U000e007f")
 
 HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden|"
                           r"font-size\s*:\s*0(?:\.0+)?\s*(?:px|em|rem|pt|%)?\s*(?=$|;|!)", re.IGNORECASE)
@@ -78,12 +85,12 @@ def _hidden_char(line: str) -> int | None:
     return None
 
 
-def _instruction(line: str) -> str:
+def _instruction(line: str, patterns: list[re.Pattern] = INSTRUCTION) -> str:
     """The quote for the first phrase aimed at an AI, or ""."""
-    plain = HIDDEN_CHAR.sub("", line)  # invisible characters must not split a phrase
+    plain = HIDDEN_CHAR.sub("", line).replace(SOFT_HYPHEN, "")  # invisible characters must not split a phrase
     # Also without tags and entities; the line as written still covers comments and attributes.
     for text in (plain, html.unescape(re.sub(r"<[^<>]*>", "", plain))):
-        for pattern in INSTRUCTION:
+        for pattern in patterns:
             m = pattern.search(text)
             if m:
                 return snippet(text, m.start())
@@ -135,17 +142,28 @@ class HiddenHtml(HTMLParser):
                 self.found.append((line, " ".join(text)))
 
 
+def _wrapped(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Each pair of neighbouring lines as one, with the first one's number. A new list item or role line stands alone."""
+    for number, (a, b) in enumerate(pairwise(lines), 1):
+        if a.strip() and b.strip() and not re.match(r"\s*(?:[-*\u2022#>]|\d+[.)]|\w+\s*:)", b):
+            yield number, f"{a.rstrip()[-300:]} {b.strip()[:300]}"
+
+
 def find(text: str) -> list[dict]:
     """Each trick found: {"kind", "quote", "where" (line number)}, at most one of a kind per line."""
     text = (text or "").removeprefix("\ufeff").replace("\r\n", "\n")
     found: dict[tuple[int, str], str] = {}
-    for number, line in enumerate(text.split("\n"), 1):
+    lines = text.split("\n")
+    for number, line in enumerate(lines, 1):
         quote = _instruction(line)
         if quote:
             found[number, "instruction"] = quote
         i = _hidden_char(line)
         if i is not None:
             found[number, "hidden-char"] = snippet(line, i)
+    for number, pair in _wrapped(lines):  # "ignore all previous" / "instructions", split by a line break
+        if not any((n, "instruction") in found for n in (number, number + 1)) and (quote := _instruction(pair, PHRASES)):
+            found[number, "instruction"] = quote
     if "<" in text:
         page = HiddenHtml()
         try:

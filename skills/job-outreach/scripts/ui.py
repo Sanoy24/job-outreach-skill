@@ -8,6 +8,7 @@ import shutil
 import sys
 import unicodedata
 from collections.abc import Callable
+from pathlib import Path
 from typing import TextIO
 
 RESET = "\033[0m"
@@ -24,12 +25,21 @@ MARKERS = {  # status: (symbol, plain fallback, color)
 }
 
 
-CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# Half of an emoji (a lone surrogate) cannot be written to a file, so it goes too.
+CONTROL_CHARS = re.compile("[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\ud800-\\udfff]")
 
 
 def strip_control_chars(text: str) -> str:
     """Drop terminal control codes (a job title could otherwise move the cursor or rewrite the screen)."""
     return CONTROL_CHARS.sub("", text.replace("\r\n", "\n"))
+
+
+def read_text(path: str | Path) -> str:
+    """A text file the user or an editor saved, without the mark Windows puts first and without control codes."""
+    try:
+        return strip_control_chars(Path(path).read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path} is not saved as UTF-8 text; save it again with that encoding") from exc
 
 
 def clean_record(record: dict) -> dict:

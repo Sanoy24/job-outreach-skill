@@ -145,5 +145,18 @@ class RecruiterSignTests(unittest.TestCase):
         self.assertIn("private_chat", out)
 
 
+class DemandWithANotTests(unittest.TestCase):
+    def test_a_not_that_still_asks_for_money(self):
+        for text in ("Do not forget to pay the registration fee.", "You cannot start until you pay the training fee.",
+                     "We can't process your application without the registration fee."):
+            self.assertIn("upfront_fee", [s["sign"] for s in recruiter_signs.find(text)], text)
+        for text in ("You will never pay a registration fee.", "There is no training fee."):
+            self.assertEqual(recruiter_signs.find(text), [], text)
+
+    def test_free_mail_under_a_country_domain(self):
+        for address in ("hr@yahoo.co.uk", "hr@outlook.de", "hr@zohomail.com"):
+            self.assertIn("name_mismatch", [s["sign"] for s in recruiter_signs.find("Hello", address, "Ferncroft")], address)
+
+
 if __name__ == "__main__":
     unittest.main()

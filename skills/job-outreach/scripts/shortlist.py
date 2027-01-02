@@ -70,7 +70,8 @@ def check_open(eligibility: str) -> Check:
 def check_real(row: dict[str, str], today: date) -> Check:
     """The saved radar verdict or the posting's age today, whichever is worse."""
     saved = row.get("Ghost check", "")
-    if GHOST.search(saved) and not saved.startswith("✓"):
+    denied = re.sub(r"\b(?:not|no|never)\s+(?:\w+\s+){0,2}(?:ghost|evergreen)\b", "", saved, flags=re.IGNORECASE)
+    if GHOST.search(denied) and not saved.startswith("✓"):
         return Check("no", _short(saved) or "likely ghost")
     posting = {"company": row["Company"], "title": row["Role"], "posted": row.get("Posted", "")}
     now = ghost_radar.check(posting, ghost_radar.History(), today)

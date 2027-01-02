@@ -24,11 +24,24 @@ TZ_TOKEN = r"(?:(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT)|" + "|".
 TZ_RANGE = re.compile(r"(?P<a>(?:UTC|GMT)\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))\s*(?:to|-|–|—|and|through)\s*"
                       r"(?P<b>(?:UTC|GMT)?\s*[+\-−]\s*\d{1,2}(?::\d{2})?|(?:UTC|GMT))", re.IGNORECASE)
 TZ_WITHIN = re.compile(r"(?:within|\+/-|±|plus or minus)\s*(?P<n>\d{1,2})\s*hours?\s*(?:of|from)\s*(?P<z>" + TZ_TOKEN + r")\b")
-TZ_OVERLAP = re.compile(r"(?:overlap|work|available|working)\b[^.\n]{0,60}?\b(?P<z>" + TZ_TOKEN +
-                        r"|U\.?S\.?|US East Coast|US West Coast|European|Europe(?:an)?)\b[^.\n]{0,25}?\b(?:hours|time\s*zone|business hours|working hours)", re.IGNORECASE)
+TZ_OVERLAP = re.compile(r"(?:overlap|work|available|working)\b[^.\n]{0,60}?\b(?P<z>(?-i:" + TZ_TOKEN +
+                        r"|US|U\.S\.?)|US East Coast|US West Coast|European|Europe(?:an)?)\b[^.\n]{0,25}?\b(?:hours|time\s*zone|business hours|working hours)", re.IGNORECASE)
 # "4 hours of overlap with EST." - no "hours" after the zone, so the pattern above misses it.
-TZ_OVERLAP_WITH = re.compile(r"\boverlap\b[^.\n]{0,20}?\b(?:with|in)\s+(?:the\s+)?(?P<z>" + TZ_TOKEN +
-                             r"|US East Coast|US West Coast)\b", re.IGNORECASE)
+TZ_OVERLAP_WITH = re.compile(r"\boverlap\b[^.\n]{0,35}?\b(?:with|in)\s+(?:the\s+)?(?P<z>(?-i:" + TZ_TOKEN +
+                             r")|US East Coast|US West Coast)\b", re.IGNORECASE)
+
+# "4 hours of overlap", "a 2-hour overlap", "overlap of 3 to 4 hours". "Overlap 10am-2pm" is a time of day, not a count.
+_COUNT = r"(\d{1,2})(?:\s*(?:-|–|to)\s*\d{1,2})?\s*\+?[\s-]*(?:hours?|hrs?)\b"
+OVERLAP_COUNT = re.compile(_COUNT + r"['’]?\s+(?:(?:of|daily|minimum|per\s+day|a\s+day)\s+)*overlap|"
+                           r"overlap\s+(?:(?:of|for|by|at\s+least|a\s+minimum\s+of)\s+)*" + _COUNT, re.IGNORECASE)
+# A range that says where the team already is, or what they would like, rules nobody out.
+TEAM_RANGE = re.compile(r"\b(?:spans?|spanning|spread|distributed|scattered|team(?:mates)?|colleagues|employees|customers|clients)\b|"
+                        r"\bwe\s+(?:\w+\s+)?(?:work|live|operate|are)\b", re.IGNORECASE)
+ASKED = re.compile(r"\b(?:must|need(?:s|ed)?|hir(?:e|es|ing)|looking\s+for|candidates?|applicants?|you|your|open\s+to)\b|"
+                   r"(?<!not )\brequire", re.IGNORECASE)
+PREFERRED = re.compile(r"\bprefer(?:red|ably|ence)?\b|\bideal(?:ly)?\b|\bnice\s+to\s+have\b|\ba\s+(?:plus|bonus)\b|"
+                       r"\bnot\s+(?:strictly\s+)?required\b", re.IGNORECASE)
+MUST = re.compile(r"\bmust\b|(?<!not )(?<!strictly )\brequire", re.IGNORECASE)
 
 
 def parse_utc(text: str) -> float | None:
@@ -77,12 +90,19 @@ def flexible_overlap(you: float, them: float) -> tuple[float, float]:
 
 
 def time_zone_check(utc: float | None, sentence: str) -> tuple[bool, str] | None:
-    """(fits, reason) if the sentence states a time-zone requirement, else None."""
+    """(fits, reason) if the sentence states a time-zone requirement, else None. A preference never rules you out."""
+    found = _stated_time_zone(utc, sentence)
+    if found and not found[0] and PREFERRED.search(sentence) and not MUST.search(sentence):
+        return None
+    return found
+
+
+def _stated_time_zone(utc: float | None, sentence: str) -> tuple[bool, str] | None:
     if utc is None:
         return None
     you = f"you are UTC{utc:+g}"
     m = TZ_RANGE.search(sentence)
-    if m:
+    if m and (ASKED.search(sentence) or not TEAM_RANGE.search(sentence)):
         a, b = zone_offset(m.group("a")), zone_offset(m.group("b"))
         if a is not None and b is not None:
             low, high = min(a, b), max(a, b)
@@ -99,8 +119,7 @@ def time_zone_check(utc: float | None, sentence: str) -> tuple[bool, str] | None
         center = zone_offset(m.group("z"))
         if center is not None:
             need = 4.0
-            stated = re.search(r"(\d{1,2})\s*(?:\+\s*)?hours?\s+(?:of\s+)?overlap|"
-                               r"overlap\s+(?:of\s+)?(?:at\s+least\s+)?(\d{1,2})", sentence, re.IGNORECASE)
+            stated = OVERLAP_COUNT.search(sentence)
             if stated:
                 need = float(stated.group(1) or stated.group(2))
             if overlap_hours(utc, center) >= need:
@@ -143,6 +162,8 @@ def _hour_range(text: str) -> tuple[timedelta, timedelta] | None:
         end = end % 12 + (12 if s2[0].lower() == "p" else 0)
         if not s1 and s2[0].lower() == "p" and start < 12 and start + 12 < end:  # "1 to 9pm"
             start += 12
+    elif s1 and 1 <= end <= 12:  # "9am to 5": the next 5 o'clock
+        end = next(h for h in (end % 12, end % 12 + 12, end % 12 + 24) if h > start)
     elif not s1 and start <= 12 and 1 <= end <= 12 and end <= start < end + 12:  # "9 to 5"
         end += 12
     a, b = timedelta(hours=start, minutes=mins1), timedelta(hours=end, minutes=mins2)

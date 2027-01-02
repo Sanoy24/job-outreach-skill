@@ -80,7 +80,7 @@ python scripts/eligibility.py --profile <tracker>/profile.md [--location "<as st
 
 Pass `--location` only with a location they stated; never make one up. Without it the script reads the message alone, and if nothing is stated the verdict is "? location not stated": ask in the reply. A rule that comes only from the message is what they say, not verified.
 
-If it fails, say why and draft no reply, unless the user asks for a short decline.
+If it fails, say why and draft no reply, unless the user asks for a short decline. "Already in your tracker" is no reason to stop here: say in the answer what that row holds, and go on.
 
 ## 5. Draft the reply
 

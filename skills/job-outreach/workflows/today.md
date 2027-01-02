@@ -78,6 +78,6 @@ If the last log's "Next" is shown because there is no Actions table, offer to mo
 
 - **"Sent"** for a message: update only that row (Step 5 in SKILL.md): Status = Followed up, Follow-up = today + 7 days. For a first message to a new contact, record the contact too. Then set Done to today on the matching action, if sending the message finished it. If it asks for something more, leave it open.
 - **Yes to closing** a row: Status = Closed with the note, "Close reason" (role-filled when the posting is gone, unless they gave another) and "Close date", and set Done on its actions.
-- **No to closing** a row whose posting is gone: leave it open, then record the no with `python scripts/brief.py --tracker <tracker> --keep-open "<company>" "<role>"` (add `--link <link>` if the role has two openings). Run it after any edits to that row. The brief still shows the posting but does not ask again until the row changes or the posting comes back up.
+- **No to closing** a row whose posting is gone: leave it open, then record the no with `python scripts/brief.py --tracker <tracker> --keep-open "<company>" "<role>"` (add `--link <link>` if the role has two openings). Run it after any edits to that row. The brief still shows the posting but does not ask again until the row changes or the posting comes back up. Online: write "keep open, asked YYYY-MM-DD" in "Reply / notes", and read that cell before asking.
 - **Changes**: edit the draft, lint it again, show it again.
 - **No answer about a draft**: leave the row and its action as they are. It comes up again next time.

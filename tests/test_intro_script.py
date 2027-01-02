@@ -87,5 +87,14 @@ class IntroScriptTests(unittest.TestCase):
         self.assertEqual(self.run_cli(str(self.tmp / "none.md"))[0], 2)
 
 
+class LimitTests(unittest.TestCase):
+    def test_ways_to_write_a_limit(self):
+        for text, seconds in (("1:30", 90), ("1-2 minutes", 120), ("90 seconds", 90), ("1.5 min", 90), ("up to 2 minutes", 120),
+                              ("60 seconds   (what the form allows)", 60), ("", 60)):
+            self.assertEqual(intro_script.read_limit(f"- Limit: {text}\n"), seconds, text)
+        with self.assertRaises(ValueError):
+            intro_script.read_limit("- Limit: short\n")
+
+
 if __name__ == "__main__":
     unittest.main()

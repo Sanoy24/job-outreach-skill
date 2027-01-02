@@ -134,6 +134,64 @@ class FalseMatchTest(unittest.TestCase):
         self.assertEqual(geo.find_places("Athens, GA"), {"United States"})
 
 
+class NotARuleTest(unittest.TestCase):
+    """Sentences that name a place or a time zone without limiting who can apply."""
+
+    def test_a_requirement_that_does_not_apply(self):
+        for text in ("You do not need to be based in the US.", "You don't need to be authorized to work in the US.",
+                     "US citizenship is not required.", "A security clearance is not needed.",
+                     "We observe US national holidays.", "Our customers must be based in the US.",
+                     "You should be able to work in a team in the US market.",
+                     "You should be able to work for clients in Germany.", "You must be able to work in US Eastern hours."):
+            with self.subTest(text):
+                self.assertEqual(el.check(ADDIS, "Remote - Worldwide", text).verdict, OK)
+
+    def test_the_real_rules_still_hold(self):
+        for text in ("You must be based in the US. Experience with visas is not required.", "US citizenship is required.",
+                     "You must be able to work in the US.", "Must be legally able to work in the United States.",
+                     "You must be a US national.", "US citizens only. A degree is not required.",
+                     "Candidates must be based in the US, a car is not required."):
+            with self.subTest(text):
+                self.assertEqual(el.check(ADDIS, "Remote - Worldwide", text).verdict, NO)
+
+    def test_time_zone_wording(self):
+        india = el.Candidate(country="India", utc=5.5)
+        for text in ("Come work with us and enjoy flexible working hours.", "We span time zones from UTC-8 to UTC+2.",
+                     "UTC-8 to UTC-5 preferred but not required.", "Our team works from UTC-8 to UTC+1."):
+            with self.subTest(text):
+                self.assertEqual(el.check(india, "Remote", text).verdict, UNCLEAR)
+        self.assertEqual(el.check(india, "Remote", "We need a 2-hour overlap with EST.").verdict, OK)
+        self.assertEqual(el.check(el.Candidate("United States", utc=-5), "Remote",
+                                  "You must overlap 10am-2pm EST working hours.").verdict, OK)
+        self.assertEqual(el.check(india, "Remote", "Candidates must be in UTC-8 to UTC-5.").verdict, NO)
+        self.assertEqual(el.check(india, "Remote", "Overlap of at least 6 hours with EST.").verdict, NO)
+
+
+class WorkRightsTest(unittest.TestCase):
+    def test_places_where_a_visa_is_needed_do_not_count(self):
+        for text, want in (("Ethiopian citizen; need sponsorship for the US and Germany", set()),
+                           ("Authorized in the UK, need a visa for the US, Germany", {"United Kingdom"}),
+                           ("UK citizen, no visa needed for Ireland", {"United Kingdom", "Ireland"}),
+                           ("US and Germany: visa required", set()), ("Kenya", {"Kenya"})):
+            with self.subTest(text):
+                self.assertEqual(el.work_rights(text) - {"Ethiopia"}, want)
+        self.assertIn("Germany", el.work_rights("EU citizen"))
+
+    def test_not_open_to_remote(self):
+        office = el.Candidate("Ethiopia", utc=3, remote=False, relocation=True)
+        self.assertEqual(el.check(office, "Remote - Worldwide", "").verdict, NO)
+
+    def test_country_flag_replaces_the_profile_country(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "profile.md")
+            path.write_text("- City, country: Nairobi, Kenya\n- Time zone: UTC+3\n", encoding="utf-8")
+            args = el.build_parser().parse_args(["--profile", str(path), "--country", "India"])
+            got = el.candidate_from_args(args)
+            self.assertEqual((got.country, got.utc, got.authorized), ("India", None, {"India"}))
+        with self.assertRaises(ValueError):
+            el.candidate_from_args(el.build_parser().parse_args(["--country", "India", "--authorized", "Germny"]))
+
+
 class TitlePlaceTest(unittest.TestCase):
     def test_a_place_in_the_title_limits_anywhere(self):
         american = el.Candidate(country="United States")
@@ -459,7 +517,8 @@ class TrackedTest(unittest.TestCase):
     def test_found_by_name_without_the_part_in_brackets(self):
         code, out = self.run_cli("--company", "Ferncroft")
         self.assertEqual(code, 0)
-        self.assertIn("already in your tracker: Ferncroft (ferncroft.example), Engineer (Closed): Norway only", out)
+        self.assertIn("already in your tracker: Ferncroft (ferncroft.example), Engineer (Closed): "
+                      "eligibility: Norway only", out)
         self.assertNotIn("Paylane", out)
 
     def test_found_by_job_id_under_another_path(self):
@@ -469,6 +528,37 @@ class TrackedTest(unittest.TestCase):
     def test_other_companies_say_nothing(self):
         _, out = self.run_cli("--company", "Fern", "--link", "https://jobs.example/j/BBBB222222")
         self.assertNotIn("already in your tracker", out)
+
+    def test_closed_row_says_why_it_was_closed(self):
+        row = {"Company": "Acme", "Role": "Engineer", "Status": "Closed", "Eligibility": "pass: worldwide"}
+        self.assertEqual(el.tracked_line({**row, "Reply / notes": "likely ghost: open 200 days"}),
+                         "Acme, Engineer (Closed): likely ghost: open 200 days; eligibility: pass: worldwide")
+        self.assertEqual(el.tracked_line({**row, "Close reason": "role-filled"}),
+                         "Acme, Engineer (Closed): the role was filled or taken down; eligibility: pass: worldwide")
+        self.assertIn("✗ Norway only", el.tracked_line({**row, "Eligibility": "✗ Norway only", "Reply / notes": "Added"}))
+
+    def test_what_does_not_match(self):
+        def known(row, company, link=""):
+            return bool(el.known_rows([{"Role": "Engineer", "Status": "Closed", **row}], company, link))
+        self.assertFalse(known({"Company": "Acme (Remote)"}, "Beta (Remote)"))
+        self.assertTrue(known({"Company": "Newname (Oldname)"}, "Oldname"))
+        web3 = {"Company": "Acme", "Link": "https://jobs.example/acme/web3-engineer"}
+        self.assertFalse(known(web3, "Beta", "https://jobs.example/beta/web3-engineer"))
+        scam = {"Company": "Acme", "Reply / notes": "! warning sign: asks for a fee"}
+        self.assertFalse(known(scam, "Acme"))
+        self.assertTrue(known({**scam, "Sent": "2026-12-20"}, "Acme"))
+        self.assertFalse(known({"Company": "Acme", "Link": "https://[company].com/jobs"}, "Beta", "https://x.example/1"))
+
+    def test_unreadable_targets_do_not_stop_the_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "profile.md").write_text("- City, country: Nairobi, Kenya\n", encoding="utf-8")
+            Path(tmp, "targets.csv").write_bytes("Company,Role,Status\nCafé,Engineer,Sent\n".encode("cp1252"))
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = el.main(["--profile", str(Path(tmp, "profile.md")), "--location", "Remote, Kenya"])
+        self.assertEqual(code, 0)
+        self.assertIn("Open to you", out.getvalue())
+        self.assertIn("did not check", err.getvalue())
 
     def test_json_has_the_rows(self):
         _, out = self.run_cli("--company", "paylane", "--format", "json")

@@ -76,7 +76,7 @@ If nothing changed, stop. If something did, do step 2 with a **new** reviewer (n
 
 "Lost since the last review" on a line you changed means the change did harm: undo it. On a line you did not change it is one reader differing from another, so leave it.
 
-"Borderline" means both reviewers quoted the same line and disagreed. Your edits did not change that verdict, so do not report it as an improvement.
+"Borderline" means both reviewers quoted the same line and disagreed. The script does not know which lines you edited. If you did not edit that line, your edits did not change the verdict, so do not report it as an improvement. If you did, treat it as the result of your edit.
 
 A change that moved no verdict has not earned its place. Undo it if it cost something: a line that was there before, or the page limit. Keep it only when it is a plain correction to what the master CV says.
 

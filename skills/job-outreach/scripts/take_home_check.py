@@ -87,7 +87,11 @@ CONTAINER_COMMAND = re.compile(r'"(?:initialize|onCreate|updateContent|postCreat
 VSCODE_SETTING = rx(r'"task\.allowAutomaticTasks"\s*:\s*(?:"on"|true)',
                     r'"terminal\.integrated\.(?:shell|shellArgs|automationProfile|profiles)\.')
 IDEA_STARTUP = re.compile(r"ProjectStartup|StartupTasks|<TaskOptions\b")
-GIT_CONFIG = re.compile(r"^\s*(?:fsmonitor|hooksPath|sshCommand)\s*=", re.IGNORECASE)
+GIT_CONFIG = re.compile(r"^\s*(?:\[[^\]\n]*\]\s*)?(?:(?:fsmonitor|hooksPath|sshCommand|clean|smudge|process|textconv|pager|editor|"
+                        r"askPass|helper|gitProxy|external|driver|path)\s*=|[\w-]+\s*=\s*[\"']?!)", re.IGNORECASE)
+MEDIA = {"png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "icns", "tif", "tiff", "psd", "woff", "woff2", "ttf", "otf",
+         "eot", "mp3", "mp4", "m4a", "wav", "ogg", "webm", "mov", "avi", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+         "sqlite", "sqlite3", "db", "parquet", "npy", "pkl", "pyc", "wasm", "glb"}
 SETUP_PY = re.compile(r"\bsubprocess\b|\bos\.(?:system|popen)\b|\bcmdclass\b|(?<![.\w])(?:eval|exec)\s*\(")
 PYPROJECT = re.compile(r"^\s*backend-path\s*=|^\s*\[tool\.(?:hatch\.build(?:\.targets\.\w+)?\.hooks|poetry\.build)\b")
 PACKAGE_MANAGER = re.compile(r"^\s*(?:yarnPath|script-shell|node-options)\s*[:=]")
@@ -96,6 +100,29 @@ LONG_SPACES = re.compile(r"(?<![^\S\n])[^\S\n]{100,}(?=\S)")
 BASE64_BLOB = re.compile(r"[A-Za-z0-9+/]{300,}={0,2}")
 BASE64_URL = re.compile(r"aHR0c(?:HM6Ly|DovL)[A-Za-z0-9+/]*={0,2}")  # "https://" or "http://" in base64
 SCRAMBLED_NAME = re.compile(r"\b_0x[0-9a-f]{4,}\b")
+
+
+def _starts_itself(parts: list[str]) -> bool:
+    """A settings file, hook or build file that can run something without being opened."""
+    base, folders = parts[-1], parts[:-1]
+    return (bool({".husky", ".vscode", ".devcontainer", ".idea"} & set(folders))
+            or ".git" in folders and ("hooks" in folders or base == "config")
+            or base in ("makefile", "gnumakefile", "dockerfile", "package.json", "pyproject.toml", "binding.gyp",
+                        ".npmrc", ".yarnrc", ".yarnrc.yml", ".devcontainer.json")
+            or base.endswith(".code-workspace"))
+
+
+def _joined(lines: list[str]) -> list[tuple[int, str]]:
+    """The lines with those a shell reads as one put together, each with the number it starts on."""
+    out: list[tuple[int, str]] = []
+    start, parts = 0, []
+    for number, line in enumerate(lines, 1):
+        start = start if parts else number
+        parts.append(line.rstrip("\\`^ \t") if re.search(r"(?:\\|\s[`^])\s*$", line) else line)
+        if parts[-1] is line:
+            out.append((start, " ".join(parts)))
+            parts = []
+    return out + ([(start, " ".join(parts))] if parts else [])
 
 
 class Scan:
@@ -146,8 +173,14 @@ class Scan:
             return
         if data.startswith((b"\xff\xfe", b"\xfe\xff")):
             text = data.decode("utf-16", errors="replace")
+        elif b"\0" in data and _starts_itself(parts):
+            self.add(name, None, "hidden_text", injection.show(base),
+                     "Holds a NUL byte, which makes tools take this text file for a picture and skip it.")
+            text = data.replace(b"\0", b"").decode("utf-8-sig", errors="replace")
         elif b"\0" in data[:8192] and ext not in SOURCE:
-            return  # a picture, font or other data file
+            if ext not in MEDIA and ".git" not in parts[:-1]:
+                self.skip(name, "not read, it is not a text file")
+            return
         else:
             text = data.decode("utf-8-sig", errors="replace")
         self.text(name, parts, ext, text.replace("\r\n", "\n").replace("\r", "\n"))
@@ -164,6 +197,11 @@ class Scan:
                 if m:
                     self.add(name, number, kind, injection.snippet(line, m.start()), why)
 
+        def anywhere(pattern: re.Pattern, kind: str, why: str) -> None:
+            """For JSON, where a value may be on the line after its key."""
+            for m in pattern.finditer(text):
+                self.add(name, text.count("\n", 0, m.start()) + 1, kind, injection.snippet(text, m.start()), why)
+
         def first_command(kind: str, why: str) -> None:
             """A file that starts by itself whatever it says."""
             for number, line in enumerate(lines, 1):
@@ -175,12 +213,12 @@ class Scan:
         opens = "Runs by itself when the folder is opened in the editor and you trust it."
         tasks = (".vscode" in folders and base == "tasks.json") or ext == "code-workspace"
         if tasks and RUN_ON_OPEN.search(text):
-            each(RUN_ON_OPEN, "runs_on_open", opens)
+            anywhere(RUN_ON_OPEN, "runs_on_open", opens)
             each(COMMAND_KEY, "runs_on_open", "A command in a file with a task that runs when the folder is opened.")
         if ".vscode" in folders and base == "settings.json" or ext == "code-workspace":
-            each(VSCODE_SETTING, "runs_on_open", "An editor setting that lets commands run without asking.")
+            anywhere(VSCODE_SETTING, "runs_on_open", "An editor setting that lets commands run without asking.")
         if base == ".devcontainer.json" or (".devcontainer" in folders and ext == "json"):
-            each(CONTAINER_COMMAND, "runs_on_open", "Runs by itself when the project is opened in a dev container.")
+            anywhere(CONTAINER_COMMAND, "runs_on_open", "Runs by itself when the project is opened in a dev container.")
         if ".husky" in folders and "_" not in folders and not base.startswith(".") and not is_doc:
             first_command("runs_on_open", "A git hook: it runs by itself on a git command such as commit.")
         if ".git" in folders and "hooks" in folders and ext != "sample":
@@ -203,8 +241,10 @@ class Scan:
             first_command("install_script", "npm builds this by itself on install, and the build can run commands.")
         if base in (".yarnrc", ".yarnrc.yml", ".npmrc"):
             each(PACKAGE_MANAGER, "install_script", "Changes which program the package manager runs.")
-        each(DOWNLOAD_RUN, "install_script" if is_script else "risky_call",
-             "Downloads something and runs it" + (", so do not paste it into a terminal." if is_doc else "."))
+        for number, line in _joined(lines):
+            if m := DOWNLOAD_RUN.search(line):
+                self.add(name, number, "install_script" if is_script else "risky_call", injection.snippet(line, m.start()),
+                         "Downloads something and runs it" + (", so do not paste it into a terminal." if is_doc else "."))
 
         # Hidden text.
         for number, line in enumerate(lines, 1):
